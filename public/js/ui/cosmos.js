@@ -2,11 +2,19 @@
 // information over every screen and every tab for 3 full minutes. Some of it is even true. It ends in a glitch with the
 // gremlin's laugh, and everything is as it was.
 //   COSMOS_CARD                      what the fake card says (showInsightCard's level)
-//   cosmos({ who, calm, seconds, audio, laugh, drop })  resolves "over" or "dropped"
+//   cosmos({ who, calm, seconds, audio, laugh, drop, peek })  resolves "over" or "dropped"; peek(clock): previews may skip ahead
 // It never touches the page's own elements beyond an attribute (data-cz, drawn by ::after), and never catches a tap.
 export const COSMOS_CARD = { tier: 0, int: "∞", name: "You feel the cosmos!", text: "You can now see everything." };
 export const COSMOS_SECONDS = 180;
-const FULL_AT = 14;     // seconds until the screen is full
+// How many popups are open, second by second (Jason, 2026-12-21: "The first 10 seconds should be none. Then 3 by the end of
+// minute1. 8 by the end of minute. 2. Half by 2:30, and the rest by 2:50"), each a moment early so it's there on time.
+export function popupsAt(t, full) {
+  const at = [[10, 0], [57, 3], [60, 3], [117, 8], [120, 8], [148, Math.ceil(full / 2)], [168, full]];
+  if (t <= 10) return 0;
+  for (let i = 1; i < at.length; i++) if (t < at[i][0]) { const [t0, n0] = at[i - 1], [t1, n1] = at[i]; return Math.floor(n0 + (n1 - n0) * (t - t0) / (t1 - t0)); }
+  return full;
+}
+const RUSH_AT = 120;    // the labels, crawling lines and INSIGHT UNLOCKED chips wait for the last minute
 const GLITCH_MS = 2600; // the ending
 
 const R = Math.random, pick = (a) => a[Math.floor(R() * a.length)], int = (a, b) => a + Math.floor(R() * (b - a + 1));
@@ -160,7 +168,7 @@ function windowHtml(fact, tab) {
   const [t, v, key] = fact(); return ["big", `<h6>${esc(t)}</h6><b data-true="${key}">${esc(v)}</b>`, 0];
 }
 
-export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio = null, laugh = () => {}, drop = () => false } = {}) {
+export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio = null, laugh = () => {}, drop = () => false, peek = () => 0 } = {}) {
   wearCss();
   return new Promise((resolve) => {
     const layer = document.createElement("div"); layer.className = `cz-layer${calm ? " calm" : ""}`; layer.setAttribute("aria-hidden", "true");
@@ -180,7 +188,7 @@ export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio
     // Sound: a soft tick as things appear, thick at first, then now and then.
     let ticked = -1;
     const tick = () => {
-      if (!audio || clock - ticked < (clock < FULL_AT ? 0.12 : 0.9)) return;
+      if (!audio || clock - ticked < 0.2) return;
       ticked = clock;
       try {
         const { ctx, out } = audio, o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
@@ -198,7 +206,8 @@ export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio
       rain = Array.from({ length: Math.round(W / 34) }, (_, i) => ({ x: i * 34 + 6, y: R() * H, v: 30 + R() * 80 }));
     };
     size(); addEventListener("resize", size);
-    const ramp = () => Math.min(1, 0.08 + clock / FULL_AT);
+    const full = () => Math.round(Math.min(120, W * H / 7000));
+    const ramp = () => Math.min(1, popupsAt(clock, full()) / full()); // how full the screen is, 0 to 1
     function drawSky(dt) {
       const k = ramp(), n = Math.round(stars.length * k);
       g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.fillStyle = `rgba(4,6,12,${(0.3 * k).toFixed(2)})`; g.fillRect(0, 0, W, H); g.lineWidth = 0.7;
@@ -259,7 +268,7 @@ export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio
     const clean = (e) => { delete e.dataset.cz; e.style.removeProperty("--cz"); if (!e.getAttribute("style")) e.removeAttribute("style"); };
     function remark() {
       const words = [...document.querySelectorAll("b,strong,span,small,h1,h2,h3,h4,p,button,summary,td,th,label,em,a,li,div")].filter((e) => !e.dataset.cz && !e.firstElementChild && !e.closest(".cz-layer,[data-no-cz]") && e.textContent.length < 160 && e.textContent.trim());
-      const seen = words.filter((e) => onScreen(e.getBoundingClientRect())).sort(() => R() - 0.5).slice(0, Math.round(5 + 30 * ramp()));
+      const seen = words.filter((e) => onScreen(e.getBoundingClientRect())).sort(() => R() - 0.5).slice(0, Math.round(1 + 34 * ramp()));
       for (const e of seen) { e.dataset.cz = noteFor(e.textContent.trim()); e.style.setProperty("--cz", pick(COLORS)); }
       for (const e of document.querySelectorAll("[data-cz]")) if (R() < 0.06) e.dataset.cz = noteFor(e.textContent.trim()); // some change their mind
     }
@@ -276,22 +285,22 @@ export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio
     }
 
     // ---- time. It stands still while nobody is looking: 3 FULL minutes.
-    let tabWas = openTab(), nextRemark = 0, nextTag = 1.5, nextChip = 5, crawls = 0, raf = 0, skyAt = 0;
+    let tabWas = openTab(), nextRemark = 0, nextTag = 0, nextChip = 0, crawls = 0, raf = 0, skyAt = 0;
     const iv = setInterval(() => {
       const now = performance.now(), dt = Math.min(0.5, (now - last) / 1000); last = now;
       if (over || document.hidden) return;
-      clock += dt; tickN += 1;
+      clock += dt + peek(clock); tickN += 1;
       if (drop()) return end("dropped");
       if (clock >= total()) return finish();
-      const want = Math.round(ramp() * Math.min(90, W * H / 9500) * (1 + 0.35 * clock / total())); // it keeps getting worse
+      const want = popupsAt(clock, full()); // they stay: it only ever fills up. Once it's full, old ones make room for new ones
       for (let i = 0; i < 3 && wins.length < want; i++) addWindow();
       // Another tab: a third of it makes room for what there is to know about that one.
       const tab = openTab(); if (tab !== tabWas) { tabWas = tab; for (let i = wins.length - 1; i >= 0; i--) if (R() < 0.35) dropWindow(i); nextRemark = nextTag = 0; }
-      const old = wins.findIndex((o) => o.until < clock); if (old >= 0) dropWindow(old);
-      if (clock > 2 && crawls < CRAWLS.length && crawls < clock / 2) { if (!crawls) addRulers(); addCrawl(crawls++); }
-      if (clock > nextRemark) { nextRemark = clock + 0.7; remark(); }
-      if (clock > nextTag) { nextTag = clock + 2.4; label(); }
-      if (clock > nextChip) { nextChip = clock + 0.7 + R() * 1.6; addChip(); }
+      const old = wins.length < full() ? -1 : wins.findIndex((o) => o.until < clock); if (old >= 0) dropWindow(old);
+      if (crawls < CRAWLS.length && clock > RUSH_AT + 6 + crawls * 9) { if (!crawls) addRulers(); addCrawl(crawls++); }
+      if (clock > 10 && clock > nextRemark) { nextRemark = clock + 6 - 5.3 * ramp(); remark(); }
+      if (clock > RUSH_AT && clock > nextTag) { nextTag = clock + 2.4; label(); }
+      if (clock > RUSH_AT + 10 && clock > nextChip) { nextChip = clock + 0.7 + R() * 1.6 + 5 * (1 - ramp()); addChip(); }
       const nums = front.querySelectorAll("[data-live]");
       for (let i = 0; i < 26 && nums.length; i++) { const e = pick(nums), [a, b, d, u] = e.dataset.live.split("|"); e.textContent = num(Number(a), Number(b), Number(d)) + u; }
       for (const e of front.querySelectorAll("[data-true]")) { const f = trueNow[e.dataset.true]; if (f) e.textContent = f(); }
