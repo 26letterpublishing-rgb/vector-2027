@@ -51,7 +51,7 @@ import { scarecrowAttack, scarecrowShowing } from "./ui/scarecrowattack.js";
 import { audioPrefs, setAudioPref, gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { music } from "./ui/music.js";
 import { fightMusicEvent, endOfFight, releaseEnd, shareGmAudio, syncMusic } from "./fight/fightmusic.js";
-import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
+import { ATTRIBUTE_COLORS, startAttributeTinting, COLORBLIND_MODES, colorblindMode, setColorblind } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
 import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
@@ -2311,6 +2311,15 @@ segmented("clockSpeed", (v) => { app.clockScale = Number(v); });
 // Dice colors: remembered on this device, off by default.
 $("diceColors").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (diceColorsOn() ? "1" : "0")));
 segmented("diceColors", (v) => setDiceColors(v === "1"));
+// Colorblind Options (Jason, 2026-12-21): this device's Attribute and dice colours; the dots show the picked set.
+{
+  const pick = $("colorblindMode");
+  pick.innerHTML = COLORBLIND_MODES.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
+  pick.value = colorblindMode();
+  const dots = () => { $("cbDots").innerHTML = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"].map((k) => `<i style="--c:${ATTRIBUTE_COLORS[k]}"></i>`).join(""); };
+  dots();
+  pick.addEventListener("change", () => { setColorblind(pick.value); dots(); if ($("cabinet").classList.contains("open")) renderSheet(); });
+}
 $("autoRoll").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (autoRollOn() ? "1" : "0")));
 segmented("autoRoll", (v) => { setAutoRoll(v === "1"); app.autoRolledKey = null; });
 $("somethingNewBtn").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (somethingNewButtonOn() ? "1" : "0")));

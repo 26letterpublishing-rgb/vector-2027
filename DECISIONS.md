@@ -7731,3 +7731,20 @@ player clicks settings." Jason's file: "Police Radio Chatter Extended" (13.5 min
 - Out of fights only (fight: "out"). It holds the one-hallucination slot until it ends, like the others.
 - *Dice windows and GM checks don't stop it (it covers nothing). Through Master and Effects volume.
 - *Reloading the page ends it.
+
+## Colorblind Options (2026-12-21)
+Jason: "I have a friend who is red/green colorblind. Can we add a setting in the PC side to alter colors for him?"
+Then: "Change it to 'Colorblind Options' and instead of on/off try to look online for what common correction methods
+use. Give at least 4 options, and show 8 colored dots instead of the description." Approved on
+colorblind-preview.html ("Go ahead and add them now. After playtesting I'll ask him if they helped.").
+- Settings (duel.html), under Dice colors: **Colorblind Options**, 8 dots (STR DEX HTH WIL INT PER CHA REA in the
+  picked colors) and a dropdown: Off, Protanopia, Deuteranopia, Tritanopia, *All types. Per device
+  (`vector.colorblind`), off by default.
+- Games commonly offer Protanopia / Deuteranopia / Tritanopia presets (Overwatch, Life is Strange: True Colors);
+  accessibility guidelines prefer per-type colour sets over a whole-screen filter, so that's what this is.
+- *Each set was searched so every Attribute (and Null) plus the damage and Exertion dice stay apart for that kind
+  of eye, keeping each Attribute's usual hue where it could ("All types" works for all three, a bit less apart).
+- It changes the Attribute colours everywhere (text, cards, Skills, dice with Dice colors on) and the damage and
+  Exertion dice. Null's dice stay "negative". Nothing else (tabs, gold buttons) changes.
+- Code: `ui/attrcolors.js` (`COLORBLIND_SETS`, `setColorblind`, `DIE_COLORS`; `ATTRIBUTE_COLORS` is swapped in
+  place), `ui/dicecolors.js` reads `DIE_COLORS`.
