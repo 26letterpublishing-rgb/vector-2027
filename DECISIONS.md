@@ -7802,3 +7802,11 @@ Jason: "Let's make a very simple "throw" action for chairs and crates only. If a
 - *A Propane Tank can't be thrown onto a hex that already has an object. 1d8 can't break its △35, so it never explodes from the throw.
 - No Poise (Jason, same day: "Throwing objects prevents those hits from using Poise points. If you're hit with a chair, your action is always interrupted!"): anyone hit in Preparation or Execution is always interrupted, even when armor takes all the damage. The phase multiplier can't be cancelled either.
 - *The thrower is never hit by their own throw. Nothing on the target hex is damaged except the people standing there.
+
+## Hallucinations while the player is away (2026-12-22)
+Jason: "i want to make sure that some of these hallucinations can "play" even when the app hasn't been interacted with for a while." Then, to my list and the keep-awake idea: "both changes, however hallucinations that involve bugs should be treated the same way as audio".
+- Before: after 3 minutes with no touch (out of a fight) only #48 and #49 could start; everything else waited for a touch.
+- Now these also start with nobody touching the screen (`alone: true` in ui/hallucinations.js, `playsAway` in engine/hallucinations.js). Sounds: #5 whispers, #14 intro blips, #50 caller, #51 phone alert, #63 notification, #70 emergency alert, #74 hello, #84 scanner. Bugs: #56 tiny bug, #65 centipede, #66 housefly. Screen: #2 i see you, #3 upside down, #13 red tint, #39 blood, #41 psychedelic, #52 face, #59 countdown, #78 drones, #82 Gary, #83 black cat.
+- The rest still wait for a touch: the question marks, the true secrets, and anything that needs a tap, a roll or an open tab.
+- The phone's screen stays on while Vector is showing, for a player with Ghost Eyes in a real room (ui/stayawake.js, the browser's Wake Lock). It needs https; a phone that can't or won't is asked again every 30 s*. The player can still lock it.
+- *The bugs start untouched like the sounds, and come once per pick. Whether they should also keep coming back until a tap (as #5 and #14 do) is asked, not answered.

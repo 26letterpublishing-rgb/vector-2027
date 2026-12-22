@@ -69,7 +69,8 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone } from "../engine/hallucinations.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, playsAway } from "../engine/hallucinations.js";
+import { stayAwake } from "./stayawake.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -616,11 +617,11 @@ const H = [
     };
     onNextTap(tap);
   } },
-  { n: 2, name: "Black screen: \"i see you\"", fight: "out", run() {
+  { n: 2, name: "Black screen: \"i see you\"", fight: "out", alone: true, run() {
     const ov = overlay("black", "<p>i see you</p>"); clearable(ov);
     ov.addEventListener("click", () => { flash(); ov.remove(); });
   } },
-  { n: 3, name: "Upside-down screen", fight: "any", run() {
+  { n: 3, name: "Upside-down screen", fight: "any", alone: true, run() {
     document.documentElement.classList.add("ge-upside");
     let taps = 0;
     const again = () => onNextTap(() => { taps += 1; if (taps >= 2) document.documentElement.classList.remove("ge-upside"); else again(); });
@@ -637,7 +638,7 @@ const H = [
     };
     onMakeWay(() => { if (deadTaps === mine) deadTaps = null; ov?.remove(); }, { fight: true, alive: () => deadTaps === mine || Boolean(ov?.isConnected) });
   } },
-  { n: 5, name: "Whispers until you tap", fight: "any", run() { untilTapSound(() => whisper(30), 29500); } },
+  { n: 5, name: "Whispers until you tap", fight: "any", alone: true, run() { untilTapSound(() => whisper(30), 29500); } },
   { n: 6, name: "Text reversed for 10 s (after a tap)", fight: "out", run() {
     onNextTap(() => later(() => {
       const done = new Map(); // node -> [original, reversed]
@@ -714,13 +715,13 @@ const H = [
     ensure("h12", () => { const logo = $("logo"); if (!logo) return; if (logo.classList.contains("waiting")) unmask(logo); else if (!logo.classList.contains("ge-masked")) mask(logo, joinName().toUpperCase(), true); });
     onNextTap(() => later(() => { unensure("h12"); unmask($("logo")); }, 60 * 60000));
   } },
-  { n: 13, name: "A red tint creeps in over 5 minutes", fight: "any", run() {
+  { n: 13, name: "A red tint creeps in over 5 minutes", fight: "any", alone: true, run() {
     const ov = overlay("tint"); const ms = 5 * 60000, steps = 100;
     ov.style.transitionDuration = `${ms / steps}ms`;
     const step = (i) => { ov.style.opacity = String((0.45 * i) / steps); if (i < steps) later(() => step(i + 1), ms / steps); else untilTap(() => { ov.style.transitionDuration = "1.5s"; ov.style.opacity = "0"; later(() => ov.remove(), 1600); }); };
     step(1);
   } },
-  { n: 14, name: "The intro's blips and bleeps until you tap", fight: "any", run() { untilTapSound(() => { blips(3); }, 5000); } },
+  { n: 14, name: "The intro's blips and bleeps until you tap", fight: "any", alone: true, run() { untilTapSound(() => { blips(3); }, 5000); } },
   // Jason (2026-12-07): "change it so you see someone elses character sheet and stats for 15 seconds until you
   // scroll/change tabs." Their whole Stats tab (name, Attributes, dice, Skills) shows as if it were yours. It ends
   // when you scroll or leave the Stats tab, or 15 s after your first tap (*counted from the tap, so nobody away
@@ -828,12 +829,12 @@ const H = [
     return showCrackedScreen().catch((e) => console.warn("hallucination 49", e));
   } },
   // #50 (Jason, 2026-12-07; approved on public/call-preview.html): an unknown caller, at random, in or out of a fight*.
-  { n: 50, name: "An unknown caller rings", fight: "any", run() {
+  { n: 50, name: "An unknown caller rings", fight: "any", alone: true, run() {
     return leavable((signal) => showIncomingCall({ noFlash: noFlashOn(), signal })).catch((e) => console.warn("hallucination 50", e));
   } },
   // #51 (Jason, 2026-12-08; approved on public/alert-preview.html): a text message slides down with a water-drop chime
   // and slides back up, like a phone notification. One of two messages, at random*; in or out of a fight*.
-  { n: 51, name: "A phone alert slides down", fight: "any", run() {
+  { n: 51, name: "A phone alert slides down", fight: "any", alone: true, run() {
     return showPhoneAlert().catch((e) => console.warn("hallucination 51", e));
   } },
   // #52 (Jason, 2026-12-08; approved on public/jumpscare-preview.html, the 0.2 s version): the screen goes pure black;
@@ -842,7 +843,7 @@ const H = [
   // #70 (Jason, 2026-12-16; approved on public/emergency-alert-preview.html): a very loud emergency-alert alarm (stops after
   // 20 s) and a red-on-black emergency alert, its top band flashing white/red, describing an outbreak without saying
   // "zombie". Dismiss stops the alarm and returns to the app. Any time. With No flashing on, the band fades slowly.
-  { n: 70, name: "A loud emergency alert about an outbreak", fight: "any", run() {
+  { n: 70, name: "A loud emergency alert about an outbreak", fight: "any", alone: true, run() {
     return leavable((signal) => showEmergencyAlert({ noFlash: noFlashOn(), signal })).catch((e) => console.warn("hallucination 70", e));
   } },
   // #71 (Jason, 2026-12-16; approved on public/fake-death-preview.html): a backstory-style page asks how the character
@@ -856,7 +857,7 @@ const H = [
   // screen with a blinking white low battery (3 s), black (8.2 s), bright red (3.35 s), then it glitches back to normal.
   // *It waits for the end-of-fight cards to close; *picked during a fight, that fight counts.
   { n: 72, name: "The battery dies after a fight", fight: "any", run() { armed.battery = true; armed.sawFight = false; } },
-  { n: 52, name: "Black screen, then a face", fight: "any", run() {
+  { n: 52, name: "Black screen, then a face", fight: "any", alone: true, run() {
     return leavable((signal) => showJumpscare({ signal })).catch((e) => console.warn("hallucination 52", e));
   } },
   // #53 (Jason, 2026-12-08; approved on public/deceased-preview.html): the next time the player goes to the Network tab,
@@ -870,13 +871,13 @@ const H = [
   // #55: "Use the death save glitch animation you already created. Activated 12-30 seconds after the settings menu is accessed."
   { n: 55, name: "The death save glitch, 12-30 s after Settings opens", fight: "any", run() { armed.settings = true; } },
   // #56: "A tiny bug crawls around the screen. Tapping it kills it and then it vanishes"
-  { n: 56, name: "A tiny bug crawls around the screen", fight: "any", run() { return showBug(); } },
+  { n: 56, name: "A tiny bug crawls around the screen", fight: "any", alone: true, run() { return showBug(); } },
   // #57: a message from your own character, dated tomorrow: "Don't." / "You shouldn't have done that." / "Avoid the time rift.  Trust me."
   { n: 57, name: "A message from yourself, dated tomorrow", fight: "any", run() { armSelfMessage(); } },
   // #58: a "???" item in Equipment that glitches out of existence when tapped
   { n: 58, name: "A \"???\" item in Equipment", fight: "any", run() { armMysteryItem(); } },
   // #59: a loud countdown from 20, faster from 15 to 11, then "Times Up!" with no explanation
-  { n: 59, name: "A countdown, then \"Times Up!\"", fight: "any", run() { return countdown(); } },
+  { n: 59, name: "A countdown, then \"Times Up!\"", fight: "any", alone: true, run() { return countdown(); } },
   // #60: "Triggers when inbox is clicked. lasts for 8 seconds."
   { n: 60, name: "The screen mirrors when the Inbox opens", fight: "any", run() { armed.mirror = true; } },
   // #61: a full-screen ad for a dreadful pin-pulling game (Lava Pete: Pin Panic); covers the screen, so out of fights
@@ -884,10 +885,10 @@ const H = [
   // #62: "Vector would like to access your credit card number." Okay → (just kidding)
   { n: 62, name: "\"Vector would like to access your credit card number.\"", fight: "out", run() { return leavable((signal) => cardPermission({ signal }), { fight: true }); } },
   // #63: Jason's notification sound clip, once; it waits until the game's sound is on
-  { n: 63, name: "A notification sound", fight: "any", ok: () => Boolean(sound.ready?.()), run() { notificationPing(); } },
+  { n: 63, name: "A notification sound", fight: "any", alone: true, ok: () => Boolean(sound.ready?.()), run() { notificationPing(); } },
   // #74 (Jason, 2026-12-21): their own voice saying "hello?", once, at any time out of a fight; nothing to see.
   // The whole recording plays (11.5 s; the word comes 5.5 s in); a fight that starts cuts it off*.
-  { n: 74, name: "A voice says \"hello?\"", fight: "out", ok: () => Boolean(sound.ready?.()), run() { return helloVoice(inFight); } },
+  { n: 74, name: "A voice says \"hello?\"", fight: "out", alone: true, ok: () => Boolean(sound.ready?.()), run() { return helloVoice(inFight); } },
   // #75 (Jason, 2026-12-21; approved on misfortune-preview.html): a small question mark for 5 minutes; tapped, the game
   // show and its wheel. Never tapped: skipped. The prizes are real (engine/misfortune.js). *Out of fights: it covers the
   // screen. *While a fight runs the question mark hides and its time stands still.
@@ -909,7 +910,7 @@ const H = [
   { n: 77, name: "A cheerful bullet gives terrible advice until it's closed", fight: "out", ok: () => !helperOn(), run() { return helper({ drop: mustGo }); } },
   // #78 (Jason, 2026-12-21; approved on droneraid-preview.html): one drone, 3 minutes later three, 2 minutes later a swarm
   // that carries the player's character off (ui/droneraid.js). One hallucination from the first drone to the last.
-  { n: 78, name: "Drones: one, then three, then a swarm that carries their character off (about 5 minutes)", fight: "out", ok: () => Boolean(me()?.sprite) && !dronesHere, run() {
+  { n: 78, name: "Drones: one, then three, then a swarm that carries their character off (about 5 minutes)", fight: "out", alone: true, ok: () => Boolean(me()?.sprite) && !dronesHere, run() {
     if (dronesHere) return false; // a second visit and the first would wait for each other
     dronesHere = true;
     const h = hold(droneVisit({ token: myTokenInView, sprite: mySheet, drop: inFight, clear: () => !slotTaken(h) })
@@ -924,14 +925,14 @@ const H = [
   // #81 (Jason, 2026-12-21; approved on the cosmos previews): needs 6 Insights, then a Milestone without a real Insight card.
   { n: 81, name: "A fake Insight card, \"You feel the cosmos!\": 3 minutes of way too much information", fight: "out", ok: cosmosReady, run() { hold(playCosmos().catch((e) => console.warn("hallucination 81", e))); } },
   // #82 (Jason, 2026-12-21; approved on the Player 2 previews): "It should feel like someone else took over their game."
-  { n: 82, name: "Somebody else plays: Gary rolls up the screen and the character sheet; a king gives him a trophy", fight: "out", ok: garyCan, run() { hold(playGary().catch((e) => console.warn("hallucination 82", e))); } },
+  { n: 82, name: "Somebody else plays: Gary rolls up the screen and the character sheet; a king gives him a trophy", fight: "out", alone: true, ok: garyCan, run() { hold(playGary().catch((e) => console.warn("hallucination 82", e))); } },
   // #83 (Jason, 2026-12-21; approved on the black cat previews)
-  { n: 83, name: "A black cat knocks things off the map (it can be petted)", fight: "out", ok: catCan, run() { hold(playCat().catch((e) => console.warn("hallucination 83", e))); } },
+  { n: 83, name: "A black cat knocks things off the map (it can be petted)", fight: "out", alone: true, ok: catCan, run() { hold(playCat().catch((e) => console.warn("hallucination 83", e))); } },
   // #84 (Jason, 2026-12-21; approved on scanner-preview.html): police radio chatter until a fight starts or Settings
   // opens, then 4 more seconds that break up into static. *Dice windows don't stop it (it covers nothing).
   // #85 (Jason, 2026-12-21; approved on hurryup-preview.html).
   { n: 85, name: "\"It's about time\", then a stressful turn: HURRY UP, loud ticking, arrows, \"Finally!\" (nothing real changes)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { return playHurry().catch((e) => console.warn("hallucination 85", e)); } },
-  { n: 84, name: "Police scanner chatter until a fight or Settings", fight: "out", ok: () => Boolean(sound.ready?.()) && Boolean(document.getElementById("settingsBtn")), run() {
+  { n: 84, name: "Police scanner chatter until a fight or Settings", fight: "out", alone: true, ok: () => Boolean(sound.ready?.()) && Boolean(document.getElementById("settingsBtn")), run() {
     let opened = false;
     const btn = document.getElementById("settingsBtn"), seen = () => { opened = true; };
     btn.addEventListener("click", seen, true);
@@ -942,10 +943,10 @@ const H = [
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
   // #65 (Jason, 2026-12-16; approved on centipede-preview.html at 3× speed, 1.25× size): a centipede crawls across the
   // screen. *In and out of fights: it only covers a strip of the screen and taps go through it.
-  { n: 65, name: "A centipede crawls across the screen", fight: "any", run() { return crawlCentipede(); } },
+  { n: 65, name: "A centipede crawls across the screen", fight: "any", alone: true, run() { return crawlCentipede(); } },
   // #66 (Jason, 2026-12-16; approved on housefly-preview.html at 2.25× speed, 2.25× size, 35% darker): a housefly lands,
   // walks, grooms and lingers, then flies off. *In and out of fights, like the centipede: small, and taps go through it.
-  { n: 66, name: "A housefly lands on the screen and lingers", fight: "any", run() { return buzzAround(); } },
+  { n: 66, name: "A housefly lands on the screen and lingers", fight: "any", alone: true, run() { return buzzAround(); } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); if it isn't found within 20 minutes of play, it's gone.
@@ -972,10 +973,10 @@ const H = [
   // #39 (was #66; Jason, 2026-12-16; approved on blood-preview.html at "4x speed"): blood seeps from the top right corner, its drips
   // merge, it takes over the screen right to left, then washes away (3 quick taps, or after 15 s). *Out of fights: it
   // hides the whole screen. Needs WebGL.
-  { n: 39, name: "Blood floods the screen from the top right corner", fight: "out", ok: () => hasWebGL(), run() { return bloodFlow(); } },
+  { n: 39, name: "Blood floods the screen from the top right corner", fight: "out", alone: true, ok: () => hasWebGL(), run() { return bloodFlow(); } },
   // #41 (was #67; Jason, 2026-12-16; approved on acid-preview.html): the app turns psychedelic for about 30 s, acid trip style.
   // *Out of fights: the wobble moves what you tap.
-  { n: 41, name: "The app turns psychedelic, acid trip style", fight: "out", run() { return acidTrip({ calm: noFlashOn() }); } },
+  { n: 41, name: "The app turns psychedelic, acid trip style", fight: "out", alone: true, run() { return acidTrip({ calm: noFlashOn() }); } },
   // #73 (Jason, 2026-12-20; approved 2026-12-21 on jelly-preview.html): the next touch turns the screen into clear jelly;
   // scribbling wipes it away. *Out of fights: it hides the screen. It waits, unseen, until they touch (armJelly).
   { n: 73, name: "The screen turns to jelly until they scribble it away", fight: "out", ok: () => canJelly(), run() { armed.jelly = true; armJelly(); } },
@@ -1286,6 +1287,7 @@ const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return
 // - in a fight: one picked during this fight plays at once; ones saved from before play at a random moment
 //   (about one a minute each), and any still waiting when it ends carry over to the next fight;
 // - the away ones (#48/#49): once the player is away (no touch for 3 minutes, out of a fight);
+// - while they're away, the ones marked alone: true play too (Jason, 2026-12-22); the others wait for a touch;
 // - the scarecrow (#54): picked in practice it plays at once; saved, it plays on the next hit on the Training Dummy;
 // - one that needs something real to show (ok()) waits until it's there, however long.
 let clock = null, clockKey = "", lastPlayAt = 0;
@@ -1338,8 +1340,8 @@ function take(id) { const i = clock.queue.indexOf(id); if (i >= 0) clock.queue.s
 // Can this one play here and now (apart from the moment and pacing)?
 function fits(h, away) {
   if (!h || h.practice) return false;
-  if (h.away) return away;
-  if (away) return false;
+  if (!playsAway(h, away)) return false;
+  if (h.away) return true;
   if (h.fight === "in" && !inFight()) return false;
   if (h.fight === "out" && inFight()) return false;
   return canPlay(h);
@@ -1463,6 +1465,8 @@ export function startHallucinations() {
   wireNoFlash();
   exploreDebug();
   combat.on(onCombatEvent);
+  // Jason, 2026-12-22: the screen stays on for a player with Ghost Eyes, in a real room.
+  const awake = stayAwake(() => ROOM && Boolean(me()) && hasGhostEyes(me()));
   let last = Date.now();
   setInterval(() => {
     const now = Date.now(), dt = now - last;
@@ -1494,6 +1498,6 @@ export function startHallucinations() {
       }
     }
     if (ensures.size) runEnsures();
-    try { checkInstall(); tickClock(); } catch (e) { console.warn("hallucination clock", e); }
+    try { awake(); checkInstall(); tickClock(); } catch (e) { console.warn("hallucination clock", e); }
   }, 250);
 }

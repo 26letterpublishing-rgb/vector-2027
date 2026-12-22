@@ -1,7 +1,8 @@
 // Ghost Eyes hallucinations: the timing rules (engine/hallucinations.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, GHOST_RULES } from "../public/js/engine/hallucinations.js";
+import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, GHOST_RULES, playsAway } from "../public/js/engine/hallucinations.js";
+import { stayAwake, RETRY_MS } from "../public/js/ui/stayawake.js";
 
 const MIN = 60000;
 const W = 3 * MIN; // one wait at Null 16 (Jason, 2026-12-16: 3 minutes)
@@ -190,4 +191,31 @@ test("a question mark nobody taps goes back in line, until it has been ignored 3
   const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   const used = [...s.matchAll(/markOver\(own, "([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(used, [75, 80].map((n) => s.match(new RegExp(n + ': \\["([^"]+)"'))[1]));
+});
+
+// Jason, 2026-12-22: the ones that need no touch also play while the player hasn't touched the screen for a while.
+test("away: only the away ones and the ones that need no touch play", () => {
+  const plain = {}, alone = { alone: true }, awayOnly = { away: true };
+  assert.deepEqual([plain, alone, awayOnly].map((h) => playsAway(h, false)), [true, true, false]);
+  assert.deepEqual([plain, alone, awayOnly].map((h) => playsAway(h, true)), [false, true, true]);
+});
+
+test("the screen stays on: asked once, again after the page was hidden, let go when not wanted", async () => {
+  const locks = []; let want = true, hidden = false, t = 0, refuse = false;
+  const nav = { wakeLock: { request: async () => { if (refuse) throw new Error("no"); const l = { off: null, released: false, addEventListener: (_, f) => { l.off = f; }, release: async () => { l.released = true; l.off?.(); } }; locks.push(l); return l; } } };
+  const step = stayAwake(() => want, { nav, hidden: () => hidden, now: () => t });
+  const tick = async () => { step(); await new Promise((r) => setTimeout(r)); };
+  await tick(); await tick();
+  assert.equal(locks.length, 1);
+  hidden = true; locks[0].off(); await tick();
+  assert.equal(locks.length, 1); // not while hidden
+  hidden = false; await tick();
+  assert.equal(locks.length, 2);
+  want = false; await tick();
+  assert.equal(locks[1].released, true);
+  want = true; refuse = true; await tick(); refuse = false; await tick();
+  assert.equal(locks.length, 2); // refused: not at once again
+  t += RETRY_MS; await tick();
+  assert.equal(locks.length, 3);
+  stayAwake(() => true, { nav: {}, hidden: () => false })(); // a phone that can't: nothing happens
 });

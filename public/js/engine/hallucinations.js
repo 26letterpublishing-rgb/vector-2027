@@ -130,6 +130,9 @@ export class PresentTimers {
 export function canPlayNow(h, inFight) {
   return h.fight === "in" ? inFight : h.fight === "out" ? !inFight : true;
 }
+// away: no touch for 3 minutes, out of a fight. Two are only for then (h.away: #48, #49); the ones that need no touch
+// (h.alone: sounds, crawling things, whole-screen ones) play then too (Jason, 2026-12-22). The rest wait for a touch.
+export const playsAway = (h, away) => (h.away ? away : !away || Boolean(h.alone));
 // can(h): extra checks (a true one needs its real information to exist on this device).
 export function pickHallucination(list, { inFight = false, can = () => true } = {}, rng = Math.random) {
   const ok = list.filter((h) => canPlayNow(h, inFight) && can(h));
