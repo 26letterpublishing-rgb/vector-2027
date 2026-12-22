@@ -7787,3 +7787,7 @@ Jason: "The table is sick of waiting for you to act" (approved on hurryup-previe
 Jason: "Any button that requires two taps like that should have the text change to 'confirm' and the button should rainbow pulsate."
 - Actions done by tapping the same button twice (Prone, Stand Up, Draw, Reload, Carry Body, Put Down, Loot, First Aid, Guard Up, Set Up Tripod, Enter/Exit Mech, Double or Nothing, Critical Mass, and any new one that works this way), and Hold: once tapped, the button reads "Confirm" with the action's name below, and pulses through rainbow colours (magenta in place of red). Hints say "Tap Confirm".
 - Actions that open a window or wait for a hex on the first tap are unchanged (`FIRST_TAP_ACTS` in main.js).
+
+## No triangles above map objects (2026-12-21)
+Jason: "Can you also remove the yellow arrows on the objects, like crates and barrels? i don't see those as needed."
+- The orange △ markers above cars, barrels, crates and the rest are no longer drawn. Objects still have their Triangles and break the same way; the green height bars stay.

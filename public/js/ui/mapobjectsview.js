@@ -74,16 +74,7 @@ export class MapObjectsView {
           for (let i = 0; i < lv; i += 1) pip.append(el("rect", { x: -4, y: (-i * 4.5).toFixed(1), width: 8, height: 3.4, rx: 0.8 }));
           this.topLayer.append(pip);
         }
-        // Its △ Triangles above it (broken ones dark).
-        if (o.triangles.length && !o.destroyed) {
-          const n = o.triangles.length;
-          const g = el("g", { transform: `translate(${at.x.toFixed(1)} ${(at.y - (o.roof ? 8 : R * 0.62)).toFixed(1)})` });
-          o.triangles.forEach((t, i) => {
-            const x = (i - (n - 1) / 2) * 10;
-            g.append(el("path", { d: `M${x} -4.6L${x + 4.4} 3.6H${x - 4.4}Z`, fill: t.broken ? "#05090b" : "#ff9f3a", stroke: t.broken ? "rgba(255,255,255,.2)" : "#ffd6a0", "stroke-width": 0.9, "stroke-linejoin": "round" }));
-          });
-          this.topLayer.append(g);
-        }
+        // No △ Triangles drawn above objects (Jason, 2026-12-21: "i don't see those as needed"); they still break as before.
       }
       const t = objects.find((o) => o.id === selectedId);
       if (t) for (const h of objectHexes(t)) this.topLayer.append(el("polygon", { class: "sel", points: map.hexPoints(h) }));
