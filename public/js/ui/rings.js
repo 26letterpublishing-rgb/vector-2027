@@ -6,7 +6,7 @@
 // Hovering or tapping a slice spins it to the front and raises it like a
 // pulled-out pie piece, revealing every HP mark, one type per row.
 import { CONFIG } from "../engine/config.js";
-import { hpThreshold } from "../engine/rules.js";
+import { hpThreshold, fightSide } from "../engine/rules.js";
 import { armorTrack } from "../engine/armor.js";
 import { wornArmor } from "../engine/shop.js";
 import { isExtra } from "../engine/extrastability.js";
@@ -191,7 +191,7 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
   const drawSlice = (L) => {
     const { unit, a, b, r, lift } = L;
     const c = unit.character;
-    const rim = TEAM_RIM[c.team] || TEAM_RIM.pc;
+    const rim = TEAM_RIM[fightSide(c)]; // ally NPCs get the party's green rim
     const top = -LIFT * r - ACTIVE_LIFT * lift;
     // Armor (in the order hits meet it), then Stability, then Core. During
     // the damage show the show supplies the armor as it is right now.

@@ -1,7 +1,7 @@
 // GM encounters (party + library NPCs) and Reverence rerolls.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildNpc, buildEncounter, startingHexes, validateNpc, DEFAULT_NPCS, OP_JOHNSON, loadNpcs, retireOpJohnson } from "../public/js/engine/npcs.js";
+import { buildNpc, buildEncounter, startingHexes, validateNpc, cleanNpc, quickNpcTemplate, DEFAULT_NPCS, OP_JOHNSON, loadNpcs, retireOpJohnson } from "../public/js/engine/npcs.js";
 import { createCharacter } from "../public/js/engine/creation.js";
 import { Combat } from "../public/js/engine/combat.js";
 import { createBoard } from "../public/js/engine/hexgrid.js";
@@ -84,4 +84,29 @@ test("no Reverence until the GM awards it; NPCs never have it", () => {
 test("Reverence only rerolls a roll that is actually happening", () => {
   const { c } = fightTo("attack-exertion", { reverence: 5 });
   assert.equal(c.spendReverence("pc-ana").ok, false, "still choosing Exertion: nothing rolled yet");
+});
+
+test("an Ally NPC fights on the party's side (Jason, 2026-12-21)", () => {
+  const friend = { ...DEFAULT_NPCS[0], id: "friend", name: "Friend", ally: true };
+  assert.equal(validateNpc(friend), null);
+  assert.equal(cleanNpc(friend).ally, true);
+  assert.equal(cleanNpc(DEFAULT_NPCS[0]).ally, undefined);
+  assert.equal(quickNpcTemplate({ name: "Q", sprite: "Commuter", color: "#22c55e", level: 2, skill: 1, ally: true }).ally, true);
+  const enc = buildEncounter({ pcs: [{ character: ana, playerId: "p1" }], npcs: [{ template: friend, count: 1 }, { template: DEFAULT_NPCS[0], count: 1 }] });
+  const hexes = startingHexes(enc.fighters);
+  assert.equal(hexes["npc-friend-1"].col, 1, "allies start with the party");
+  assert.equal(hexes["npc-street-thug-1"].col, 6);
+  const c = new Combat({ board: createBoard({ cols: 8, rows: 4 }), fighters: enc.fighters, rng: () => 0.25 });
+  for (const [id, hex] of Object.entries(hexes)) c.place(id, hex);
+  c.begin();
+  const [pc, ally, thug] = ["pc-ana", "npc-friend-1", "npc-street-thug-1"].map((id) => c.unit(id));
+  assert.equal(ally.character.team, "npc", "the GM still plays it");
+  assert.equal(c.isEnemy(pc, ally), false);
+  assert.equal(c.isEnemy(ally, thug), true);
+  assert.equal(c.isEnemy(thug, ally), true);
+  // The party and its ally win once the thug is down, even with the PC down too.
+  pc.defeated = true; c.updateVictory();
+  assert.equal(c.state.victory, null, "the ally is still fighting");
+  thug.defeated = true; c.updateVictory();
+  assert.equal(c.state.victory, "pc");
 });

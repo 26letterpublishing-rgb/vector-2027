@@ -359,11 +359,11 @@ function encounterHTML(ui) {
   const npcs = g.npcs.map((t) => {
     const n = g.enc.npcs[t.id] || 0;
     return `<div class="enc-npc ${n ? "on" : ""}" style="--c:${escapeHtml(t.color)}">${spriteHTML(t.sprite, 36)}
-      <span><b>${escapeHtml(t.name)}</b><small>Rating ${t.rating} · Skills ${t.skill}</small></span>
+      <span><b>${escapeHtml(t.name)}</b>${t.ally ? '<span class="ally-tag">Ally</span>' : ""}<small>Rating ${t.rating} · Skills ${t.skill}</small></span>
       <span class="stepper"><button type="button" data-enc-npc="${t.id}" data-d="-1" aria-label="One fewer" ${n ? "" : "disabled"}>−</button><b>${n}</b><button type="button" data-enc-npc="${t.id}" data-d="1" aria-label="One more">+</button></span></div>`;
   }).join("");
   const quick = g.enc.quick.map((q, i) => `<div class="enc-npc on" style="--c:${escapeHtml(q.template.color)}">${spriteHTML(q.template.sprite, 36)}
-      <span><b>${escapeHtml(q.template.name)}</b><span class="qn-tag">one-off</span><small>Rating ${q.template.rating} · Skills ${q.template.skill}</small></span>
+      <span><b>${escapeHtml(q.template.name)}</b><span class="qn-tag">one-off</span>${q.template.ally ? '<span class="ally-tag">Ally</span>' : ""}<small>Rating ${q.template.rating} · Skills ${q.template.skill}</small></span>
       <span class="stepper"><button type="button" data-enc-quick="${i}" data-d="-1" aria-label="One fewer">−</button><b>${q.count}</b><button type="button" data-enc-quick="${i}" data-d="1" aria-label="One more">+</button></span></div>`).join("");
   const why = ready ? "" : "Pick at least two fighters (or just NPCs, to set up an encounter to export).";
   return `<div class="gm-panel">
@@ -428,7 +428,7 @@ function npcsHTML(ui) {
   const g = gmState(ui);
   if (g.edit) return npcEditorHTML(g.edit);
   const list = g.npcs.map((t) => `<article class="npc-card" style="--c:${escapeHtml(t.color)}">
-      <div class="who">${spriteHTML(t.sprite, 44)}<div><b>${escapeHtml(t.name)}</b><small>${t.race ? `${escapeHtml(t.race)} · ` : ""}Rating ${t.rating} · every Skill at ${t.skill}</small><small>${escapeHtml(npcSummary(t))}</small></div></div>
+      <div class="who">${spriteHTML(t.sprite, 44)}<div><b>${escapeHtml(t.name)}</b>${t.ally ? '<span class="ally-tag">Ally</span>' : ""}<small>${t.race ? `${escapeHtml(t.race)} · ` : ""}Rating ${t.rating} · every Skill at ${t.skill}</small><small>${escapeHtml(npcSummary(t))}</small></div></div>
       <div class="roster-actions">
         <button class="mini-btn" type="button" data-npc-edit="${t.id}">Edit</button>
         <button class="mini-btn" type="button" data-npc-copy="${t.id}">Duplicate</button>
@@ -517,6 +517,7 @@ function npcEditorHTML(t) {
   return `<div class="gm-panel npc-editor">
     <div class="panel-head"><h2>${t.isNew ? "New NPC" : `Edit ${escapeHtml(t.name || "NPC")}`}</h2></div>
     <label class="field">Name<input data-npc-field="name" maxlength="32" value="${escapeHtml(t.name)}" placeholder="e.g. Street Thug"></label>
+    <label class="npc-ally"><input type="checkbox" data-npc-field="ally" ${t.ally ? "checked" : ""}> Ally <small>fights on the players' side</small></label>
     <div class="form-grid">
       <label class="field">Rating <small>sets every Attribute</small><select data-npc-field="rating">${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${t.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
       <label class="field">Race <small>optional</small><select data-npc-field="race"><option value="" ${t.race ? "" : "selected"}>None</option>${RACES.map((r) => `<option value="${r}" ${t.race === r ? "selected" : ""}>${r}${NPC_ONLY_RACES.includes(r) ? " (NPC only)" : ""}</option>`).join("")}</select></label>
@@ -973,6 +974,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
       const field = input.dataset.npcField;
       const apply = () => {
         if (field === "poise") { if (input.value === "") delete e.poise; else e.poise = Number(input.value); return; }
+        if (field === "ally") { if (input.checked) e.ally = true; else delete e.ally; return; }
         e[field] = field === "rating" || field === "skill" ? Number(input.value) : input.value;
       };
       if (field === "name") input.addEventListener("input", () => { apply(); const save = root.querySelector("[data-npc-save]"); if (save) save.disabled = Boolean(validateNpc(e)); });

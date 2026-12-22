@@ -31,3 +31,8 @@
 .qn-modal .qn-card { margin: 0; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
 /* Icons (menu.css has this; the fight screen doesn't load it). */
 .qn-card .sprite-frame { display: inline-block; flex: none; width: var(--size); height: var(--size); background-repeat: no-repeat; background-size: 400% 100%; background-position: 0 0; image-rendering: pixelated; transform: rotate(-90deg); }
+/* Ally NPCs (Jason, 2026-12-21): fight on the players' side. Green like the party's ring rim. */
+.ally-tag { font-size: 10px; color: #4ade80; border: 1px solid #2fbf6f; border-radius: 6px; padding: 0 6px; margin-left: 6px; vertical-align: middle; font-weight: 600; }
+.npc-ally { display: inline-flex; gap: 8px; align-items: center; margin: 4px 0 10px; color: #4ade80; font-weight: 600; cursor: pointer; }
+.npc-ally input { width: 18px; height: 18px; accent-color: #2fbf6f; margin: 0; }
+.npc-ally small { color: var(--muted, #8aa); font-weight: 400; }

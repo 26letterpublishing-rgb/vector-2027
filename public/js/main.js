@@ -24,6 +24,7 @@ import { Combat, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff, skillLevel, aimSecondsFor,
+  fightSide,
 } from "./engine/rules.js";
 import { hasAbility, abilityInfo, fusePartners, tableDice, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery, clampStrike, savedStrikes, isPlainStrike, strikeEffects, STRIKE_RULES } from "./engine/abilities.js";
 import { openVendingMachine } from "./ui/vending.js";
@@ -139,7 +140,7 @@ export const board = createBoard(clampArena(ENCOUNTER?.arena || {}));
 
 // Explore Features fighters: two PCs (John and Jane Doe) and Jimmy Doe, the one to hit (OP Johnson until 2026-12-20).
 const setup = ENCOUNTER
-  ? Object.fromEntries(ENCOUNTER.fighters.map((f) => [f.id, { name: f.name, team: f.team, sprite: f.sprite }]))
+  ? Object.fromEntries(ENCOUNTER.fighters.map((f) => [f.id, { name: f.name, team: f.team, sprite: f.sprite, ally: Boolean(f.ally) }]))
   : PRACTICE
     ? { [PRACTICE_CHAR?.id || "john"]: { name: PRACTICE_CHAR?.name || "John Doe", team: "pc", rating: 1, sprite: PRACTICE_CHAR?.sprite || "Commuter" }, [PRACTICE_RULES.dummyId]: { name: "Training Dummy", team: "npc", sprite: PRACTICE_RULES.dummySprite } }
     : {
@@ -1388,7 +1389,7 @@ function setupHTML() {
       const player = remotePlayer(id) || (host?.seats?.[id] ? { name: "player offline" } : null);
       return `<div class="setup-card ${app.placing === id ? "selected" : ""}" data-place="${id}">
         <div class="sprite-thumb"><img src="assets/sprites/${s.sprite}-256x64.png" alt=""></div>
-        <div><div class="who">${escapeHtml(s.name)} <span class="sub">${s.team === "pc" ? "PC" : "NPC"}</span></div>
+        <div><div class="who">${escapeHtml(s.name)} <span class="sub">${s.team === "pc" ? "PC" : s.ally ? "Ally NPC" : "NPC"}</span></div>
           <div class="sub">${where}${s.team === "pc" ? ` · ${player ? escapeHtml(player.name) : "GM plays them"}` : ""}</div></div>
       </div>`;
     }
@@ -1990,7 +1991,7 @@ function renderRings(dt, show = null) {
   $("ring").style.translate = jolt ? `${((Math.random() - 0.5) * 2 * jolt).toFixed(1)}px ${((Math.random() - 0.5) * 2 * jolt).toFixed(1)}px` : "";
   const u = units.find((x) => x.id === focusId) || combat.unit(focusId);
   const c = u.character;
-  const side = combat.freeForAll ? (c.team === "pc" ? "PC" : "NPC") : (c.team === "pc" ? "ally" : "enemy");
+  const side = combat.freeForAll ? (c.team === "pc" ? "PC" : "NPC") : (fightSide(c) === "pc" ? (c.team === "pc" ? "ally" : "ally NPC") : "enemy");
   const caption = `<b>${escapeHtml(c.name)}</b> · ${side} · <span class="o">${c.hp.stability + extraLeft(c)}○</span> <span class="x">${c.hp.core}✕</span>${raisedId ? "" : " · tap to expand"}`;
   if (caption !== app.ringCaption) { $("ringCaption").innerHTML = caption; app.ringCaption = caption; }
 }
@@ -2565,7 +2566,7 @@ function showBanner(side) {
   if (!side) { banner.classList.add("hidden"); return; }
   // Free-for-all: `side` is the winner's id. Teams: "pc" / "npc".
   const winners = combat.unit(side) ? [combat.unit(side)] : combat.state.units.filter((u) => !u.defeated);
-  const colorClass = winners[0]?.character.team === "npc" ? "npc" : "pc";
+  const colorClass = fightSide(winners[0]?.character) === "npc" ? "npc" : "pc";
   banner.className = `banner glitch-in ${side === "draw" ? "draw" : colorClass}`;
   banner.textContent = side === "draw" ? "double knockout" : `${winners.map((u) => u.character.name).join(" & ")} wins`;
 }

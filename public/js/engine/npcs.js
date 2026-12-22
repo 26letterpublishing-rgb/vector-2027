@@ -3,7 +3,7 @@
 // sets every Attribute (cheapest dice, like the duel fighters) and one Skill
 // level for every Skill. The library is saved in the GM's browser.
 import { ALL_SKILLS, CONFIG } from "./config.js";
-import { makeDuelFighter, exertionMax, NPC_MULT_MAX } from "./rules.js";
+import { makeDuelFighter, exertionMax, NPC_MULT_MAX, fightSide } from "./rules.js";
 import { darkTint, RACES } from "./creation.js";
 import { playerNetworkView } from "./network.js";
 import { clampArena } from "./hexgrid.js";
@@ -63,6 +63,7 @@ export function validateNpc(t) {
 export function cleanNpc(t) {
   const out = { id: t.id.slice(0, 60), name: String(t.name).trim().slice(0, 32), sprite: /^[\w-]{1,40}$/.test(t.sprite) ? t.sprite : "Commuter", color: t.color, rating: Math.floor(t.rating), skill: Math.floor(t.skill) };
   if (t.race) out.race = t.race;
+  if (t.ally) out.ally = true;
   for (const k of ["poise", "meleeMult", "firearmsMult", "threshold", "stability"]) if (Number.isFinite(t[k])) out[k] = t[k];
   if (t.weapon?.id) out.weapon = { from: t.weapon.from === "bm" ? "bm" : "cm", id: t.weapon.id };
   const wear = Object.entries(t.wear || {}).filter(([, id]) => id);
@@ -78,6 +79,7 @@ export function buildNpc(template, id, name = template.name) {
   c.colorDark = darkTint(template.color);
   c.npcTemplate = template.id;
   if (template.race) c.race = template.race; // optional; Xithx are NPC-only
+  if (template.ally) c.ally = true; // fights on the party's side (rules.js fightSide)
   if (Number.isFinite(template.poise)) c.npcPoise = template.poise; // the GM's Poise (else 1 + Composure ÷ 2)
   // The GM's damage multiplier modifiers (rules.js npcMultMod): + or − on STR's for melee and PER's for guns.
   const mult = {};
@@ -139,8 +141,8 @@ export function startingHexes(fighters, board = { cols: 8, rows: 4 }) {
     const top = Math.floor((board.rows - inColumn) / 2);
     hexes[f.id] = { col: cols[column % cols.length], row: top + (i % board.rows) };
   });
-  place(fighters.filter((f) => f.team === "pc"), [1, 0, 2]);
-  place(fighters.filter((f) => f.team !== "pc"), [board.cols - 2, board.cols - 1, board.cols - 3]);
+  place(fighters.filter((f) => fightSide(f) === "pc"), [1, 0, 2]); // PCs, then their allies
+  place(fighters.filter((f) => fightSide(f) !== "pc"), [board.cols - 2, board.cols - 1, board.cols - 3]);
   return hexes;
 }
 
@@ -170,6 +172,6 @@ export function randomNpcColor(used = [], rng = Math.random) {
   return pickOne(free.length ? free : NPC_SWATCHES, rng);
 }
 // A one-off NPC template (not in the library unless the GM saves it).
-export function quickNpcTemplate({ name, sprite, color, level, skill }, now = Date.now(), rng = Math.random) {
-  return { id: `q${now.toString(36)}${Math.floor(rng() * 1296).toString(36)}`, name: String(name || "").trim().slice(0, 32) || "NPC", sprite, color, rating: level, skill };
+export function quickNpcTemplate({ name, sprite, color, level, skill, ally }, now = Date.now(), rng = Math.random) {
+  return { id: `q${now.toString(36)}${Math.floor(rng() * 1296).toString(36)}`, name: String(name || "").trim().slice(0, 32) || "NPC", sprite, color, rating: level, skill, ...(ally ? { ally: true } : {}) };
 }

@@ -141,6 +141,10 @@ export function corePenalty(character) {
 
 // The naked-combat playtest fighters: every Attribute visible at one base
 // Rating (cheapest dice), every Skill at Level 1, unarmed, no gear.
+// Which side a fighter is on: "pc" or "npc". An ally NPC (Jason, 2026-12-21: the GM's Ally checkbox,
+// like Spaceship Architect's) is still an NPC the GM plays, but it fights on the party's side.
+export function fightSide(c) { return c?.team === "pc" || c?.ally ? "pc" : "npc"; }
+
 export function makeDuelFighter({ id, name, team, rating, sprite, color }) {
   const attributes = {};
   for (const key of ATTRIBUTES) attributes[key] = { dice: dicePoolForRating(rating), visible: true };

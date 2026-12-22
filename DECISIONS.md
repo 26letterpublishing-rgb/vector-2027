@@ -7754,3 +7754,11 @@ Jason: "OP Johnson belongs in Explore Features, but not the main game. He's a jo
 - The third built-in NPC (`DEFAULT_NPCS`) is now the Corporate Soldier: Rating 10, Skill level 3 in everything. *Icon Combat-Specialist (OP Johnson's), *ATB color slate gray #64748b.
 - OP Johnson (Rating 16, Skill 6) is `OP_JOHNSON` in engine/npcs.js. He shows only in Explore Features' add-a-fighter list, never in encounters, practice or the GM's NPC library.
 - A GM's saved NPC library or campaign file that still holds OP Johnson gets the Corporate Soldier in his place (`retireOpJohnson`); if it already has one, OP Johnson is just dropped.
+
+## Ally NPCs (2026-12-21)
+Jason: "Spaceship Architect uses a checkbox to notate an ally NPC... Please create a small checkbox for NPCs that ally them with the players. You can probably guess how that would change things logically." (He asked for it directly, so there was no separate preview.)
+- The NPC editor has an **Ally** checkbox under the name ("fights on the players' side"), and so does the Quick NPC card. It is saved with the NPC (`ally: true`; library, campaign files and encounter files keep it).
+- An ally is still an NPC: the GM plays it from the GM view, with no Command Window limit, no Reverence, no death saves and NPC Poise. Only its side changes: `fightSide()` in engine/rules.js says "pc" for PCs and allies. Everything that asks "friend or foe?" (`isEnemy`: targeting order, Drones, First Aid, Marker Spotter tags, ability targets) treats it as one of the party.
+- Winning: the party side wins when every enemy is down, even if only the ally is left standing. Free-for-all ignores the checkbox (everyone fights everyone).
+- It starts on the party's side of the map, gets the party's green ring rim, and is labelled "Ally" (green tag) in the NPC library and Encounter tab, and "Ally NPC" on the setup cards, the ring caption and the sheet title.
+- *Mine: the green tag and the wording "fights on the players' side". Spaceship Architect's smiley badge was not copied.

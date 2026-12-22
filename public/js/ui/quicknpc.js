@@ -54,6 +54,7 @@ export function quickCardHTML(k, ctx) {
     ${k.icons ? `<div class="qn-icons">${SPRITES.map((s) => `<button type="button" class="${s === k.sprite ? "on" : ""}" data-qc="sprite" data-v="${s}" title="${s.replaceAll("-", " ")}">${spriteHTML(s, 38)}</button>`).join("")}</div>` : ""}
     <div class="qn-stats">${escapeHtml(statsLine(k))}</div>
     <div class="qn-actions">
+      <label><input type="checkbox" data-qc="ally" ${k.ally ? "checked" : ""}> Ally</label>
       <label><input type="checkbox" data-qc="save" ${k.save ? "checked" : ""}> Also save to the NPC list</label>
       <button type="button" class="qn-btn" data-qc="cancel">Cancel</button>
       <button type="button" class="qn-btn go" data-qc="add">${ctx.where === "fight" ? "Place on the map" : "Add to this fight"}</button>
@@ -71,6 +72,7 @@ export function mountQuickCard(host, k, ctx, { onAdd, onCancel }) {
   host.oninput = (ev) => { if (ev.target.dataset.qc === "name") k.name = ev.target.value; };
   host.onchange = (ev) => {
     if (ev.target.dataset.qc === "save") k.save = ev.target.checked;
+    if (ev.target.dataset.qc === "ally") k.ally = ev.target.checked; // fights on the players' side
     if (ev.target.dataset.qc === "name") draw(); // the stats line and "Name 1 … n"
   };
   host.onclick = (ev) => {

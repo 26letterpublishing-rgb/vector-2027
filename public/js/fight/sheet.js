@@ -246,7 +246,7 @@ export function renderSheet() {
   // Ghost Eyes #15 (ui/hallucinations.js): someone else's Stats tab shows as if it were yours.
   const c = tab === "attributes" && app.ghostSheet ? app.ghostSheet : sheetUnit().character;
   const tabNames = { attributes: "stats", vitals: "vitals", actions: "abilities", network: "network", equipment: "equipment", animations: "display animations" };
-  $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"} · ${tabNames[tab] || tab}`;
+  $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : c.ally ? "Ally NPC" : "NPC"} · ${tabNames[tab] || tab}`;
   document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && $("cabinet").classList.contains("open")));
   let html = "";
   if (tab === "attributes") {

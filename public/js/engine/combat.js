@@ -19,6 +19,7 @@ import {
   corePenalty, hpThreshold, coreThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier, npcMultFor,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming, damageAmp,
+  fightSide,
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
 import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
@@ -961,7 +962,7 @@ export class Combat {
   }
 
   unit(id) { return this.state.units.find((u) => u.id === id); }
-  isEnemy(a, b) { return a.id !== b.id && (this.freeForAll || a.character.team !== b.character.team); }
+  isEnemy(a, b) { return a.id !== b.id && (this.freeForAll || fightSide(a.character) !== fightSide(b.character)); }
   others(id) { return this.state.units.filter((u) => u.id !== id); }
   hexOf(unit) { return unit.pos ? hexAt(this.board, unit.pos) : null; }
 
@@ -3261,7 +3262,7 @@ export class Combat {
       // Gentleman's Duel: +3 against someone aiming or firing at you right now.
       if (g.weapon.duel && target.action?.id === "fire" && target.action.targetId === attacker.id && ["preparation", "execution"].includes(target.phase)) profile = { ...profile, modifier: profile.modifier + g.weapon.duel, mods: { ...profile.mods, DUEL: g.weapon.duel } };
       // Marker Spotter tag: allies of the tagger get +2.
-      if ((target.taggedUntil || 0) > this.state.time && target.taggedTeam === attacker.character.team && target.taggedBy !== attacker.id) profile = { ...profile, modifier: profile.modifier + 2, mods: { ...profile.mods, TAG: 2 } };
+      if ((target.taggedUntil || 0) > this.state.time && target.taggedTeam === fightSide(attacker.character) && target.taggedBy !== attacker.id) profile = { ...profile, modifier: profile.modifier + 2, mods: { ...profile.mods, TAG: 2 } };
       // No Dodge: the Briefcase SMG's first shot of a fight; the Phantom's
       // first shot at someone more than 10 hexes away.
       const firstAt = !(attacker.shotAt || []).includes(target.id);
@@ -4319,7 +4320,7 @@ export class Combat {
     // Marker Spotter: tagged for the shooter's allies.
     if (pf.tag && !target.defeated) {
       target.taggedUntil = this.state.time + pf.tag.seconds;
-      target.taggedTeam = A.team;
+      target.taggedTeam = fightSide(A);
       target.taggedBy = attacker.id;
       this.log(`${target.character.name} is TAGGED: ${A.name}'s allies get +${pf.tag.toHit} To-Hit against them for ${pf.tag.seconds}s.`, { kind: "action", unitId: target.id });
     }
@@ -5241,7 +5242,7 @@ export class Combat {
       const standing = this.state.units.filter((u) => !u.defeated);
       victory = standing.length > 1 ? null : standing.length === 1 ? standing[0].id : "draw";
     } else {
-      const alive = (team) => this.state.units.some((u) => u.character.team === team && !u.defeated);
+      const alive = (team) => this.state.units.some((u) => fightSide(u.character) === team && !u.defeated); // ally NPCs count with the party
       const pc = alive("pc");
       const npc = alive("npc");
       victory = pc && npc ? null : pc ? "pc" : npc ? "npc" : "draw";

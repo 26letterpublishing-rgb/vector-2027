@@ -5,7 +5,7 @@ import { drawWithLocks } from "../engine/abilities.js";
 import { armorTrack, hitArmor } from "../engine/armor.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, creditTick, hashSeed, newNetwork, randomProfile, rng } from "../engine/network.js";
-import { MAX_DAMAGE, capDamage, computeDamage, damageMultipliers, damageAmp } from "../engine/rules.js";
+import { MAX_DAMAGE, capDamage, computeDamage, damageMultipliers, damageAmp, fightSide } from "../engine/rules.js";
 import { fmtDamage } from "../engine/bignum.js";
 import { wornArmor } from "../engine/shop.js";
 import { endlessHTML, fastForward, newEndless, takeReward } from "../ui/endless.js";
@@ -171,7 +171,7 @@ function ghostHint(text) {
   document.body.append(d);
   setTimeout(() => d.remove(), 9000);
 }
-const enemyName = (c) => combat.state.units.find((u) => u.character.team === "npc" && !u.defeated)?.character.name || "an enemy";
+const enemyName = (c) => combat.state.units.find((u) => fightSide(u.character) === "npc" && !u.defeated)?.character.name || "an enemy";
 const firstSkill = (c) => (Array.isArray(c.skills) ? c.skills.map((s) => s?.name || s) : Object.keys(c.skills || {})).find(Boolean) || "Awareness";
 // Per hallucination: before(c) sets up its screen (may return { character, chapter } to play with, and undo()),
 // after(c) the step that makes it show, hint(c) what the player does next.
