@@ -8,7 +8,7 @@
 import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
-import { CYBERNETICS, revealNull, giveGhostwalkerEyes } from "./cybernetics.js";
+import { CYBERNETICS, GHOST_PENALTY, revealNull, giveGhostwalkerEyes } from "./cybernetics.js";
 import { cleanBackstory } from "./backstory.js";
 import { raceName, splitBrutal, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
@@ -136,7 +136,7 @@ export function cleanCharacter(raw) {
   if (raw.revGlitch) c.revGlitch = int(raw.revGlitch, 1, 1e15, 1);
   if (raw.revGlitchDone) c.revGlitchDone = int(raw.revGlitchDone, 1, 1e15, 1);
   if (raw.skullBitten) c.skullBitten = true;
-  if (Number.isFinite(raw.ghostPenalty)) c.ghostPenalty = int(raw.ghostPenalty, 0, 16); // hallucinations' odds
+  if (Number.isFinite(raw.ghostPenalty)) c.ghostPenalty = int(raw.ghostPenalty, 0, GHOST_PENALTY); // hallucinations' odds
   if (raw.lensHeadSeen) c.lensHeadSeen = true; // found #67 (for #79)
   if (raw.extraDie?.id) c.extraDie = { id: int(raw.extraDie.id, 1, 1e15, 1), sides: raw.extraDie.sides === 20 ? 20 : 12 }; // the extra die, waiting (#76)
   if (raw.deathSaveHarder) c.deathSaveHarder = int(raw.deathSaveHarder, 1, 99, 1); // the wheel of misfortune's skull (#75)

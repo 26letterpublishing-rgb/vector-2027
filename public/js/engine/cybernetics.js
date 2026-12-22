@@ -88,8 +88,8 @@ export function installCyber(c, id) {
   if (id === "ghost-eye") { revealNull(c); c.ghostPenalty = GHOST_PENALTY; }
   return { ok: true };
 }
-// New Ghost Eyes: hallucinations are 16% less likely at first (Jason, 2026-12-22; ghostPenalty in engine/hallucinations.js).
-export const GHOST_PENALTY = 16;
+// New Ghost Eyes: hallucinations are 30% less likely at first (Jason, 2026-12-22: first 16, then "let's do 30%"; ghostPenalty in engine/hallucinations.js).
+export const GHOST_PENALTY = 30;
 // Ghost Eyes reveal Null (Jason, 2026-12-06): the 9th Attribute, at 1d4 (Rating 1).
 export function revealNull(c) {
   c.attributes ||= {};

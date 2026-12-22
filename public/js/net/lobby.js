@@ -1024,7 +1024,7 @@ export class LobbyHost {
     for (const c of Object.values(this.characters)) {
       // The first Milestone unlocks Hold (its unlock card shows on the phone).
       if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }
-      if (hasGhostEyes(c)) fadePenalty(c, attributeRating(c, "NUL")); // hallucinations' -16% fades by their Null
+      if (hasGhostEyes(c)) fadePenalty(c, attributeRating(c, "NUL")); // hallucinations' -30% fades by their Null
       awardDrone(c, n); // Drone Shepherd: +1 Drone every Milestone up to INT, on top of the choice (engine/drones.js)
       // Every award draws from all the balls (Jason, 2026-12-15: "check that balls are \"reset\" each new Milestone
       // award"): Abilities showing on other unanswered awards are no longer left out (20 awards in a row ran a newbie

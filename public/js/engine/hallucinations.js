@@ -36,7 +36,7 @@ export function happenChance(nul, penalty = 0) {
   return Math.max(0, Math.min(100, GHOST_RULES.chance + GHOST_RULES.chanceStep * (n - 1)) - penalty) / 100;
 }
 // Jason, 2026-12-22: "Chances of a hallucination showing gets -16%. This percentage goes down by the players NUL each milestone
-// until it reaches zero." Kept on the character (c.ghostPenalty); one from before this rule: worked out from the Milestones so far.
+// until it reaches zero." Then "let's do 30%" (GHOST_PENALTY). Kept on the character (c.ghostPenalty); one from before this rule: worked out from the Milestones so far.
 export function ghostPenalty(c, nul) {
   const kept = c?.ghostPenalty, n = Math.max(1, Math.floor(Number(nul) || 1));
   return Math.max(0, Math.min(GHOST_PENALTY, Number.isFinite(kept) ? kept : GHOST_PENALTY - n * Math.max(0, Math.floor(Number(c?.milestonesSeen) || 0))));

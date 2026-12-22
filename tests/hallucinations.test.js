@@ -153,25 +153,26 @@ test("the chance that anything happens: 20% at Null 1, +6% a point, never past 1
   assert.deepEqual(run(0.2), [0, true]); // nothing happens, and the next wait has begun
 });
 // Jason, 2026-12-22: "Chances of a hallucination showing gets -16%. This percentage goes down by the players NUL each milestone".
-test("the -16% fades by the player's Null each Milestone, to zero", async () => {
+// Then: "let's do 30%".
+test("the -30% fades by the player's Null each Milestone, to zero", async () => {
   const c = { cybernetics: { "ghost-eye": 1 } }, left = [ghostPenalty(c, 4)];
-  for (let i = 0; i < 5; i++) { fadePenalty(c, 4); left.push(ghostPenalty(c, 4)); }
-  assert.deepEqual(left, [16, 12, 8, 4, 0, 0]);
+  for (let i = 0; i < 9; i++) { fadePenalty(c, 4); left.push(ghostPenalty(c, 4)); }
+  assert.deepEqual(left, [30, 26, 22, 18, 14, 10, 6, 2, 0, 0]);
   const up = { cybernetics: { "ghost-eye": 1 } }; // Null raised on the way: each Milestone takes what it is then
   for (const n of [1, 1, 3, 5]) fadePenalty(up, n);
-  assert.equal(up.ghostPenalty, 6);
-  assert.equal(happenChance(1, 16), 0.04);
-  assert.equal(happenChance(4, 16), 0.22);
-  assert.equal(happenChance(16, 16), 0.84);
-  assert.equal(ghostPenalty({ milestonesSeen: 5 }, 2), 6); // a character from before the rule
+  assert.equal(up.ghostPenalty, 20);
+  assert.equal(happenChance(1, 30), 0);
+  assert.equal(happenChance(4, 30), 0.08);
+  assert.equal(happenChance(16, 30), 0.7);
+  assert.equal(ghostPenalty({ milestonesSeen: 5 }, 2), 20); // a character from before the rule
   const other = {}; fadePenalty(other, 1); assert.equal(other.ghostPenalty, undefined); // no Ghost Eyes: nothing
   const { installCyber } = await import("../public/js/engine/cybernetics.js");
   const late = { milestonesSeen: 30 }; installCyber(late, "ghost-eye");
-  assert.equal(ghostPenalty(late, 1), 16); // Ghost Eyes bought later start at -16 too
+  assert.equal(ghostPenalty(late, 1), 30); // Ghost Eyes bought later start at -30 too
   const { cleanCharacter, characterFile } = await import("../public/js/engine/charfile.js");
   const { createCharacter, RACES, CLASSES } = await import("../public/js/engine/creation.js");
   const g = createCharacter({ name: "Gw", race: RACES[0], className: "Ghostwalker", skills: ["Awareness", "Athletics", "Melee", "Firearms"] });
-  assert.equal(ghostPenalty(g, 1), 16);
+  assert.equal(ghostPenalty(g, 1), 30);
   g.ghostPenalty = 7;
   assert.equal(cleanCharacter(characterFile(g).character).ghostPenalty, 7);
 });
