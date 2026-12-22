@@ -7762,3 +7762,11 @@ Jason: "Spaceship Architect uses a checkbox to notate an ally NPC... Please crea
 - Winning: the party side wins when every enemy is down, even if only the ally is left standing. Free-for-all ignores the checkbox (everyone fights everyone).
 - It starts on the party's side of the map, gets the party's green ring rim, and is labelled "Ally" (green tag) in the NPC library and Encounter tab, and "Ally NPC" on the setup cards, the ring caption and the sheet title.
 - *Mine: the green tag and the wording "fights on the players' side". Spaceship Architect's smiley badge was not copied.
+
+## Stop Combat turns into Back to Lobby (2026-12-21)
+Jason: "I'm still a little confused why we need the two buttons. Would it work the same if 'Back to Lobby' appears only after 'Stop Combat' was pressed?" Then: "Would the 'stop combat' button text change to 'back to lobby?'" — "Yes".
+- End Combat is renamed **Stop Combat**. It asks first, as a warning (Cancel is the green, focused button): "Nobody can act after this, so nobody can loot a body, give First Aid or carry anyone. Then Back to Lobby saves the fight to every character."
+- While a fight runs there is no Back to Lobby: the fight goes on after a win so the winners can loot, give First Aid and carry people, and Stop Combat glows once one side has won.
+- Once stopped, the same spot holds **Back to Lobby** (glowing), next to Reset Combat. Before Begin Combat, an encounter's setup screen still offers Back to Lobby (plain), so a GM can leave without fighting.
+- Explore Features has no lobby: after Stop Combat it shows only Reset Combat.
+- *Mine: the popup's wording and the glow on Stop Combat after a win.

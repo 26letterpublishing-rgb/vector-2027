@@ -385,6 +385,25 @@ function closeGmMenu() {
 
 // Encounter: end the fight and take everyone back to the room lobby. Reverence
 // spent in the fight is written back to the party roster on this computer.
+// Stop Combat asks first (a warning: Cancel is the green, focused button). Afterwards nobody can act,
+// so nobody can loot, give First Aid or carry anyone.
+function confirmStop() {
+  const { layer, close } = openModal(`
+    <div class="confirm-card pop-in" style="--attr:#ff3fa4" role="dialog" aria-label="Stop the fight?">
+      <div class="kicker">stop combat</div>
+      <h2>Stop the fight?</h2>
+      <p>Nobody can act after this, so nobody can loot a body, give First Aid or carry anyone. Then Back to Lobby saves the fight to every character.</p>
+      <div class="confirm-actions">
+        <button class="menu-btn primary" data-answer="no" type="button">Cancel</button>
+        <button class="menu-btn" data-answer="yes" type="button">Stop Combat</button>
+      </div>
+    </div>`);
+  const no = layer.querySelector('[data-answer="no"]');
+  no.addEventListener("click", close);
+  layer.querySelector('[data-answer="yes"]').addEventListener("click", () => { close(); combat.end(); app.sel = null; app.sig = ""; });
+  no.focus();
+}
+
 function returnToLobby() {
   if (combat.state.status === "running" && !combat.state.victory && !confirm("Leave this fight and go back to the lobby? Everyone returns with you.")) return;
   try { courierLandAll(combat); } catch { /* Hot Delivery drops still in the air land now (fight/courier.js writes the roster) */ }
@@ -1254,19 +1273,21 @@ function renderGmBar() {
     html = `${s.paused
       ? `<button class="chip-btn go pulse-attention" data-gm="resume" type="button">▶ Resume Game</button>`
       : `<button class="chip-btn" data-gm="pause" type="button">❚❚ Pause</button>`}
-      <button class="chip-btn warn" data-gm="end" type="button">■ End Combat</button>
+      <button class="chip-btn warn ${s.victory ? "pulse-attention" : ""}" data-gm="end" type="button">■ Stop Combat</button>
       <button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>
       <button class="chip-btn ${app.fighterMenu === "add" ? "go" : ""}" data-gm="add" type="button">+ Fighter</button>
       <button class="chip-btn ${app.fighterMenu === "remove" ? "warn" : ""}" data-gm="remove" type="button">− Fighter</button>`;
     html += fighterMenuHTML();
     html += objectHitHTML();
   } else {
-    html = `<button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
+    // Stopped (Jason, 2026-12-21): Stop Combat's place now holds Back to Lobby, the way out.
+    html = `${ENCOUNTER ? `<button class="chip-btn go pulse-attention" data-gm="lobby" type="button">↩ Back to Lobby</button>` : ""}<button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
   }
   // The GM Menu, on top of the fight (it keeps running).
   if (ENCOUNTER && !guest) html = `<button class="chip-btn gm-menu-btn" data-gm="gm-menu" type="button" title="The GM menu: Milestones, checks, gifts, the Inbox. The fight keeps running.">⇦ GM Menu</button>` + html;
-  // An encounter always offers the way back to the room lobby.
-  if (ENCOUNTER) html += `<button class="chip-btn ${s.status === "ended" || s.victory ? "go pulse-attention" : ""}" data-gm="lobby" type="button">↩ Back to lobby</button>`;
+  // Jason, 2026-12-21: a running fight has no way out but Stop Combat (looting and First Aid need the clock),
+  // which then turns into Back to Lobby. Before Begin Combat the GM can still leave from setup.
+  if (ENCOUNTER && s.status === "setup") html += `<button class="chip-btn" data-gm="lobby" type="button">↩ Back to Lobby</button>`;
   bar.innerHTML = `<span class="gm-label">gm</span>${html}`;
   bar.querySelectorAll("[data-gm]").forEach((n) => n.addEventListener("click", () => {
     const action = n.dataset.gm;
@@ -1300,7 +1321,7 @@ function renderGmBar() {
     if (action === "begin") combat.begin();
     else if (action === "pause") combat.pause();
     else if (action === "resume") combat.resume();
-    else if (action === "end") combat.end();
+    else if (action === "end") return confirmStop();
     else combat.reset();
     app.sel = null; app.sig = "";
   }));

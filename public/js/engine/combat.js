@@ -5233,7 +5233,7 @@ export class Combat {
   }
 
   // A victory banner appears when one side is down; the clock keeps running
-  // until the GM clicks End Combat. Simultaneous knockouts become a draw.
+  // until the GM clicks Stop Combat. Simultaneous knockouts become a draw.
   // (Also after someone joins or leaves mid-fight.)
   updateVictory() {
     let victory;

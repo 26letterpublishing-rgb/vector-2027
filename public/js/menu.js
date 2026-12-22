@@ -476,7 +476,7 @@ const FIGHT_LOCKED = [
   ["[data-ib-attach]", "Send pictures and PDFs after the fight."],
   ["[data-enc-start]", "A fight is already running."],
   ["[data-campaign-load]", "Load a campaign after the fight."],
-  ['[data-go="close-room"], [data-go="title"], [data-go="take-over"]', "Leave the room from the fight screen (End Combat, then Back to lobby)."],
+  ['[data-go="close-room"], [data-go="title"], [data-go="take-over"]', "Leave the room from the fight screen (Stop Combat, then Back to Lobby)."],
   ["[data-inbox-approve]", "Approve rests after the fight."],
 ];
 function backToFight() { window.parent.postMessage({ type: "close-gm-menu" }, location.origin); }
