@@ -74,6 +74,12 @@ test("in a room: only a Ghostwalker gets it, and the Inbox gets one line", async
   for (const p of ["p1", "p2"]) for (const m of [{ coin: 1 }, { coin: 1 }, { coin: 2 }, { caught: 40, place: 600 }]) h.fromPlayer(p, { type: "maze-prize", id: 9, ...m });
   assert.deepEqual([gw.karma || 0, a.karma || 0], [was[0] + 2, was[1]]);
   assert.equal(h.inbox.length, lines + 1);
+  // The hallucinations' -16% (Jason, 2026-12-22) fades by Null with each of the party's Milestones, on the GM's computer.
+  gw.attributes.NUL = { dice: [4, 4], visible: true }; // Null 2
+  h.milestoneComplete(); h.milestoneComplete();
+  assert.equal(gw.ghostPenalty, 12);
+  assert.equal(a.ghostPenalty, undefined);
+  assert.equal(h.playerView(gw).ghostPenalty, 12);
 });
 test("the maze is never drawn from the pool", async () => {
   const { readFileSync } = await import("node:fs");

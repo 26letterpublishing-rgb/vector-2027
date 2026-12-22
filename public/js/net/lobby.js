@@ -16,7 +16,7 @@ import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter,
 import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, newDiceRun, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
-import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
+import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
 const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
@@ -45,7 +45,7 @@ import { mandelaSwap } from "../engine/mandela.js";
 import { fenceItem, exchange } from "../engine/courier.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
-import { ghostIntel, hasGhostEyes } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
+import { ghostIntel, hasGhostEyes, fadePenalty } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
 import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
 import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
@@ -1024,6 +1024,7 @@ export class LobbyHost {
     for (const c of Object.values(this.characters)) {
       // The first Milestone unlocks Hold (its unlock card shows on the phone).
       if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }
+      if (hasGhostEyes(c)) fadePenalty(c, attributeRating(c, "NUL")); // hallucinations' -16% fades by their Null
       awardDrone(c, n); // Drone Shepherd: +1 Drone every Milestone up to INT, on top of the choice (engine/drones.js)
       // Every award draws from all the balls (Jason, 2026-12-15: "check that balls are \"reset\" each new Milestone
       // award"): Abilities showing on other unanswered awards are no longer left out (20 awards in a row ran a newbie

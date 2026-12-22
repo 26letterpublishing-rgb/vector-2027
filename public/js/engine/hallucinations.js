@@ -9,7 +9,7 @@
 // - While one waits for the page to show again, the clock keeps going and more can
 //   pile up behind it (Jason, 2026-12-06: "allow other hallucinations to stack"); they all play when the
 //   player is back: the 2nd 5 s after the 1st, then 10, 20, and 40 s apart for the rest (ui/hallucinations.js), with no limit on how many wait.
-import { cyberCount } from "./cybernetics.js";
+import { cyberCount, GHOST_PENALTY } from "./cybernetics.js";
 
 export const GHOST_RULES = {
   slowMinutes: 60,   // Null 1
@@ -30,9 +30,20 @@ export function waitMinutes(nul) {
 // When a wait runs out, the chance that anything happens (Jason, 2026-12-22: "What if NUL not only determined how often
 // hallucinations occur, but what chance an occurance happens at all?" "start at 20% and increase 6%"): 20% at Null 1, 98% at
 // Null 14, 100% from 15. If not, nothing shows and nobody is told; the next wait has begun.
-export function happenChance(nul) {
+// penalty: % taken off (ghostPenalty).
+export function happenChance(nul, penalty = 0) {
   const n = Math.max(1, Math.floor(Number(nul) || 1));
-  return Math.min(100, GHOST_RULES.chance + GHOST_RULES.chanceStep * (n - 1)) / 100;
+  return Math.max(0, Math.min(100, GHOST_RULES.chance + GHOST_RULES.chanceStep * (n - 1)) - penalty) / 100;
+}
+// Jason, 2026-12-22: "Chances of a hallucination showing gets -16%. This percentage goes down by the players NUL each milestone
+// until it reaches zero." Kept on the character (c.ghostPenalty); one from before this rule: worked out from the Milestones so far.
+export function ghostPenalty(c, nul) {
+  const kept = c?.ghostPenalty, n = Math.max(1, Math.floor(Number(nul) || 1));
+  return Math.max(0, Math.min(GHOST_PENALTY, Number.isFinite(kept) ? kept : GHOST_PENALTY - n * Math.max(0, Math.floor(Number(c?.milestonesSeen) || 0))));
+}
+// A Milestone for the party (before c.milestonesSeen goes up).
+export function fadePenalty(c, nul) {
+  if (hasGhostEyes(c)) c.ghostPenalty = Math.max(0, ghostPenalty(c, nul) - Math.max(1, Math.floor(Number(nul) || 1)));
 }
 // One wait, in play-clock ms (rng() = 0 → −25%, 1 → +25%).
 export function rollWaitMs(nul, rng = Math.random) {
@@ -52,7 +63,7 @@ export const newGhostClock = () => ({ left: null, at: null, queue: [] });
 // been picked, they will always activate at some point", with no limit on how many wait. Each one that comes due is
 // picked at once (pick(): an id, every hallucination equally likely) and joins clock.queue; it plays when it can.
 // Call it often. playMs: the play clock now (null before the GM sent it). Returns the ids added this time.
-export function tickGhostQueue(clock, { playMs, nul, pick, rng = Math.random }) {
+export function tickGhostQueue(clock, { playMs, nul, penalty = 0, pick, rng = Math.random }) {
   if (!Array.isArray(clock.queue)) clock.queue = [];
   // Clocks saved before the queue: how many were waiting (not picked yet), and a scarecrow saved for practice.
   let due = (clock.pending || 0) + (clock.waiting ? 1 : 0);
@@ -66,7 +77,7 @@ export function tickGhostQueue(clock, { playMs, nul, pick, rng = Math.random }) 
     clock.left -= playMs - clock.at;
     clock.at = playMs;
     // Each wait that runs out may add one (happenChance); the next wait starts at once (it keeps going while they wait).
-    while (clock.left <= 0) { if (rng() < happenChance(nul)) due += 1; clock.left += rollWaitMs(nul, rng); }
+    while (clock.left <= 0) { if (rng() < happenChance(nul, penalty)) due += 1; clock.left += rollWaitMs(nul, rng); }
   }
   const added = [];
   for (let i = 0; i < due; i++) { const id = pick(); if (id) added.push(id); }

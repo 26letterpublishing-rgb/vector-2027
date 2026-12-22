@@ -1,7 +1,7 @@
 // Ghost Eyes hallucinations: the timing rules (engine/hallucinations.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { happenChance, pickLeastSeen, seenFromClocks, waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, ELABORATE, MIDDLE, tooEarly, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
+import { ghostPenalty, fadePenalty, happenChance, pickLeastSeen, seenFromClocks, waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, ELABORATE, MIDDLE, tooEarly, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
 import { stayAwake, RETRY_MS } from "../public/js/ui/stayawake.js";
 
 const MIN = 60000;
@@ -147,10 +147,33 @@ test("hallucinations count only real play time: Skip ahead and rests don't add a
 
 // Jason, 2026-12-22: "start at 20% and increase 6%".
 test("the chance that anything happens: 20% at Null 1, +6% a point, never past 100%", () => {
-  assert.deepEqual([0, 1, 2, 6, 14, 15, 16, 40].map(happenChance), [0.2, 0.2, 0.26, 0.5, 0.98, 1, 1, 1]);
+  assert.deepEqual([0, 1, 2, 6, 14, 15, 16, 40].map((n) => happenChance(n)), [0.2, 0.2, 0.26, 0.5, 0.98, 1, 1, 1]);
   const run = (roll) => { const k = newGhostClock(); let i = 0; const rng = () => (i++ % 2 ? roll : 0.5); tickGhostQueue(k, { playMs: 0, nul: 1, pick: () => "x", rng }); return [tickGhostQueue(k, { playMs: 60 * MIN, nul: 1, pick: () => "x", rng }).length, k.left > 0]; };
   assert.deepEqual(run(0.19), [1, true]);
   assert.deepEqual(run(0.2), [0, true]); // nothing happens, and the next wait has begun
+});
+// Jason, 2026-12-22: "Chances of a hallucination showing gets -16%. This percentage goes down by the players NUL each milestone".
+test("the -16% fades by the player's Null each Milestone, to zero", async () => {
+  const c = { cybernetics: { "ghost-eye": 1 } }, left = [ghostPenalty(c, 4)];
+  for (let i = 0; i < 5; i++) { fadePenalty(c, 4); left.push(ghostPenalty(c, 4)); }
+  assert.deepEqual(left, [16, 12, 8, 4, 0, 0]);
+  const up = { cybernetics: { "ghost-eye": 1 } }; // Null raised on the way: each Milestone takes what it is then
+  for (const n of [1, 1, 3, 5]) fadePenalty(up, n);
+  assert.equal(up.ghostPenalty, 6);
+  assert.equal(happenChance(1, 16), 0.04);
+  assert.equal(happenChance(4, 16), 0.22);
+  assert.equal(happenChance(16, 16), 0.84);
+  assert.equal(ghostPenalty({ milestonesSeen: 5 }, 2), 6); // a character from before the rule
+  const other = {}; fadePenalty(other, 1); assert.equal(other.ghostPenalty, undefined); // no Ghost Eyes: nothing
+  const { installCyber } = await import("../public/js/engine/cybernetics.js");
+  const late = { milestonesSeen: 30 }; installCyber(late, "ghost-eye");
+  assert.equal(ghostPenalty(late, 1), 16); // Ghost Eyes bought later start at -16 too
+  const { cleanCharacter, characterFile } = await import("../public/js/engine/charfile.js");
+  const { createCharacter, RACES, CLASSES } = await import("../public/js/engine/creation.js");
+  const g = createCharacter({ name: "Gw", race: RACES[0], className: "Ghostwalker", skills: ["Awareness", "Athletics", "Melee", "Firearms"] });
+  assert.equal(ghostPenalty(g, 1), 16);
+  g.ghostPenalty = 7;
+  assert.equal(cleanCharacter(characterFile(g).character).ghostPenalty, 7);
 });
 // "a player who plays two short campaigns [...] isn't going to likely see the same hallucination twice".
 test("the pick: always one this phone has shown the least, never one already waiting", () => {

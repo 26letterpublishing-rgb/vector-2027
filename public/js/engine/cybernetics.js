@@ -85,9 +85,11 @@ export function installCyber(c, id) {
   if (def.excludes && cyberCount(c, def.excludes)) return { ok: false, error: `Not compatible with ${CYBERNETICS[def.excludes].name}.` };
   c.cybernetics ||= {};
   c.cybernetics[id] = cyberCount(c, id) + 1;
-  if (id === "ghost-eye") revealNull(c);
+  if (id === "ghost-eye") { revealNull(c); c.ghostPenalty = GHOST_PENALTY; }
   return { ok: true };
 }
+// New Ghost Eyes: hallucinations are 16% less likely at first (Jason, 2026-12-22; ghostPenalty in engine/hallucinations.js).
+export const GHOST_PENALTY = 16;
 // Ghost Eyes reveal Null (Jason, 2026-12-06): the 9th Attribute, at 1d4 (Rating 1).
 export function revealNull(c) {
   c.attributes ||= {};
