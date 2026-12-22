@@ -7867,7 +7867,8 @@ Jason, on my list of simple ones: "all of the fake phone problems should not be 
 - **Changed the same day** (Jason: "swap the session requirement for middle and elaborate. thats my mistake"): the middle ones need Milestone 10 or session **3**; the elaborate ones session **6** and Milestone 18. This replaces the session numbers above and in the section before.
 - **And again** (Jason: "change the middle and elaborate requirements to either or"): elaborate = session 6 **or** Milestone 18; middle = session 3 or Milestone 10. This is the current rule.
 - **Halved** (Jason: "I might have overcompensated with locking off mid and elaborate hallucinations. Lets reduce the milestone and session requirements by half, rounded down."): elaborate = session 3 or Milestone 9; middle = session 1 or Milestone 5. (Hallucinations only come once session 1 has begun, so the middle ones no longer waited at all.)
-- **The current rule** (Jason: "lets up middle ones to session 2 and elaborate to session 4"): elaborate = session 4 or Milestone 9; middle = session 2 or Milestone 5.
+- Then (Jason: "lets up middle ones to session 2 and elaborate to session 4"): elaborate = session 4 or Milestone 9; middle = session 2 or Milestone 5.
+- **The current rule** (Jason: "Let's make middle require 10 milestones and elaborate needs 20"): elaborate = session 4 or Milestone 20; middle = session 2 or Milestone 10. *Still either-or.
 
 ## How often hallucinations come, and no repeats between campaigns (2026-12-22)
 Jason: "My main goal is that a player who plays two short campaigns as a ghostwalker (5 sessions each, 4 hours a session) isn't going to likely see the same hallucination twice." On 39 in those 40 hours for a player who never raises Null: "Thats way too high". "What if NUL not only determined how often hallucinations occur, but what chance an occurance happens at all?" "Let's have it start at 20% and increase 6%".
