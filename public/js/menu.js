@@ -85,6 +85,7 @@ function savedJoin() {
 }
 
 function go(screen, message = "") {
+  if (screen !== "gm" && ui.gm) ui.gm.setOrder = null; // left the GM screen: closed Settings sections move down next time
   ui.screen = screen;
   ui.message = message;
   render();

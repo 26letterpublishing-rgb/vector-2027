@@ -7881,3 +7881,10 @@ Jason: "My main goal is that a player who plays two short campaigns as a ghostwa
 
 ## The screen stays on for everyone (2026-12-22)
 Jason: "Is there a way to tell phones not to sleep while Vector is playing?" ... "turn it on for everyone, everywhere in Vector". Every page: the menu, joining, character creation, the lobby, fights, Explore Features, the GM's screens and the stream overlay. No switch for it. It only works while Vector is showing; a phone can refuse (low battery, before iOS 16.4; from the Home Screen before iOS 18.4).
+
+## GM Settings: sections that fold (2026-12-22)
+Jason: "each header has a small triangle to the left of the titles. Clicking it would collapse the section to display only the title. The app would remember what sections were open and closed. Rearrange the sections to most used to least. After the gm leaves the settings menu their collapsed sections flow to the bottom."
+- Order*: Campaign, Character sheets, Load a character, Fight music, Command Window bonus, Calendar, Lore Videos, Stream overlay, Restore a snapshot, Interface sounds, Campaign Ends.
+- Everything starts open*. Remembered per computer (browser), for every room*. The sections only move when the GM comes back to Settings, never while it's open. Among the closed ones the usual order holds*.
+- Requests from players (only there when someone waits) stays first and opens again when a new request comes in*.
+- Closing Fight music while the preview plays stops the song*.

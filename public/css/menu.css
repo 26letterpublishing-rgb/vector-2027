@@ -727,3 +727,12 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .menu-btn.greyed { opacity: .4; filter: grayscale(1); cursor: not-allowed; }
 input.needs-fill { border-color: #ffcf42 !important; box-shadow: 0 0 0 2px rgba(255, 207, 66, .55), 0 0 14px rgba(255, 207, 66, .45); animation: needs-fill .9s ease-out 2; }
 @keyframes needs-fill { 0% { box-shadow: 0 0 0 6px rgba(255, 207, 66, .8), 0 0 22px rgba(255, 207, 66, .8); } 100% { box-shadow: 0 0 0 2px rgba(255, 207, 66, .55), 0 0 14px rgba(255, 207, 66, .45); } }
+
+/* GM Settings: sections that fold (Jason, 2026-12-22). */
+.set-body { display: flex; flex-direction: column; gap: 10px; }
+.set-card.closed .set-body, .set-card.closed h2 .count { display: none; }
+.set-fold { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; padding: 6px 4px; margin: -6px -4px; border-radius: 6px; }
+.set-fold:focus-visible { outline: 2px solid currentColor; }
+.set-tri { flex: none; width: 0; height: 0; border: 5px solid transparent; border-left: 8px solid currentColor; border-right: 0; transition: transform .15s; }
+.set-fold[aria-expanded="true"] .set-tri { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .set-tri { transition: none; } }

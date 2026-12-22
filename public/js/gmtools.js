@@ -2,6 +2,7 @@
 // (the Script tab and the floating Quick Check panel are in gmstory.js).
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
+import { closedSections, foldCard, foldable, setSectionClosed, settingsOrder } from "./ui/gmsettings.js";
 import { milestoneXp } from "./engine/abilities.js";
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, CONFIG } from "./engine/config.js";
 import { EXTRA_STABILITY_MAX } from "./engine/extrastability.js";
@@ -109,6 +110,7 @@ export function rollsStripHTML(ui) {
 
 export function gmTabHTML(ui, { partyHTML }) {
   const g = gmState(ui);
+  if (g.tab !== "settings") g.setOrder = null; // left Settings: closed sections move down next time
   const notice = (g.notice ? `<div class="gm-notice fade-in">${escapeHtml(g.notice)}</div>` : "") + rollsStripHTML(ui) + `<div class="qc-dock">${quickCheckHTML(ui, g)}</div>`;
   if (g.tab === "inbox") return notice + inboxHTML(ui, g);
   if (g.tab === "script") return notice + scriptHTML(ui, g);
@@ -222,43 +224,48 @@ function settingsHTML(ui) {
         <div class="roster-actions"><button class="mini-btn" type="button" data-load-print>View sheet</button>${targets.length ? `<button class="mini-btn go" type="button" data-load-give>Give character</button>` : ""}<button class="mini-btn warn" type="button" data-load-cancel>Cancel</button></div></div>`
     : "";
   // Campaign files (Jason, 2026-11-29): the whole campaign in one file.
-  const campaign = `<section class="tool-card"><h2>Campaign</h2>
+  const parts = {};
+  parts.campaign = `<section class="tool-card"><h2>Campaign</h2>
       <p class="fine">Your campaign lives in this browser: the party, the play clock (Session ${h.clock?.session || 0}), ${h.milestones} Milestone${h.milestones === 1 ? "" : "s"}, your NPCs. Clearing the browser or changing computers loses it, so <b>save it to a file</b> now and then (after every session is a good habit).</p>
       <div class="roster-actions"><button class="menu-btn primary small" type="button" data-campaign-save>Save campaign to file</button><button class="menu-btn small" type="button" data-campaign-load>Load campaign from file…</button></div>
       <small class="fine">Loading replaces this room's party, play clock and Milestones with the file's. Players get their characters back when they join this room from the same device.</small>
-    </section>
-    ${snapshotsHTML(g)}
-    ${loreHTML(h)}
-    ${fightMusicHTML(ui)}
-    ${streamHTML(h, party)}
-    <section class="tool-card"><h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
+    </section>`;
+  parts.snapshots = snapshotsHTML(g);
+  parts.lore = loreHTML(h);
+  parts.music = fightMusicHTML(ui);
+  parts.stream = streamHTML(h, party);
+  parts.command = `<section class="tool-card"><h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
       <label class="field cw-field">Extra seconds for every PC to choose an action (for tables that don't want to rush players)<span><input type="number" data-cw-bonus min="0" max="3600" step="1" value="${cwBonus()}"> s</span></label>
       <small class="fine">Saved on this computer for every fight you run. You can also change it mid-fight in the fight's Settings.</small>
-    </section>
-    <section class="tool-card"><h2>Interface sounds</h2>
+    </section>`;
+  parts.sounds = `<section class="tool-card"><h2>Interface sounds</h2>
       <p class="fine">A quiet tick when you change tabs and a soft click on other buttons, on this computer.</p>
       <div class="roster-actions"><button type="button" class="mini-btn ${gmClicksOn() ? "go" : ""}" data-gm-clicks="1" aria-pressed="${gmClicksOn()}">On</button><button type="button" class="mini-btn ${gmClicksOn() ? "" : "go"}" data-gm-clicks="0" aria-pressed="${!gmClicksOn()}">Off</button></div>
-    </section>
-    <section class="tool-card"><h2>Calendar <span class="count">today: ${formatGameDate(gameDate(h.clock.startDate, clockMs(h.clock)))}</span></h2>
+    </section>`;
+  parts.calendar = `<section class="tool-card"><h2>Calendar <span class="count">today: ${formatGameDate(gameDate(h.clock.startDate, clockMs(h.clock)))}</span></h2>
       <p class="fine">The campaign's first day. The in-game date counts from it with the play clock (Pass time and resting move it too). Characters' birthdays follow this calendar.</p>
       <label class="field">Campaign starts on<input type="date" data-start-date value="${cleanStartDate(h.clock.startDate)}" min="1900-01-01" max="9999-12-31"></label>
       ${h.clock.session > 0 ? `<div class="session-fix"><span>Session</span><select data-session-to aria-label="Session number">${Array.from({ length: h.clock.session + 1 }, (_, n) => h.clock.session - n).map((n) => `<option value="${n}">${n}${n === h.clock.session ? " (now)" : ""}</option>`).join("")}</select><button type="button" class="mini-btn" data-session-set disabled>Set</button><small>Began one by mistake? Set it back.</small></div>` : ""}
     </section>`;
-  return `<div class="gm-panel">
-    ${campaign}
-    ${requests.length ? `<section class="tool-card"><h2>Requests from players</h2>${requests.map((pid) => `<div class="req-who">${escapeHtml(playerName(pid))}</div>${loadRequestHTML(ui, pid)}`).join("")}</section>` : ""}
-    <section class="tool-card"><h2>Character sheets</h2>
+  // Someone is waiting on these: always first, and open again when a new one comes in.*
+  const waiting = requests.length ? `<section class="tool-card"><h2>Requests from players</h2>${requests.map((pid) => `<div class="req-who">${escapeHtml(playerName(pid))}</div>${loadRequestHTML(ui, pid)}`).join("")}</section>` : "";
+  parts.sheets = `<section class="tool-card"><h2>Character sheets</h2>
       <p class="fine"><b>Print</b> opens a two-sided US Letter (8.5 × 11) sheet ready to print or save as a PDF. <b>Export</b> saves the character to a file on this computer.</p>
       <div class="sheet-rows">${rows}</div>
-    </section>
-    <section class="tool-card"><h2>Load a character from a file</h2>
+    </section>`;
+  parts.load = `<section class="tool-card"><h2>Load a character from a file</h2>
       <p class="fine">Bring in a character saved with Export (from this room, another room or a player's device) and give it to a player. It replaces their current character.</p>
       ${loadBox || `<button class="menu-btn small" type="button" data-sheet-load>Load from file…</button>`}
-    </section>
-    <section class="tool-card"><h2>Campaign Ends</h2>
+    </section>`;
+  parts.ends = `<section class="tool-card"><h2>Campaign Ends</h2>
       <p class="fine">Roll the end credits on your screen and every player's: the cast, your NPCs and the campaign's record, over the Vector Theme. It's only a show: nothing is changed or deleted, and Skip or the song ending brings everyone back.</p>
       <button class="menu-btn small" type="button" data-campaign-ends>End Campaign</button>
-    </section>
+    </section>`;
+  const closed = closedSections();
+  g.setOrder ||= settingsOrder(closed);
+  return `<div class="gm-panel">
+    ${foldable("requests", waiting, g.requestsClosed === requests.join())}
+    ${g.setOrder.map((id) => foldable(id, parts[id], closed.includes(id))).join("\n    ")}
   </div>`;
 }
 
@@ -805,6 +812,14 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     say(`Session ${h.clock.session} ended. The play clock is paused.${removed ? ` ${removed} auto-delete file${removed === 1 ? "" : "s"} cleared.` : ""}`);
     offerBackup(ui, { kicker: "session ended", title: "Save a backup file?" });
   });
+  // Settings: fold a section away or open it.
+  root.querySelectorAll("[data-set-fold]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.setFold, card = b.closest(".set-card"), closed = !card.classList.contains("closed");
+    if (id === "requests") g.requestsClosed = closed ? Object.keys(h.loadRequests || {}).join() : null;
+    else setSectionClosed(id, closed);
+    foldCard(card, closed);
+    if (id === "music" && closed && songPreview.on) { stopSongPreview(); keepScroll(); } // its Stop button is hidden now
+  }));
   // Settings: snapshots
   if (g.tab === "settings" && !g.snaps && !g.snapsLoading) {
     g.snapsLoading = true;
