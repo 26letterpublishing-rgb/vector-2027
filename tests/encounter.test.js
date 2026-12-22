@@ -1,7 +1,7 @@
 // GM encounters (party + library NPCs) and Reverence rerolls.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildNpc, buildEncounter, startingHexes, validateNpc, DEFAULT_NPCS } from "../public/js/engine/npcs.js";
+import { buildNpc, buildEncounter, startingHexes, validateNpc, DEFAULT_NPCS, OP_JOHNSON, loadNpcs, retireOpJohnson } from "../public/js/engine/npcs.js";
 import { createCharacter } from "../public/js/engine/creation.js";
 import { Combat } from "../public/js/engine/combat.js";
 import { createBoard } from "../public/js/engine/hexgrid.js";
@@ -27,11 +27,21 @@ test("the built-in Street Thug starts with Threshold 1 (Jason, 2026-12-20)", asy
   assert.equal(validateNpc(DEFAULT_NPCS[0]), null);
 });
 
-test("OP Johnson is maxed out and last in the list (Jason, 2026-12-20)", () => {
-  const op = DEFAULT_NPCS.at(-1);
-  assert.deepEqual([op.id, op.rating, op.skill], ["op-johnson", 16, 6]);
-  assert.equal(validateNpc(op), null);
-  assert.ok(buildNpc(op, "npc-op-1"));
+test("the third built-in NPC is the Corporate Soldier; OP Johnson is Explore only (Jason, 2026-12-21)", () => {
+  const cs = DEFAULT_NPCS.at(-1);
+  assert.deepEqual([cs.id, cs.name, cs.rating, cs.skill], ["corporate-soldier", "Corporate Soldier", 10, 3]);
+  assert.equal(validateNpc(cs), null);
+  const f = buildNpc(cs, "npc-cs-1");
+  assert.ok(Object.values(f.skills).every((v) => v === 3));
+  assert.ok(!DEFAULT_NPCS.some((n) => n.id === "op-johnson"));
+  assert.deepEqual([OP_JOHNSON.rating, OP_JOHNSON.skill], [16, 6]);
+  assert.equal(validateNpc(OP_JOHNSON), null);
+});
+
+test("an old saved library swaps OP Johnson for the Corporate Soldier", () => {
+  const mem = { v: JSON.stringify([DEFAULT_NPCS[0], OP_JOHNSON, { id: "mine", name: "Mine" }]), getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+  assert.deepEqual(loadNpcs(mem).map((n) => n.id), ["street-thug", "corporate-soldier", "mine"]);
+  assert.deepEqual(retireOpJohnson([DEFAULT_NPCS[2], OP_JOHNSON]).map((n) => n.id), ["corporate-soldier"]);
 });
 
 test("one character plus NPCs makes an encounter; repeated NPCs are numbered", () => {
@@ -46,14 +56,14 @@ test("one character plus NPCs makes an encounter; repeated NPCs are numbered", (
 });
 
 function fightTo(step, { reverence }) {
-  const enc = buildEncounter({ pcs: [{ character: ana, playerId: "p1" }], npcs: [{ template: { ...DEFAULT_NPCS.find((n) => n.id === "op-johnson"), rating: 1, skill: 1 }, count: 1 }] });
+  const enc = buildEncounter({ pcs: [{ character: ana, playerId: "p1" }], npcs: [{ template: { ...DEFAULT_NPCS.find((n) => n.id === "corporate-soldier"), rating: 1, skill: 1 }, count: 1 }] });
   const c = new Combat({ board: createBoard({ cols: 8, rows: 4 }), fighters: enc.fighters, rng: () => 0.25 });
   c.place("pc-ana", { col: 1, row: 1 });
-  c.place("npc-op-johnson-1", { col: 2, row: 1 });
+  c.place("npc-corporate-soldier-1", { col: 2, row: 1 });
   c.begin();
   const pc = c.unit("pc-ana").character;
   if (reverence != null) Object.assign(pc, { reverence, reverenceUnlocked: true });
-  c.beginResolution({ attackerId: "pc-ana", targetId: "npc-op-johnson-1", batchId: 1 });
+  c.beginResolution({ attackerId: "pc-ana", targetId: "npc-corporate-soldier-1", batchId: 1 });
   if (step === "attack-roll") c.chooseExertion(0);
   return { c, pc };
 }
@@ -68,7 +78,7 @@ test("a PC with Reverence spends 2 to reroll their own roll", () => {
 test("no Reverence until the GM awards it; NPCs never have it", () => {
   const { c } = fightTo("attack-roll", { reverence: null });
   assert.equal(c.spendReverence("pc-ana").ok, false);
-  assert.equal(c.spendReverence("npc-op-johnson-1").ok, false);
+  assert.equal(c.spendReverence("npc-corporate-soldier-1").ok, false);
 });
 
 test("Reverence only rerolls a roll that is actually happening", () => {

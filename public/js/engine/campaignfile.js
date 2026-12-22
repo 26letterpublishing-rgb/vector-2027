@@ -16,7 +16,7 @@ import { cleanCharacter } from "./charfile.js";
 import { cleanSetup } from "./roomsetup.js";
 import { cleanStartDate, clockMs, newClock } from "./playclock.js";
 import { cleanLore } from "./lorevideos.js";
-import { cleanNpc, validateNpc } from "./npcs.js";
+import { cleanNpc, validateNpc, retireOpJohnson } from "./npcs.js";
 
 export const CAMPAIGN_FORMAT = "vector-campaign";
 import { cleanStock } from "./weaponlottery.js";
@@ -96,9 +96,9 @@ export function readCampaignFile(source) {
   }
   const k = data.clock || {};
   const clock = { ...newClock(), totalMs: int(k.totalMs, 0, 1e13, 0), session: int(k.session, 0, 1e6, 0), startDate: cleanStartDate(k.startDate), ended: Math.min(int(k.ended, 0, 1e6, 0), int(k.session, 0, 1e6, 0)) };
-  const npcs = (Array.isArray(data.npcs) ? data.npcs : []).slice(0, MAX_NPCS)
+  const npcs = retireOpJohnson((Array.isArray(data.npcs) ? data.npcs : []).slice(0, MAX_NPCS)
     .filter((t) => t && typeof t === "object" && typeof t.id === "string" && !validateNpc(t))
-    .map(cleanNpc);
+    .map(cleanNpc));
   const campaign = {
     room: typeof data.room === "string" ? data.room.slice(0, 12) : null,
     savedAt: typeof data.savedAt === "string" ? data.savedAt : null,

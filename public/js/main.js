@@ -61,7 +61,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll, tintTable } from "./ui/dice
 import { autoRollOn, setAutoRoll, rollWindowHasChoice, somethingNewButtonOn, setSomethingNewButton } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { playRollReveal, revealOn } from "./ui/rollreveal.js";
-import { startingHexes, loadNpcs, saveNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
+import { startingHexes, loadNpcs, saveNpcs, buildNpc, buildEncounter, OP_JOHNSON } from "./engine/npcs.js";
 import { applyNpcGear } from "./engine/npcgear.js";
 import { newQuickCard, mountQuickCard } from "./ui/quicknpc.js";
 import { openModal } from "./ui/playerui.js";
@@ -1186,7 +1186,9 @@ function joinCandidates() {
       list.push({ label: c.name, kind: "PC", playerId, build: () => buildEncounter({ pcs: [{ character: readRoster()[playerId] || c, playerId }], npcs: [] }).fighters[0] });
     }
   }
-  for (const t of loadNpcs()) {
+  // OP Johnson is a joke for Explore Features only (Jason, 2026-12-21), never in an encounter or practice.
+  const library = ENCOUNTER || PRACTICE ? loadNpcs() : [...loadNpcs(), OP_JOHNSON];
+  for (const t of library) {
     list.push({ label: t.name, kind: "NPC", build: () => {
       let k = 1;
       while (units.some((u) => u.id === `npc-${t.id}-${k}`)) k += 1;

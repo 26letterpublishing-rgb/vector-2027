@@ -14,13 +14,29 @@ const KEY = "vector.npcs";
 export const DEFAULT_NPCS = [
   { id: "street-thug", name: "Street Thug", sprite: "Laborer", color: "#f43f5e", rating: 2, skill: 1, threshold: 1 }, // Jason 2026-12-20: Threshold 1
   { id: "network-enforcer", name: "Network Enforcer", sprite: "Cyborg-Synthetic-Arm", color: "#ef4444", rating: 5, skill: 2 },
-  { id: "op-johnson", name: "OP Johnson", sprite: "Combat-Specialist", color: "#fb923c", rating: 16, skill: 6 }, // Jason 2026-12-20: a joke, far too strong; last in the list
+  { id: "corporate-soldier", name: "Corporate Soldier", sprite: "Combat-Specialist", color: "#64748b", rating: 10, skill: 3 }, // Jason 2026-12-21: every Attribute 10, every Skill 3
 ];
+
+// OP Johnson (Jason 2026-12-21): a joke character for Explore Features only, never in the main game.
+export const OP_JOHNSON = { id: "op-johnson", name: "OP Johnson", sprite: "Combat-Specialist", color: "#fb923c", rating: 16, skill: 6 };
+
+// A saved library or campaign file from before 2026-12-21 may still hold OP Johnson: he becomes the Corporate Soldier.
+export function retireOpJohnson(list) {
+  const soldier = DEFAULT_NPCS.find((n) => n.id === "corporate-soldier");
+  const has = list.some((n) => n.id === soldier.id);
+  let swapped = false;
+  return list.flatMap((n) => {
+    if (n.id !== OP_JOHNSON.id) return [n];
+    if (has || swapped) return [];
+    swapped = true;
+    return [{ ...soldier }];
+  });
+}
 
 export function loadNpcs(storage = globalThis.localStorage) {
   try {
     const list = JSON.parse(storage.getItem(KEY) || "null");
-    if (Array.isArray(list)) return list;
+    if (Array.isArray(list)) return retireOpJohnson(list);
   } catch { /* fall through */ }
   return DEFAULT_NPCS.map((n) => ({ ...n }));
 }

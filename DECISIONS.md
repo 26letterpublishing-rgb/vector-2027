@@ -7748,3 +7748,9 @@ colorblind-preview.html ("Go ahead and add them now. After playtesting I'll ask 
   Exertion dice. Null's dice stay "negative". Nothing else (tabs, gold buttons) changes.
 - Code: `ui/attrcolors.js` (`COLORBLIND_SETS`, `setColorblind`, `DIE_COLORS`; `ATTRIBUTE_COLORS` is swapped in
   place), `ui/dicecolors.js` reads `DIE_COLORS`.
+
+## Corporate Soldier replaces OP Johnson in the main game (2026-12-21)
+Jason: "OP Johnson belongs in Explore Features, but not the main game. He's a joke character. Instead of having him show up, change the third default NPC to 'Corporate Soldier' and have Every Attribute at 10, and Every skill at 3."
+- The third built-in NPC (`DEFAULT_NPCS`) is now the Corporate Soldier: Rating 10, Skill level 3 in everything. *Icon Combat-Specialist (OP Johnson's), *ATB color slate gray #64748b.
+- OP Johnson (Rating 16, Skill 6) is `OP_JOHNSON` in engine/npcs.js. He shows only in Explore Features' add-a-fighter list, never in encounters, practice or the GM's NPC library.
+- A GM's saved NPC library or campaign file that still holds OP Johnson gets the Corporate Soldier in his place (`retireOpJohnson`); if it already has one, OP Johnson is just dropped.
