@@ -7864,3 +7864,4 @@ Jason, on my list of simple ones: "all of the fake phone problems should not be 
 - The middle: the fake phone problems (#24, 38, 44, 45, 46, 48, 50, 51, 61, 62, 70, 72), #71, the cat (#83), hurry up (#85), and #31, 54, 73, 77, 78, 79. The list: `MIDDLE` in engine/hallucinations.js.
 - *Session 6 counts from its Begin Session. *A player's own personal Milestones don't count. *One already waiting on a phone goes on waiting.
 - You feel the cosmos! (#81): "can be left unadjusted". Only its own rule (6 Insight unlocks, then a Milestone).
+- **Changed the same day** (Jason: "swap the session requirement for middle and elaborate. thats my mistake"): the middle ones need Milestone 10 or session **3**; the elaborate ones session **6** and Milestone 18. This replaces the session numbers above and in the section before.
