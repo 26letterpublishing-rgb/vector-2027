@@ -7800,4 +7800,5 @@ Jason: "Let's make a very simple "throw" action for chairs and crates only. If a
 - *Timing is the same as Throw Grenade (1.5 / 0.5 / 1.5 s before stats).
 - *Damage is the dice only, with no Attribute multiplier, like exploding objects. The target's phase multiplier still applies.
 - *A Propane Tank can't be thrown onto a hex that already has an object. 1d8 can't break its △35, so it never explodes from the throw.
+- No Poise (Jason, same day: "Throwing objects prevents those hits from using Poise points. If you're hit with a chair, your action is always interrupted!"): anyone hit in Preparation or Execution is always interrupted, even when armor takes all the damage. The phase multiplier can't be cancelled either.
 - *The thrower is never hit by their own throw. Nothing on the target hex is damaged except the people standing there.

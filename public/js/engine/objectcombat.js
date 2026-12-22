@@ -18,7 +18,9 @@ import { ownsAbility } from "./abilities.js";
 
 // Throw Object (Jason, 2026-12-21): stand on a Chair, Crate or Propane Tank and throw it at a nearby hex.
 // Everyone on that hex takes the damage and can't Dodge (no To-Hit roll). A Chair or Crate is gone after it's
-// thrown; a Propane Tank lands on the hex (Jason: "they are NOT removed from the map").
+// thrown; a Propane Tank lands on the hex (Jason: "they are NOT removed from the map"). No Poise against it (Jason:
+// "Throwing objects prevents those hits from using Poise points"): the phase multiplier always applies and a target
+// in Preparation or Execution is always interrupted.
 // Range (Jason, 2026-12-21): a Crate 1 hex; a Chair or Propane Tank (STR + Brawn) ÷ 5, rounded up ("if your STR
 // was 4 and your Brawn was 2, you could throw a Propane tank or chair two hexes"). *A hex you can see; a free hand; not while prone or in a Mech; Throw Grenade's timing; the dice
 // alone (no Attribute multiplier), the target's phase multiplier applies; a Propane Tank needs a hex with no object.
@@ -138,8 +140,9 @@ export const objectMethods = {
       if (u.defeated) continue;
       const phase = this.effectivePhase(u);
       const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase });
-      const r = this.dealDamage(attacker, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: `the thrown ${def.name}` });
-      if (!u.defeated && r?.reachedHp && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) this.interrupt(u);
+      this.dealDamage(attacker, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: `the thrown ${def.name}` });
+      // Always interrupts, even when armor takes all of it, and no Poise can stop it (Jason: "If you're hit with a chair, your action is always interrupted!").
+      if (!u.defeated && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) this.interrupt(u);
     }
     this.afterAttack(attacker, { advance: false });
     return false;

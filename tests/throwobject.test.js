@@ -107,3 +107,22 @@ test("sight and room to land", () => {
   assert.match(combat.throwObjectPlan(john, { col: 3, row: 2 }).error, /room to land/);
   assert.equal(combat.throwObjectPlan(john, { col: 2, row: 3 }).ok, true);
 });
+
+test("no Poise: a thrown Chair always interrupts", () => {
+  const { combat } = arena({ op: { col: 3, row: 2 } });
+  combat.placeMapObject("chair", { col: 2, row: 2 });
+  combat.begin();
+  const op = combat.unit("op"), john = combat.unit("john");
+  const picks = { john: { id: "throw-object", targetHex: { col: 3, row: 2 } }, op: { id: "punch", targetId: "john" } };
+  const chosen = {};
+  for (let t = 0; t < 40 && !(chosen.john && chosen.op); t += 0.05) {
+    const q = combat.state.pending;
+    if (q?.type === "decision" && picks[q.unitId] && !chosen[q.unitId]) chosen[q.unitId] = combat.choose(q.unitId, picks[q.unitId]);
+    else combat.advance(0.05);
+  }
+  assert.equal(chosen.john?.ok, true, chosen.john?.error);
+  assert.equal(chosen.op?.ok, true, chosen.op?.error);
+  for (let t = 0; t < 10 && john.phase !== "recovery"; t += 0.05) { op.elapsed = 0; combat.advance(0.05); } // OP stays in Preparation
+  assert.ok(combat.state.log.some((l) => /OP's action is interrupted/.test(l.text)), combat.state.log.slice(-5).map((l) => l.text).join(" | "));
+  assert.notEqual(combat.state.pending?.step, "poise-hit", "no Poise prompt");
+});
