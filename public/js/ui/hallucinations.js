@@ -40,6 +40,7 @@ import { cosmos, COSMOS_CARD } from "./cosmos.js";
 import { rollUp, findPieces } from "./rollup.js";
 import { blackCat, findThings } from "./blackcat.js";
 import { playScanner } from "./scanner.js";
+import { hurryUp } from "./hurryup.js";
 import { burstCard } from "./cosmos-card.js";
 import { showInsightCard } from "./playerui.js";
 import { queueCard, runCardQueue } from "../fight/cards.js";
@@ -401,6 +402,32 @@ const catCan = () => showing() && !$("scrim")?.classList.contains("on") && !docu
 async function playCat() {
   const out = bus(), from = Date.now() - 2000;
   await blackCat({ calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, drop: inFight, hush: () => app.gmCallAt > from });
+}
+// #85: "the table is sick of waiting for you to act". After this player's next action, a quiet "It's about time.";
+// on their next turn the Command Window turns on them until they choose ("Finally!"). The GM's pause hides it.
+const myDecision = () => { const p = combat.state.pending; return p?.type === "decision" && p.unitId === mySeat() && p.commandTotal != null ? p : null; };
+async function playHurry() {
+  const tick = () => new Promise((r) => setTimeout(r, 100));
+  const h = hurryUp({ calm: noFlashOn(), audio: (() => { const out = bus(); return out ? { ctx: sound.ctx, out } : null; })(),
+    paused: () => Boolean(combat.state.paused), seconds: () => { const p = myDecision(); return p && !p.expired ? p.commandRemaining : null; } });
+  // A turn ends when the decision goes, or when a new one opens at once (Hold with everyone else holding): the
+  // Command Window jumps back up.
+  const turnEnds = async () => {
+    let last = myDecision()?.commandRemaining ?? 0;
+    for (let p = myDecision(); inFight() && p && p.commandRemaining <= last + 0.5; p = myDecision()) { last = p.commandRemaining; await tick(); }
+  };
+  // Their next action: a turn of theirs opens (or is open now) and they choose.
+  while (inFight() && !myDecision()) await tick();
+  await turnEnds();
+  if (!inFight() || !combat.unit(mySeat())) return;
+  await h.aboutTime();
+  // The next turn.
+  while (inFight() && !myDecision()) await tick();
+  if (!inFight()) return;
+  h.start();
+  await turnEnds();
+  if (!inFight()) { h.stop(); return; }
+  await h.finish();
 }
 function bsod() {
   let taps = 0;
@@ -902,6 +929,8 @@ const H = [
   { n: 83, name: "A black cat knocks things off the map (it can be petted)", fight: "out", ok: catCan, run() { hold(playCat().catch((e) => console.warn("hallucination 83", e))); } },
   // #84 (Jason, 2026-12-21; approved on scanner-preview.html): police radio chatter until a fight starts or Settings
   // opens, then 4 more seconds that break up into static. *Dice windows don't stop it (it covers nothing).
+  // #85 (Jason, 2026-12-21; approved on hurryup-preview.html).
+  { n: 85, name: "\"It's about time\", then a stressful turn: HURRY UP, loud ticking, arrows, \"Finally!\" (nothing real changes)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { return playHurry().catch((e) => console.warn("hallucination 85", e)); } },
   { n: 84, name: "Police scanner chatter until a fight or Settings", fight: "out", ok: () => Boolean(sound.ready?.()) && Boolean(document.getElementById("settingsBtn")), run() {
     let opened = false;
     const btn = document.getElementById("settingsBtn"), seen = () => { opened = true; };
@@ -1069,7 +1098,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

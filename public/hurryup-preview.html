@@ -2518,22 +2518,30 @@ function hurryUp({ calm = false, audio = null, paused = () => false, seconds = (
     const s = seconds();
     return s == null ? "TIME'S UP" : s.toFixed(1);
   }
+  // The action buttons as they are now (the app redraws them), only those that show.
+  const buttons = () => [...(row()?.querySelectorAll("button") || [])].filter((b) => b.getBoundingClientRect().width > 0);
   function makeArrows() {
     arrowsMade = true;
-    const btns = [...(row()?.querySelectorAll("button") || [])].slice(0, 6);
-    btns.forEach((btn, i) => setTimeout(() => {
+    const count = Math.min(6, buttons().length);
+    for (let i = 0; i < count; i += 1) setTimeout(() => {
       if (!running) return;
       const a = document.createElement("div");
       a.className = "hu-arrow in";
       a.innerHTML = `<svg viewBox="0 0 46 58"><path d="M15 2h16v28h13L23 56 2 30h13z" fill="#ff1f1f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;
-      layer.append(a); arrows.push({ a, btn });
+      layer.append(a); arrows.push({ a, i });
+      placeArrows(); // in place from its first frame (never at the corner)
       sfx.whoosh();
-    }, i * 260));
+    }, i * 260);
   }
   function placeArrows() {
     const rowTop = row()?.getBoundingClientRect().top ?? 0;
-    for (const { a, btn } of arrows) {
-      const r = btn.getBoundingClientRect();
+    const btns = buttons();
+    for (const { a, i } of arrows) {
+      const btn = btns[i], r = btn?.getBoundingClientRect();
+      // A button that's gone, hidden or scrolled off the screen: no arrow for it.
+      const away = !r || !r.width || r.bottom < 0 || r.top > innerHeight;
+      a.style.visibility = away ? "hidden" : "";
+      if (away) continue;
       // The first row of buttons is pointed at from above; lower rows from below, so no arrow covers a button.
       const up = r.top - rowTop > 8 || r.top < 70;
       a.classList.toggle("up", up);

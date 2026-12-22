@@ -7775,3 +7775,10 @@ Jason: "I'm still a little confused why we need the two buttons. Would it work t
 Jason: "I think resetting combat should restore everything to it's original state... if the GM accidently put in an NPC with too much damage and one shot a PC... they reset combat and removed the overpowered NPC... the PC isn't dead anymore."
 - Reset Combat clears DECEASED from anyone who died in that fight (Instant death or a failed death save), and puts their death save count back to what it was when the fight began (each save makes the next one harder).
 - A death only sticks once the GM presses Back to Lobby, which writes it to the character.
+
+## Hallucination #85: the stressful turn (2026-12-21)
+Jason: "The table is sick of waiting for you to act" (approved on hurryup-preview.html: "Sound works, add it").
+- After the player's next action, a quiet "It's about time." at the end of the turn line. On their next turn: +2 s the Command Window timer goes huge with HURRY UP; +4 s very loud ticking and "CHOOSE SOMETHING ALREADY!" plus nagging all over; +9 s red arrows at the action buttons, the timer flashes and grows. Nothing covers the buttons or catches a touch. When the turn ends, it all shrinks away and "Finally!".
+- The GM's pause fades it out; resume brings it back at once. Nothing real changes.
+- Red arrows as Jason asked (red is otherwise kept for pauses).
+- *Mine: the nag lines, every sound (made in code), "TIME'S UP" on the timer once the window has run out, and "Finally!" also when the turn is lost to the clock.
