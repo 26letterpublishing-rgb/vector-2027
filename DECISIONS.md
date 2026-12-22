@@ -7837,3 +7837,14 @@ Jason: "It would trigger at the start if a new session. Vector: The side scrolli
 - *The title screen stays until the player taps; it can't be skipped. A fight, a GM's check or a dice window closes the game at once. *It comes back afterwards with the lives, time and pockets it had; the try that was cut short starts over and costs no life. *A reload brings it back too.
 - *Award cards (the Milestone's too) and Lore Videos wait until the game is over.
 - *In the Newbie Room and Explore Features it plays at once.
+
+## Hallucinations #88 and #89: 096 (2026-12-22)
+Jason: "a player sees 096 as thier profile pic. Its crying quietly in their tab. When they view it, it screams and runs away. The text 096 is coming... shows up. Next session, #1 activites. The game tells you to run from [096]. You hear it running around the maze. There is no escape. 096 will always kill the player, but a high score will display for how long you survived." Then: "Avoid using the scp icon. Use a network themed parody." After trying 096-preview.html: a quieter scream in part 1, and it runs away inside the picture box. "push everything".
+- #88 is a Change one: very quiet crying in the main menu, louder with the sheet open, loudest on the Network tab. 2 seconds after the picture is on screen it screams and runs off inside the picture; the real picture comes back.
+- #89, the maze, is Triggered. *It's never drawn from the pool: it comes at the next Begin Session after #88 was found, 3 s after the session's Lore Video.
+- Faster and faster; the gun does nothing; the Network's eye freezes it for 1 second; the leaderboard is made up and the player lands in the hundreds.
+- *Up to 5 Karma in the maze, real, paid as each is picked up. *Being caught costs the character nothing. *The gun has 6 shots. *It wakes after 6 seconds. *The GM's Inbox gets the time and the place.
+- *A fight, a GM's check, a dice window or a reload closes the maze; it comes back from the start, without the Karma already taken.
+- *If Escape the Network is waiting for the same session, that goes first and the maze waits for the session after.
+- *The crying stops in fights, during dice, cards and popups, and while another hallucination plays; the longer nobody looks, the longer the pauses.
+- Never the word SCP or its icon, in the game or its files.

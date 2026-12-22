@@ -47,7 +47,7 @@ export function runCardQueue() {
   // The "Something New Button" setting: the cards wait for a tap; one tap opens everything waiting
   if (!app.cardQueue.length) app.cardsTapped = false;
   if (app.cardQueue.length && !app.cardOpen && !app.cardsTapped && somethingNewButtonOn()) { tapToOpen(); return; }
-  if (!app.cardQueue.length || app.cardOpen || app.holdCards || document.querySelector(".modal-layer, .lore-layer, .ru-layer, .en-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
+  if (!app.cardQueue.length || app.cardOpen || app.holdCards || document.querySelector(".modal-layer, .lore-layer, .ru-layer, .en-layer, .h9-maze") || isPromptOpen() || damageShow.active || app.rolling) return;
   // Phones only allow sound after a tap on the page (Jason, 2026-11-29: the
   // Tackle card right after creating a character had no sound). Until then,
   // a "tap to open" banner holds the cards, so the tap starts the sound and

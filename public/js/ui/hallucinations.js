@@ -48,6 +48,8 @@ import { insightTier } from "../engine/insight.js";
 import { applyClawPrize } from "../engine/clawprize.js";
 import { escapeTheNetwork } from "./escape.js";
 import { applyEscapePrize, watchSession } from "../engine/escape.js";
+import { cryingPicture, hallway } from "./maze096.js";
+import { applyMazePrize } from "../engine/maze096.js";
 import { lottery, abilityInfo } from "../engine/abilities.js";
 import { abilityColor } from "./attrcolors.js";
 import { abilityIconURL } from "./abilityicons.js";
@@ -412,6 +414,55 @@ async function playEscape() {
       onSecret: (secret) => prize({ secret }), onWin: (lives) => prize({ lives }),
       onSave: (at) => { if (own) own.escape = { ...own.escape, ...at }; if (own === clock) saveClock(); }, // (own.escape is a new object every tick)
       onOver: () => { if (!own) return; own.queue = own.queue.filter((id) => id !== "escape"); delete own.escape; if (own === clock) saveClock(); } }), { fight: true });
+  } finally { runCardQueue(); }
+}
+// #88: 096 is their profile picture, crying. "very quiet in the main menu and get louder when the tabs are accessed. 2 seconds
+// after 096 is visible it runs away with a scream" (Jason). It stays quiet while anything else plays, in a fight, or while the
+// player is needed; the longer nobody comes, the longer it rests between bouts. Found, it calls #89 for the next session.
+let weeper = null;
+function armCrying() {
+  if (weeper) return false;
+  const own = ROOM ? clock : null, pic = document.createElement("canvas"), since = Date.now(); pic.className = "h9-pic"; pic.width = 220; pic.height = 240;
+  let left = !sheetOpen("network"), shown = false, ran = false, gone = false;
+  const w = weeper = cryingPicture({ calm: noFlashOn(), audio: () => { const out = bus(); return out ? { ctx: sound.ctx, out } : null; }, onBolt: () => {
+    ran = true; found("crying-096");
+    if (own) { own.maze = { session: lobbyClient?.clock?.session || 0, due: false }; if (!own.queue.includes("maze-096")) own.queue.push("maze-096"); if (own === clock) saveClock(); }
+  } });
+  pic.addEventListener("h9-gone", () => { gone = true; pic.remove(); });
+  dormant.add("h88");
+  ensure("h88", () => {
+    const box = sheetBody()?.querySelector(".np-sil");
+    if (ran) { if (inFight()) w.stop(); else if (!gone && box && sheetOpen("network") && pic.parentNode !== box) box.append(pic); return; }
+    const net = sheetOpen("network"); if (!net) left = true;
+    const hush = mustGo() || !showing() || !me() || app.cardOpen || Boolean(document.querySelector(`${POPUPS}, .practice-layer`)) || (!shown && slotTaken());
+    const see = !hush && net && left && Boolean(box);
+    if (see !== shown) { shown = see; if (see) dormant.delete("h88"); else { dormant.add("h88"); pic.remove(); } }
+    if (see && pic.parentNode !== box) box.append(pic);
+    const r = see ? pic.getBoundingClientRect() : null;
+    w.look(r && r.width && r.bottom > r.height * 0.6 && r.top < innerHeight - r.height * 0.6 ? pic : null);
+    w.level(hush ? 0 : see ? 1.1 : $("cabinet").classList.contains("open") ? 0.5 : 0.2, see ? 0 : Math.min(25, (Date.now() - since) / 10000));
+  });
+  w.done.then(() => { unensure("h88"); pic.remove(); weeper = null; });
+}
+// #89: the session after #88 was found (clock.maze, watched every tick): the maze. Like #87 it plays ahead of the line, stays in
+// the queue until 096 has caught them, and one cut short comes back: from the start, without the Karma already taken.
+let mazeAt = 0;
+function mazeReady() {
+  if (!me()) return false;
+  if (!ROOM || lobbyClient?.newbie) return true;
+  if (!clock?.maze?.due || app.loreHold || app.milestoneQueued) { mazeAt = 0; return false; }
+  mazeAt ||= Date.now();
+  return Date.now() - mazeAt > 3000;
+}
+async function playMaze() {
+  const own = ROOM ? clock : null, w = own ? (own.maze ||= { session: 0, due: true }) : {}, out = bus();
+  w.due = true; w.id ||= Date.now(); mazeAt = 0; const id = w.id;
+  if (own) { if (!own.queue.includes("maze-096")) own.queue.push("maze-096"); saveClock(); }
+  const send = (p) => { p = { id, ...p }; if (ROOM) lobbyClient.mazePrize(p); else applyMazePrize(me(), p); app.sig = ""; };
+  try {
+    await leavable((signal) => hallway({ signal, name: me()?.name || "YOU", had: w.had || 0, calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null,
+      onKarma: (coin) => { send({ coin }); if (own) { own.maze = { ...own.maze, had: coin }; if (own === clock) saveClock(); } },
+      onCaught: ({ time, place }) => { send({ caught: Math.round(time * 10) / 10, place }); if (!own) return; own.queue = own.queue.filter((x) => x !== "maze-096"); delete own.maze; if (own === clock) saveClock(); } }), { fight: true });
   } finally { runCardQueue(); }
 }
 // #82: Gary plays on their screen for a minute and a half. He opens and closes the real sheet, so he starts only on a bare
@@ -982,6 +1033,9 @@ const H = [
   { n: 86, name: "Tiny ants crawl over the screen: one, then three, then dozens", fight: "any", run() { return antsMarch(); } },
   // #87 (Jason, 2026-12-22; approved on escape-preview.html): "It would trigger at the start if a new session." Its prizes are real.
   { n: 87, name: "A small video game, Vector: Escape the Network (its prizes are real)", fight: "out", ok: escapeReady, run() { hold(playEscape().catch((e) => console.warn("hallucination 87", e))); } },
+  // #88 and #89 (Jason, 2026-12-22; approved on 096-preview.html). #89 only ever follows #88: it's never drawn from the pool.
+  { n: 88, name: "096 crying in their profile picture (its maze comes the session after)", fight: "out", run() { return armCrying(); } },
+  { n: 89, name: "A horror game: run from 096 (the Karma they find in it is real)", fight: "out", follows: 88, ok: mazeReady, run() { hold(playMaze().catch((e) => console.warn("hallucination 89", e))); } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1134,7 +1188,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"], 88: ["crying-096", "096 is crying"], 89: ["maze-096", "The 096 maze"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; h.kind = kindOf(h.n); }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -1286,13 +1340,13 @@ function stepOnes() {
 function play(h, { forced = false } = {}) {
   if (h.fight === "out" && inFight() && !forced) return false;
   if (h.kind === "change" && !forced) return hide(h);
-  const again = h.id === "escape" && Boolean(clock?.escape?.id); // the game, carrying on after it was cut short
+  const again = Boolean((h.id === "escape" && clock?.escape?.id) || (h.id === "maze-096" && clock?.maze?.id)); // a game, carrying on after it was cut short
   let result;
   try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); return false; }
   if (result === false) return false;
   // One that runs on its own time (a Promise): active until it's over.
   if (typeof result?.then === "function") hold(result);
-  // (A question mark that came back after being ignored was already reported; so was the game.)
+  // (A question mark that came back after being ignored was already reported; so was a game.)
   if (!forced && !again && !clock?.ignored?.[h.id]) tellGM(h);
   return true;
 }
@@ -1399,7 +1453,7 @@ function tickClock() {
   const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
   if (key !== clockKey) { clockKey = key; clock = loadClock(key); for (const id of clock.hidden || []) hide(byId(id)); }
   const before = JSON.stringify(clock);
-  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.map((h) => h.id), clock) });
+  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.filter((h) => !h.follows).map((h) => h.id), clock) });
   if (clock.queue.includes("cosmos")) {
     const was = JSON.stringify(clock.cosmos);
     clock.cosmos = watchMilestone(clock.cosmos, { pending: (c.pendingMilestones || []).map((m) => m.n), tier: insightTier(c) });
@@ -1409,6 +1463,12 @@ function tickClock() {
     const was = JSON.stringify(clock.escape);
     clock.escape = watchSession(clock.escape, lobbyClient.clock.session);
     if (JSON.stringify(clock.escape) !== was) saveClock();
+  }
+  if (clock.queue.includes("maze-096") && lobbyClient.clock) { // #89: the same; if both games are waiting, #87 lets it go first and waits for the session after
+    const was = JSON.stringify([clock.maze, clock.escape]);
+    clock.maze = watchSession(clock.maze, lobbyClient.clock.session);
+    if (clock.maze.due && clock.escape?.due && !clock.escape.id) clock.escape = { ...clock.escape, due: false };
+    if (JSON.stringify([clock.maze, clock.escape]) !== was) saveClock();
   }
   // The scarecrow, picked while practising: at once.
   if (fresh.includes("scarecrow") && inPractice() && !slotTaken() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
@@ -1451,7 +1511,7 @@ function drain(fresh) {
   // The Newbie Room: always 5 s (Jason, 2026-12-16: "In the Newbie room only, the timer only waits 5 seconds ever
   // between hallucinations").
   const gap = lobbyClient?.newbie ? NEWBIE_GAP_MS : (RUN_GAPS_MS[runPlayed - 1] ?? GAP_MS);
-  const now = ready.find((x) => x === "escape" || x === "cosmos"); // right after its Begin Session or its Milestone, ahead of the line
+  const now = ["maze-096", "escape", "cosmos"].find((x) => ready.includes(x)); // right after its Begin Session or its Milestone, ahead of the line
   if (!now && runPlayed && Date.now() - lastPlayAt < gap) return;
   let id = now || ready[0];
   if (inFight() && !away) {

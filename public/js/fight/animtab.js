@@ -190,6 +190,7 @@ const GHOST_STAGE = {
   "seven-digit-hit": { hint: (c) => `When ${enemyName(c)} hits ${c.name} (or in 45 s), a 7-digit hit shows.` },
   "whispers": { hint: () => "Tap anywhere to stop the whispers." },
   "reversed-text": { hint: () => "Tap anywhere: the text reverses for 10 s." },
+  "crying-096": { hint: () => "Listen. Then open the sheet's Network tab." },
   "dead-buttons": { hint: () => "Tap anything 5 times." },
   "upside-down": { hint: () => "Tap twice to turn it back." },
   "kill-tasks": { before: async () => { openSheet("network"); await wait(600); } },
