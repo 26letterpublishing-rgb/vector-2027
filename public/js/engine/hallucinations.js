@@ -157,14 +157,15 @@ export const kindOf = (n) => Object.keys(KINDS).find((k) => KINDS[k].includes(n)
 // The elaborate ones (Jason, 2026-12-22): "Prevent those from showing before session 3 and milestone 18."
 // (Then: "swap the session requirement for middle and elaborate. thats my mistake": 6 here, 3 for the middle ones.
 // Then: "change the middle and elaborate requirements to either or": one of the two is enough. Then: "reduce the milestone
-// and session requirements by half, rounded down": 6 and 18 became 3 and 9; 3 and 10 became 1 and 5.)
+// and session requirements by half, rounded down": 6 and 18 became 3 and 9; 3 and 10 became 1 and 5.
+// Then the sessions went up by one, to 4 and 2.)
 export const ELABORATE = [42, 69, 75, 80, 82, 87, 88, 89];
-export const ELABORATE_FROM = { session: 3, milestone: 9 };
+export const ELABORATE_FROM = { session: 4, milestone: 9 };
 // The ones in between, neither simple nor elaborate (Jason, 2026-12-22): "non-simple hallucinations require at least 10
 // milestones or 6 sessions." Either is enough. The elaborate ones come later; #81 (the cosmos)
 // only has its own (watchMilestone; "can be left unadjusted"). Everything else is simple.
 export const MIDDLE = [24, 31, 38, 44, 45, 46, 48, 50, 51, 54, 61, 62, 70, 71, 72, 73, 77, 78, 79, 83, 85];
-export const MIDDLE_FROM = { session: 1, milestone: 5 };
+export const MIDDLE_FROM = { session: 2, milestone: 5 };
 export function tooEarly(n, { session = 0, milestone = 0 } = {}) {
   const from = ELABORATE.includes(n) ? ELABORATE_FROM : MIDDLE.includes(n) ? MIDDLE_FROM : null;
   return Boolean(from) && session < from.session && milestone < from.milestone;

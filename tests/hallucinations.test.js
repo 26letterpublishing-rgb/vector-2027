@@ -211,18 +211,18 @@ test("categories: what can play while away, and just after the touch that ends i
   assert.deepEqual(can({ sinceWoke: WAKE_WAIT_MS }), ["free", "triggered", "waits", "change"]);
 });
 
-test("the elaborate ones wait for session 3 or Milestone 9, either", async () => {
+test("the elaborate ones wait for session 4 or Milestone 9, either", async () => {
   assert.deepEqual(ELABORATE, [42, 69, 75, 80, 82, 87, 88, 89]);
   for (const n of ELABORATE) {
-    for (const at of [undefined, { session: 2, milestone: 8 }]) assert.equal(tooEarly(n, at), true);
-    for (const at of [{ session: 3 }, { milestone: 9 }]) assert.equal(tooEarly(n, at), false);
+    for (const at of [undefined, { session: 3, milestone: 8 }]) assert.equal(tooEarly(n, at), true);
+    for (const at of [{ session: 4 }, { milestone: 9 }]) assert.equal(tooEarly(n, at), false);
   }
-  // The ones in between: 5 Milestones or 1 session, either.
+  // The ones in between: 5 Milestones or 2 sessions, either.
   assert.equal(MIDDLE.length, 21);
   assert.ok(MIDDLE.every((n) => !ELABORATE.includes(n) && kindOf(n)));
   for (const n of MIDDLE) {
-    for (const at of [undefined, { session: 0, milestone: 4 }]) assert.equal(tooEarly(n, at), true);
-    for (const at of [{ session: 1 }, { milestone: 5 }]) assert.equal(tooEarly(n, at), false);
+    for (const at of [undefined, { session: 1, milestone: 4 }]) assert.equal(tooEarly(n, at), true);
+    for (const at of [{ session: 2 }, { milestone: 5 }]) assert.equal(tooEarly(n, at), false);
   }
   const simple = Object.values(KINDS).flat().filter((n) => !tooEarly(n)); // the simple ones play from the start (and #81, by its own rule)
   assert.equal(simple.length, 60);
