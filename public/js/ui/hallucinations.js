@@ -53,6 +53,7 @@ import { tintPicture } from "./itemart.js";
 import { armExtraDie } from "../engine/extradie.js";
 import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
+import { antsMarch } from "./ants.js";
 import { hideSpiderHead, spiderHeadSpot } from "./spiderhead.js";
 import { skullFlyBy } from "./skullflyby.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing, helloVoice, impLaugh, loadImpLaugh } from "./hallucinations-extra.js";
@@ -952,6 +953,8 @@ const H = [
   // #66 (Jason, 2026-12-16; approved on housefly-preview.html at 2.25× speed, 2.25× size, 35% darker): a housefly lands,
   // walks, grooms and lingers, then flies off. *In and out of fights, like the centipede: small, and taps go through it.
   { n: 66, name: "A housefly lands on the screen and lingers", fight: "any", run() { return buzzAround(); } },
+  // #86 (Jason, 2026-12-22; approved on ants-preview.html). *In and out of fights, like the other bugs.
+  { n: 86, name: "Tiny ants crawl over the screen: one, then three, then dozens", fight: "any", run() { return antsMarch(); } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1104,7 +1107,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; h.kind = kindOf(h.n); }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

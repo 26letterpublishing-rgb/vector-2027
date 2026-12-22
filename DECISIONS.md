@@ -7819,3 +7819,10 @@ Details:
 - The phone's screen stays on while Vector is showing, for a player with Ghost Eyes in a real room (ui/stayawake.js, the browser's Wake Lock; https only; asked again every 30 s if refused*). The player can still lock it.
 - The category shows in Explore Features › Animations, next to each one.
 - Code: `KINDS` in engine/hallucinations.js (a test checks every hallucination is in exactly one).
+
+## Hallucination #86: ants (2026-12-22)
+Jason: "Ants. Tiny ants. At first one then 3 then dozens. They are small enough that its difficult to tell they have a walking animation." "this would be a free animation, and tapping one kills it". "randomize their sizes from x2 to x.5". Approved on ants-preview.html: "push it".
+- Free. *In and out of fights, like the other bugs.
+- One ant crosses the screen, then three on the same trail, then 60* walking it both ways. *Some stray; two that meet may stop for a moment. *Silent.
+- A tap kills the nearest ant within 22 px*, never more than one; *a smudge stays 6 s; *ants within 70 px run. *The tap still reaches the game underneath.
+- About 6.5 px long* (3 to 13 with the random sizes). *On a big computer screen they walk faster, so it lasts about as long as on a phone.
