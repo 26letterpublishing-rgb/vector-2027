@@ -39,6 +39,7 @@ import { clawMachine } from "./clawmachine.js";
 import { cosmos, COSMOS_CARD } from "./cosmos.js";
 import { rollUp, findPieces } from "./rollup.js";
 import { blackCat, findThings } from "./blackcat.js";
+import { playScanner } from "./scanner.js";
 import { burstCard } from "./cosmos-card.js";
 import { showInsightCard } from "./playerui.js";
 import { queueCard, runCardQueue } from "../fight/cards.js";
@@ -899,6 +900,14 @@ const H = [
   { n: 82, name: "Somebody else plays: Gary rolls up the screen and the character sheet; a king gives him a trophy", fight: "out", ok: garyCan, run() { hold(playGary().catch((e) => console.warn("hallucination 82", e))); } },
   // #83 (Jason, 2026-12-21; approved on the black cat previews)
   { n: 83, name: "A black cat knocks things off the map (it can be petted)", fight: "out", ok: catCan, run() { hold(playCat().catch((e) => console.warn("hallucination 83", e))); } },
+  // #84 (Jason, 2026-12-21; approved on scanner-preview.html): police radio chatter until a fight starts or Settings
+  // opens, then 4 more seconds that break up into static. *Dice windows don't stop it (it covers nothing).
+  { n: 84, name: "Police scanner chatter until a fight or Settings", fight: "out", ok: () => Boolean(sound.ready?.()) && Boolean(document.getElementById("settingsBtn")), run() {
+    let opened = false;
+    const btn = document.getElementById("settingsBtn"), seen = () => { opened = true; };
+    btn.addEventListener("click", seen, true);
+    hold(playScanner(() => opened || inFight()).catch((e) => console.warn("hallucination 84", e)).finally(() => btn.removeEventListener("click", seen, true)));
+  } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -1060,7 +1069,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

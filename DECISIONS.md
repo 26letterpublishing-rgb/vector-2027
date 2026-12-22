@@ -7719,3 +7719,15 @@ Jason: "Please check the remaining hallucinations for potential issues with dice
 
 ## "Drop a task now" works with the example words (2026-12-21)
 Jason: "Shouldn't the default twenty campaign words work as well?" Yes: since 12-05 blank word boxes use the grey examples and "Drop a task now always works", but the button stayed greyed out until all 20 were filled in. Fixed: it always works. *The note under it now says each player has a 50% chance every 5 minutes (it still said "one player").
+
+## Police scanner, hallucination #84 (2026-12-21)
+Jason: a royalty-free police scanner recording starts at a random time and keeps playing until combat begins or
+Settings opens; then it stops after 4 seconds with a static glitch. "I'd like it to play quite a long time until the
+player clicks settings." Jason's file: "Police Radio Chatter Extended" (13.5 min). Approved on scanner-preview.html
+("Add it").
+- `ui/scanner.js`; audio in `assets/hallucinations/scanner/01-09.m4a` (90 s each, mono AAC 32k, 3.3 MB in all).
+  *Pieces, not one file: the whole recording decoded would take about 150 MB on a phone; only two are held at once.
+- *Starts at a random point in the recording and goes on into the next piece (after the 9th, the 1st again).
+- Out of fights only (fight: "out"). It holds the one-hallucination slot until it ends, like the others.
+- *Dice windows and GM checks don't stop it (it covers nothing). Through Master and Effects volume.
+- *Reloading the page ends it.
