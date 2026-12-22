@@ -51,6 +51,7 @@ import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks
 import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
 import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
+import { applyEscapePrize } from "../engine/escape.js"; // #87 Escape the Network (2026-12-22)
 import { applyClawPrize, gainAbility } from "../engine/clawprize.js"; // #80 the claw machine (2026-12-21)
 const SKULL_BITE = "The flaming skull bites you"; // the start of #47's GM Inbox line (ui/hallucinations.js)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
@@ -1332,6 +1333,17 @@ export class LobbyHost {
       this.save(); this.broadcast(); this.onChange();
       return;
     }
+    // #87 (2026-12-22): Vector: Escape the Network: the Karma, Yomi and personal Milestone won in the game are real.
+    if (message.type === "escape-prize") {
+      const c = this.characters[playerId];
+      if (!c || !hasGhostEyes(c)) return;
+      const got = applyEscapePrize(c, message);
+      if (!got) return;
+      if (got.milestone) this.ownMilestone(c);
+      this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} played Escape the Network and won ${got.text}.`, unread: false });
+      this.save(); this.broadcast(); this.onChange();
+      return;
+    }
     // #80 (2026-12-21): the claw machine: the ball that fell down the chute is a real Ability. Offers of it are swapped.
     if (message.type === "claw-prize") {
       const c = this.characters[playerId];
@@ -2194,6 +2206,8 @@ export class LobbyGuest {
   armRevGlitch() { return this.sendLater({ type: "rev-glitch-arm" }, { fail: () => {} }); }
   // #75: the wheel stopped here. With the GM away it shows on this phone now and counts once they're back.
   wheelPrize(prize) { return this.sendLater({ type: "wheel-prize", prize }, { apply: (c) => { applyWheelPrize(c, prize); return { ok: true }; }, fail: () => {} }); }
+  // #87: a prize from Escape the Network. (A Milestone's choices are drawn by the GM's computer, once it's there.)
+  escapePrize(prize) { return this.sendLater({ type: "escape-prize", ...prize }, { apply: (c) => { applyEscapePrize(c, prize); return { ok: true }; }, fail: () => {} }); }
   // #80: a ball fell down the claw machine's chute.
   clawPrize(id) { return this.sendLater({ type: "claw-prize", id }, { apply: (c) => { if (applyClawPrize(c, id)) refreshOffers(c); return { ok: true }; }, fail: () => {} }); }
   skullFlyBy() { return this.sendLater({ type: "skull-flyby" }, { fail: () => {} }); }

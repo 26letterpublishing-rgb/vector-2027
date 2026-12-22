@@ -46,6 +46,8 @@ import { showInsightCard } from "./playerui.js";
 import { queueCard, runCardQueue } from "../fight/cards.js";
 import { insightTier } from "../engine/insight.js";
 import { applyClawPrize } from "../engine/clawprize.js";
+import { escapeTheNetwork } from "./escape.js";
+import { applyEscapePrize, watchSession } from "../engine/escape.js";
 import { lottery, abilityInfo } from "../engine/abilities.js";
 import { abilityColor } from "./attrcolors.js";
 import { abilityIconURL } from "./abilityicons.js";
@@ -388,6 +390,29 @@ function playCosmos() {
     });
     runCardQueue();
   });
+}
+// #87: it waits in the queue for the next Begin Session (clock.escape, watched every tick), then plays ahead of the line, after
+// the session's Lore Video. It stays in the queue until it's won or lost: one cut short by a fight, a GM's check or a reload
+// comes back and carries on with the lives, time and pockets it had. Every prize is sent the moment it's earned.
+let escapeAt = 0; // when it could first play: a moment later, so a Lore Video goes first
+function escapeReady() {
+  if (!me()) return false;
+  if (!ROOM || lobbyClient?.newbie) return true; // Explore Features and the Newbie Room: at once
+  if (!clock?.escape?.due || app.loreHold || app.milestoneQueued) { escapeAt = 0; return false; }
+  escapeAt ||= Date.now();
+  return Date.now() - escapeAt > 3000;
+}
+async function playEscape() {
+  const own = ROOM ? clock : null, w = own ? (own.escape ||= { session: 0, due: true }) : {}, out = bus();
+  w.due = true; w.id ||= Date.now(); escapeAt = 0;
+  if (own) { if (!own.queue.includes("escape")) own.queue.push("escape"); saveClock(); }
+  const prize = (p) => { p = { id: w.id, ...p }; if (ROOM) lobbyClient.escapePrize(p); else applyEscapePrize(me(), p); app.sig = ""; };
+  try {
+    await leavable((signal) => escapeTheNetwork({ signal, from: w.lives ? w : null, calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null,
+      onSecret: (secret) => prize({ secret }), onWin: (lives) => prize({ lives }),
+      onSave: (at) => { if (own) own.escape = { ...own.escape, ...at }; if (own === clock) saveClock(); }, // (own.escape is a new object every tick)
+      onOver: () => { if (!own) return; own.queue = own.queue.filter((id) => id !== "escape"); delete own.escape; if (own === clock) saveClock(); } }), { fight: true });
+  } finally { runCardQueue(); }
 }
 // #82: Gary plays on their screen for a minute and a half. He opens and closes the real sheet, so he starts only on a bare
 // screen. A fight, or anything that needs the player (a GM's check), ends it at once; unlock cards wait (runCardQueue).
@@ -955,6 +980,8 @@ const H = [
   { n: 66, name: "A housefly lands on the screen and lingers", fight: "any", run() { return buzzAround(); } },
   // #86 (Jason, 2026-12-22; approved on ants-preview.html). *In and out of fights, like the other bugs.
   { n: 86, name: "Tiny ants crawl over the screen: one, then three, then dozens", fight: "any", run() { return antsMarch(); } },
+  // #87 (Jason, 2026-12-22; approved on escape-preview.html): "It would trigger at the start if a new session." Its prizes are real.
+  { n: 87, name: "A small video game, Vector: Escape the Network (its prizes are real)", fight: "out", ok: escapeReady, run() { hold(playEscape().catch((e) => console.warn("hallucination 87", e))); } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1107,7 +1134,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; h.kind = kindOf(h.n); }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -1259,13 +1286,14 @@ function stepOnes() {
 function play(h, { forced = false } = {}) {
   if (h.fight === "out" && inFight() && !forced) return false;
   if (h.kind === "change" && !forced) return hide(h);
+  const again = h.id === "escape" && Boolean(clock?.escape?.id); // the game, carrying on after it was cut short
   let result;
   try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); return false; }
   if (result === false) return false;
   // One that runs on its own time (a Promise): active until it's over.
   if (typeof result?.then === "function") hold(result);
-  // (A question mark that came back after being ignored was already reported.)
-  if (!forced && !clock?.ignored?.[h.id]) tellGM(h);
+  // (A question mark that came back after being ignored was already reported; so was the game.)
+  if (!forced && !again && !clock?.ignored?.[h.id]) tellGM(h);
   return true;
 }
 // The GM's quiet Inbox line (a real room only).
@@ -1377,6 +1405,11 @@ function tickClock() {
     clock.cosmos = watchMilestone(clock.cosmos, { pending: (c.pendingMilestones || []).map((m) => m.n), tier: insightTier(c) });
     if (JSON.stringify(clock.cosmos) !== was) saveClock();
   }
+  if (clock.queue.includes("escape") && lobbyClient.clock) { // #87: the next Begin Session
+    const was = JSON.stringify(clock.escape);
+    clock.escape = watchSession(clock.escape, lobbyClient.clock.session);
+    if (JSON.stringify(clock.escape) !== was) saveClock();
+  }
   // The scarecrow, picked while practising: at once.
   if (fresh.includes("scarecrow") && inPractice() && !slotTaken() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
   drain(fresh);
@@ -1418,9 +1451,9 @@ function drain(fresh) {
   // The Newbie Room: always 5 s (Jason, 2026-12-16: "In the Newbie room only, the timer only waits 5 seconds ever
   // between hallucinations").
   const gap = lobbyClient?.newbie ? NEWBIE_GAP_MS : (RUN_GAPS_MS[runPlayed - 1] ?? GAP_MS);
-  const now81 = ready.includes("cosmos"); // right after its Milestone, ahead of the line
-  if (!now81 && runPlayed && Date.now() - lastPlayAt < gap) return;
-  let id = now81 ? "cosmos" : ready[0];
+  const now = ready.find((x) => x === "escape" || x === "cosmos"); // right after its Begin Session or its Milestone, ahead of the line
+  if (!now && runPlayed && Date.now() - lastPlayAt < gap) return;
+  let id = now || ready[0];
   if (inFight() && !away) {
     const now = ready.find((x) => fresh.includes(x)); // picked during this fight: at once
     if (now) id = now;

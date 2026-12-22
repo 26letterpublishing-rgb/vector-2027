@@ -138,7 +138,7 @@ export function canPlayNow(h, inFight) {
 // - change: there right away, unseen until the player opens something (the Inbox, a tab, the magnifier).
 export const KINDS = {
   free: [2, 3, 5, 9, 13, 14, 39, 41, 50, 51, 56, 59, 63, 65, 66, 70, 74, 78, 83, 84, 86],
-  triggered: [22, 23, 24, 25, 26, 27, 28, 31, 37, 43, 47, 54, 55, 60, 64, 68, 72, 76, 81, 85],
+  triggered: [22, 23, 24, 25, 26, 27, 28, 31, 37, 43, 47, 54, 55, 60, 64, 68, 72, 76, 81, 85, 87],
   waits: [4, 6, 7, 8, 10, 11, 12, 17, 35, 38, 42, 44, 45, 46, 61, 62, 69, 71, 75, 77, 80, 82],
   wake: [21, 48, 49, 52, 73],
   change: [1, 15, 16, 18, 19, 20, 29, 30, 32, 33, 34, 36, 40, 53, 57, 58, 67, 79],

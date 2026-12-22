@@ -2888,7 +2888,7 @@ function loreCheck() {
   loreTimer = setInterval(() => {
     if (app.fightLive) { stop(); return; } // the page comes home with a reload, and checks again
     if (Date.now() - began < 800) return;
-    if (loreAfterCards ? firstRun() || messagesWait() : app.cardOpen || animationBusy() || document.querySelector(".modal-layer, .lore-layer")) return;
+    if (loreAfterCards ? firstRun() || messagesWait() : app.cardOpen || animationBusy() || document.querySelector(".modal-layer, .lore-layer, .en-layer")) return;
     if (isPromptOpen() || app.rolling) return;
     clearInterval(loreTimer);
     const who = loreWho();

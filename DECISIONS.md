@@ -7826,3 +7826,14 @@ Jason: "Ants. Tiny ants. At first one then 3 then dozens. They are small enough 
 - One ant crosses the screen, then three on the same trail, then 60* walking it both ways. *Some stray; two that meet may stop for a moment. *Silent.
 - A tap kills the nearest ant within 22 px*, never more than one; *a smudge stays 6 s; *ants within 70 px run. *The tap still reaches the game underneath.
 - About 6.5 px long* (3 to 13 with the random sizes). *On a big computer screen they walk faster, so it lasts about as long as on a phone.
+
+## Hallucination #87: Vector: Escape the Network (2026-12-22)
+Jason: "It would trigger at the start if a new session. Vector: The side scrolling video game. A Super Meat Boy inspired game where you are trying to get a Karma point. You need to avoid cameras and drones. There is one level and you get 3 tries. If you win you get 3 karma per remaing life you have. The controls are simple (left/right/jump) and are on screen to use. Theres a time limit of 60 seconds. If time runs out or all three lives are gone the app glitches and returns to the normal app." Approved on escape-preview.html: "add it".
+- Triggered. Out of fights. The prizes are real; the GM's computer gives them and the Inbox says so.
+- 3 Karma per life left, +3 on the first try: 12, 6 or 3.
+- Four secret pockets: +2, +2, +6 Yomi, and a personal Milestone above the Karma. A token taken is gone from the level after a death and is kept even if all three lives are lost.
+- After a win: "You escaped the network!" and an animated Karma award.
+- *It's drawn from the pool like any other, then waits for the next Begin Session; it isn't at every session start. *It goes ahead of the line, 3 s after the session's Lore Video.
+- *The title screen stays until the player taps; it can't be skipped. A fight, a GM's check or a dice window closes the game at once. *It comes back afterwards with the lives, time and pockets it had; the try that was cut short starts over and costs no life. *A reload brings it back too.
+- *Award cards (the Milestone's too) and Lore Videos wait until the game is over.
+- *In the Newbie Room and Explore Features it plays at once.

@@ -194,7 +194,7 @@ test("a question mark nobody taps goes back in line, until it has been ignored 3
 });
 
 // Jason, 2026-12-22: the five categories.
-test("categories: every hallucination, 1 to 86, in exactly one", async () => {
+test("categories: every hallucination, 1 to 87, in exactly one", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   const all = [...src.matchAll(/^  \{ n: (\d+), name/gm)].map((m) => Number(m[1])).sort((a, b) => a - b);
