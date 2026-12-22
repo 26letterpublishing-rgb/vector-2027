@@ -354,6 +354,20 @@ body.reduced .aim-arrow, body.reduced .map-zone.aiming .map { animation: none; }
 /* Hold armed: waiting for the confirming second tap. */
 .act-btn.hold-armed { border: 2px solid var(--amber); background: #2e1f0b; color: #ffd08a; animation: holdArmed .6s ease-in-out infinite; }
 .act-btn.hold-armed .mini::after { background: #2e1f0b; }
+/* Two-tap actions, once picked (Jason, 2026-12-21): "Confirm", pulsing through the rainbow (magenta, never red). */
+.act-btn.confirm-tap, .act-btn.hold-armed.confirm-tap { border: 2px solid #ff3fa4; background: #160d1c; color: #fff; animation: confirmRainbow 1.4s linear infinite, confirmPulse .7s ease-in-out infinite alternate; }
+.act-btn.confirm-tap .mini::after { background: #160d1c; }
+.act-btn.confirm-tap .name { color: #fff; font-weight: 700; }
+@keyframes confirmRainbow {
+  0%, 100% { border-color: #ff3fa4; box-shadow: 0 0 16px rgba(255, 63, 164, .7); }
+  17% { border-color: #f5a742; box-shadow: 0 0 16px rgba(245, 167, 66, .7); }
+  33% { border-color: #fde047; box-shadow: 0 0 16px rgba(253, 224, 71, .7); }
+  50% { border-color: #4ade80; box-shadow: 0 0 16px rgba(74, 222, 128, .7); }
+  67% { border-color: #22d3ee; box-shadow: 0 0 16px rgba(34, 211, 238, .7); }
+  83% { border-color: #a855f7; box-shadow: 0 0 16px rgba(168, 85, 247, .7); }
+}
+@keyframes confirmPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .act-btn.confirm-tap { animation: confirmRainbow 3s linear infinite; } }
 @keyframes holdArmed { 50% { box-shadow: 0 0 14px rgba(245, 167, 66, .55); } }
 body.reduced .act-btn { animation: none; }
 .hint { color: var(--muted); font-size: 11px; margin-top: 8px; min-height: 15px; }

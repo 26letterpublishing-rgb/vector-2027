@@ -1510,7 +1510,8 @@ function decisionHTML(unit) {
     const t = combat.previewTiming(unit.id, a.id, isMoveId(a.id) ? app.sel.dest : null);
     const total = isMoveId(a.id) && (!app.sel.dest || app.sel.actionId !== a.id) ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s${a.id === "draw" ? " · early" : ""}`;
     return actButton({
-      cls: app.sel.actionId === a.id ? "selected" : "", attrs: `data-act="${a.id}"`, name: a.label, time: total,
+      cls: app.sel.actionId === a.id ? (needsConfirm(a.id) ? "selected confirm-tap" : "selected") : "", attrs: `data-act="${a.id}"`,
+      name: app.sel.actionId === a.id && needsConfirm(a.id) ? "Confirm" : a.label, time: app.sel.actionId === a.id && needsConfirm(a.id) ? a.label : total,
       art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "",
       dial: miniDialStyle({ preparation: t.preparation?.seconds, execution: isMoveId(a.id) && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds }),
     });
@@ -1524,21 +1525,21 @@ function decisionHTML(unit) {
   if (["punch", "fire", "slash", "tackle"].includes(app.sel.actionId)) hint = "Choose in the window.";
   if (wrestleOpen) hint = "Wrestle: grapple someone on your hex. New moves appear here as you unlock them. <b>Back</b> returns to all actions.";
   if (unit.prone && !app.sel.actionId) hint = `You're <b>prone</b>: −${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee, harder to shoot from ${PRONE_RULES.gunMinDistance}+ hexes. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`;
-  if (app.sel.actionId === "carry") hint = `<b>Tap Carry Body again</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at half speed, or Put Down.`;
-  if (app.sel.actionId === "put-down") hint = `<b>Tap Put Down again</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
-  if (app.sel.actionId === "loot") hint = `<b>Tap Loot again</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(LOOT_RULES.seconds, 1)}s, counts as Recovery). They go into your inventory.`;
+  if (app.sel.actionId === "carry") hint = `<b>Tap Confirm</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at half speed, or Put Down.`;
+  if (app.sel.actionId === "put-down") hint = `<b>Tap Confirm</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
+  if (app.sel.actionId === "loot") hint = `<b>Tap Confirm</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(LOOT_RULES.seconds, 1)}s, counts as Recovery). They go into your inventory.`;
   if (app.sel.actionId === "first-aid") {
     const who = combat.unit(actions.find((a) => a.id === "first-aid")?.targets?.[0]);
-    if (who) hint = `<b>Tap First Aid again</b> to help <b>${escapeHtml(who.character.name)}</b>: roll INT + Medical against ${combat.deathDifficulty(who)}. Success makes their death save 1 easier (a critical success, 2). A critical failure makes it 1 harder. One try each.`;
+    if (who) hint = `<b>Tap Confirm</b> to help <b>${escapeHtml(who.character.name)}</b>: roll INT + Medical against ${combat.deathDifficulty(who)}. Success makes their death save 1 easier (a critical success, 2). A critical failure makes it 1 harder. One try each.`;
   }
-  if (app.sel.actionId === "double-or-nothing") hint = `<b>Tap Double or Nothing again</b> to start it. When its Execution ends, every hit by anyone, allies, enemies and you, deals ×2 for the rest of the fight. Once per fight.`;
-  if (app.sel.actionId === "critical-mass") hint = `<b>Tap Critical Mass again</b> to start it. For its 4 s Execution, every hit by anyone gets Amp ×1 +0.1 per point of a fresh d20, and you can't take damage. Interrupted, it ends.`;
-  if (app.sel.actionId === "guard-up") hint = `<b>Tap Guard Up again</b> to raise your guard: 0.1s, then for 5s every defense roll gets +${actions.find((a) => a.id === "guard-up")?.bonus ?? "?"} (full for 1s, then −1 every 0.5s). You can't do anything else meanwhile; no Recovery afterwards.`;
+  if (app.sel.actionId === "double-or-nothing") hint = `<b>Tap Confirm</b> to start it. When its Execution ends, every hit by anyone, allies, enemies and you, deals ×2 for the rest of the fight. Once per fight.`;
+  if (app.sel.actionId === "critical-mass") hint = `<b>Tap Confirm</b> to start it. For its 4 s Execution, every hit by anyone gets Amp ×1 +0.1 per point of a fresh d20, and you can't take damage. Interrupted, it ends.`;
+  if (app.sel.actionId === "guard-up") hint = `<b>Tap Confirm</b> to raise your guard: 0.1s, then for 5s every defense roll gets +${actions.find((a) => a.id === "guard-up")?.bonus ?? "?"} (full for 1s, then −1 every 0.5s). You can't do anything else meanwhile; no Recovery afterwards.`;
   if (combat.state.freeze?.unitId === unit.id && !app.sel.actionId) hint = "⏱ <b>Time is frozen</b> for everyone else: attack as much as you can. You can't move until it ends.";
-  if (app.sel.actionId === "stand") hint = `<b>Tap Stand Up again</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
-  if (app.sel.actionId === "prone") hint = `<b>Tap Prone again</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, some guns (like sniper rifles) shoot better from the ground, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
+  if (app.sel.actionId === "stand") hint = `<b>Tap Confirm</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
+  if (app.sel.actionId === "prone") hint = `<b>Tap Confirm</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, some guns (like sniper rifles) shoot better from the ground, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
-  if (app.sel.actionId === "tripod") hint = `<b>Tap Set Up Tripod again</b> to set it up (it stays up while you're prone: +5 To-Hit with that gun).`;
+  if (app.sel.actionId === "tripod") hint = `<b>Tap Confirm</b> to set it up (it stays up while you're prone: +5 To-Hit with that gun).`;
   if (app.sel.actionId === "throw") hint = `<b>Tap a hex on the map</b> to throw a grenade at (up to ${actions.find((a) => a.id === "throw")?.range ?? "?"} hexes, one you can see). It arcs over people.`;
   if (app.sel.actionId === "throw-back") hint = `<b>Tap a hex on the map</b> to throw the grenade back to (up to ${actions.find((a) => a.id === "throw-back")?.range ?? "?"} hexes). Hurry: the fuse is still burning.`;
   // Inside a Mech (Jason, 2026-11-29).
@@ -1552,10 +1553,10 @@ function decisionHTML(unit) {
     ? "<b>Tap the green Confirm hex</b> (or Triple Rockets again) to fire. Each of the 3 rockets lands up to 3 hexes from it."
     : "<b>Tap a hex on the map</b> to fire 3 rockets at (one you can see). Each lands up to 3 hexes from it: 2d12 × PER ÷ 3, centre 100%, 1 hex 50%.";
   if (app.sel.actionId === "laser-dash") hint = "<b>Tap where to land</b> (up to 5 hexes, a hex you can see). Then pick someone within 2 hexes of it.";
-  if (app.sel.actionId === "mech-enter") hint = `<b>Tap Enter Mech again</b> to climb in (${fmt(combat.previewTiming(unit.id, "mech-enter").total, 1)}s).`;
-  if (app.sel.actionId === "mech-exit") hint = `<b>Tap Exit Mech again</b> to climb out onto a free hex next to it (${fmt(combat.previewTiming(unit.id, "mech-exit").total, 1)}s).`;
-  if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
-  if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
+  if (app.sel.actionId === "mech-enter") hint = `<b>Tap Confirm</b> to climb in (${fmt(combat.previewTiming(unit.id, "mech-enter").total, 1)}s).`;
+  if (app.sel.actionId === "mech-exit") hint = `<b>Tap Confirm</b> to climb out onto a free hex next to it (${fmt(combat.previewTiming(unit.id, "mech-exit").total, 1)}s).`;
+  if (app.sel.actionId === "reload") hint = `<b>Tap Confirm</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
+  if (app.sel.actionId === "draw") hint = `<b>Tap Confirm</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
   if (isMoveId(app.sel.actionId)) {
     const plan = app.sel.plan;
     const doorHexes = plan?.doors ? plan.doors * 1.5 * combat.moveSpeedOf(unit, app.sel.actionId === "rocket-feet") / CONFIG.secondsPerMoveSpeed : 0;
@@ -1576,7 +1577,7 @@ function decisionHTML(unit) {
     <div class="turn-line" data-live="cmdline"><div></div></div>
     <div class="sw-row" data-preview-row data-unit="${escapeHtml(unit.id)}" data-shown="${previewId}">${previewRowHTML(unit, previewId)}</div>
     <div class="action-row">${buttons}${unit.character.holdLocked || unit.detainedBy || unit.detaining ? "" : app.holdArmed
-      ? actButton({ cls: "hold-armed", attrs: `data-hold title="Tap again to Hold"`, name: "Tap again", time: "to Hold", dial: "background:#f5a742" })
+      ? actButton({ cls: "hold-armed confirm-tap", attrs: `data-hold title="Tap again to Hold"`, name: "Confirm", time: "Hold", dial: "background:#f5a742" })
       : actButton({ attrs: `data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"`, name: "Hold", time: `wait at ${CONFIG.holdDecisionPercent}%`, dial: "background:#2a3a30" })}</div>
     <div class="hint">${hint}</div>`;
 }
@@ -1773,6 +1774,10 @@ function disarmHold() {
 }
 
 // Unseen Movement: picking an action (its targets, ranges and prompts) uses the map as this screen sees it.
+// Actions done by tapping the same button twice (Jason, 2026-12-21): once picked, the button says "Confirm" and pulses
+// in rainbow colours. Every other action opens a window or waits for a hex on the first tap.
+const FIRST_TAP_ACTS = new Set(["punch", "fire", "wrestle", "wrestle-back", "detain", "disarm", "break-free", "keep-hold", "release", "use-item", "tackle", "slash", "minigun", "laser", "mech-rockets", "throw", "throw-back", "breach", "hit-object", "rocket"]);
+const needsConfirm = (id) => Boolean(id) && !FIRST_TAP_ACTS.has(id) && !isMoveId(id) && !isDroneAction(id);
 function onActionTap(actionId) { return UN.asSeen(combat, ownSeenId(), () => onActionTapSeen(actionId)); }
 function onActionTapSeen(actionId) {
   const p = combat.state.pending;

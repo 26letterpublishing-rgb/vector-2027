@@ -7782,3 +7782,8 @@ Jason: "The table is sick of waiting for you to act" (approved on hurryup-previe
 - The GM's pause fades it out; resume brings it back at once. Nothing real changes.
 - Red arrows as Jason asked (red is otherwise kept for pauses).
 - *Mine: the nag lines, every sound (made in code), "TIME'S UP" on the timer once the window has run out, and "Finally!" also when the turn is lost to the clock.
+
+## Two-tap buttons say "Confirm" (2026-12-21)
+Jason: "Any button that requires two taps like that should have the text change to 'confirm' and the button should rainbow pulsate."
+- Actions done by tapping the same button twice (Prone, Stand Up, Draw, Reload, Carry Body, Put Down, Loot, First Aid, Guard Up, Set Up Tripod, Enter/Exit Mech, Double or Nothing, Critical Mass, and any new one that works this way), and Hold: once tapped, the button reads "Confirm" with the action's name below, and pulses through rainbow colours (magenta in place of red). Hints say "Tap Confirm".
+- Actions that open a window or wait for a hex on the first tap are unchanged (`FIRST_TAP_ACTS` in main.js).
