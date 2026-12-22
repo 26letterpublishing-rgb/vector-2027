@@ -25,14 +25,14 @@
   .seg button.on{background:#10261a;color:#38ff9b}
   .pick{flex:0 0 auto;max-width:150px;background:#0b1610;color:inherit;border:1px solid #12261b;border-radius:6px;padding:4px 6px;font:inherit;font-size:12px}
   .dots{display:flex;gap:5px;margin-top:4px}
-  .dots i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 5px color-mix(in srgb,var(--c) 60%,transparent)}
+  .dots i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 5px var(--g)}
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .at{border-radius:10px;padding:9px 6px;text-align:center;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,#0b131b)}
-  .at b{display:block;font-size:20px;color:var(--c);text-shadow:0 0 8px color-mix(in srgb,var(--c) 55%,transparent)}
+  .at{border-radius:10px;padding:9px 6px;text-align:center;border:2px solid var(--c);background:var(--t)}
+  .at b{display:block;font-size:20px;color:var(--c);text-shadow:0 0 8px var(--g)}
   .at small{font-size:11px;color:#c9d4de}
   .dice{display:flex;flex-wrap:wrap;gap:10px}
   .die{width:44px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:#9fb0bf}
-  .die i{width:40px;height:40px;border-radius:9px;background:var(--c);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:19px;color:#071018;box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent),inset 0 -4px 0 rgba(0,0,0,.25)}
+  .die i{width:40px;height:40px;border-radius:9px;background:var(--c);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:19px;color:#071018;box-shadow:0 0 10px var(--g),inset 0 -4px 0 rgba(0,0,0,.25)}
   .line{font-size:15px}
   .line .a{font-weight:800;text-shadow:0 0 6px currentColor}
   #view{display:flex;flex-direction:column;gap:14px}
@@ -47,7 +47,7 @@
   <filter id="trit" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0  -0.078411 0.930809 0.147602 0 0  0.004733 0.691367 0.303900 0 0  0 0 0 1 0"/></filter>
 </svg>
 <h1>COLORBLIND OPTIONS</h1>
-<p>Pick an option in the Settings row below. The 8 dots show that option's Attribute colors.</p>
+<p>Pick an option in the Settings row below. The 8 dots, and the cards, dice and text under it, change to that option's colors.</p>
 <section class="card">
   <h2>SEE IT THE WAY…</h2>
   <div class="sim" id="sim"><button type="button" data-v="" aria-pressed="true">I see it</button><button type="button" data-v="prot" aria-pressed="false">Red-blind</button><button type="button" data-v="deut" aria-pressed="false">Green-blind</button><button type="button" data-v="trit" aria-pressed="false">Blue-blind</button></div>
@@ -70,6 +70,7 @@
         <div class="seg"><button type="button" class="on">off</button><button type="button">on</button></div></div>
     </div>
   </section>
+  <p id="now" style="font-size:14px;color:#fff">Showing: the normal colors.</p>
   <section class="card"><h2>ATTRIBUTES</h2><div class="grid" id="attrs"></div></section>
   <section class="card"><h2>DICE (DICE COLORS ON)</h2><div class="dice" id="dice"></div></section>
   <section class="card"><h2>IN TEXT</h2><p class="line" id="text"></p></section>
@@ -82,19 +83,24 @@ var NAMES = { STR: "Strength", DEX: "Dexterity", HTH: "Health", WIL: "Willpower"
 var SETS = {"off":{"STR":"#ff6673","DEX":"#45d7ff","HTH":"#6de293","WIL":"#e09aff","INT":"#ad86ff","PER":"#f7d85b","CHA":"#ff82bd","REA":"#f3b75c","NUL":"#7dd3fc","DMG":"#ff3b4e","EXR":"#ffcf42"},"prot":{"STR":"#f5a69f","DEX":"#a3c8fb","HTH":"#b8febc","WIL":"#c463c1","INT":"#c355f9","PER":"#e65e04","CHA":"#fd3b84","REA":"#f8c452","NUL":"#c5fcfe","DMG":"#f82b41","EXR":"#fef03a"},"deut":{"STR":"#db6659","DEX":"#2489cb","HTH":"#86f07c","WIL":"#d6a2fd","INT":"#e0d2f5","PER":"#e8f456","CHA":"#c86ca4","REA":"#f7f4d1","NUL":"#407dfb","DMG":"#fc799a","EXR":"#f17531"},"trit":{"STR":"#ee5e75","DEX":"#c5fcfc","HTH":"#3ae74f","WIL":"#b24ffd","INT":"#8b6cf2","PER":"#fbe006","CHA":"#fb76eb","REA":"#98b630","NUL":"#209bf9","DMG":"#fe2410","EXR":"#ae8241"},"all":{"STR":"#cd684d","DEX":"#bef3f9","HTH":"#35d99c","WIL":"#9e6ccb","INT":"#b3b9fe","PER":"#eaaa0f","CHA":"#f43e9e","REA":"#d5c168","NUL":"#017ff9","DMG":"#ec481e","EXR":"#ebfe6d"}};
 var pal = SETS.off;
 var EIGHT = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];
+var LABEL = { off: "the normal colors", prot: "Protanopia colors", deut: "Deuteranopia colors", trit: "Tritanopia colors", all: "All types colors" };
+function rgba(h, a) { return "rgba(" + parseInt(h.substr(1, 2), 16) + "," + parseInt(h.substr(3, 2), 16) + "," + parseInt(h.substr(5, 2), 16) + "," + a + ")"; }
+function vars(h, glow, tint) { return "--c:" + h + ";--g:" + rgba(h, glow) + ";--t:" + rgba(h, tint); }
 function draw() {
   var k, h = "", d = "", dots = "", i;
-  for (i = 0; i < EIGHT.length; i++) dots += '<i title="' + NAMES[EIGHT[i]] + '" style="--c:' + pal[EIGHT[i]] + '"></i>';
+  for (i = 0; i < EIGHT.length; i++) dots += '<i title="' + NAMES[EIGHT[i]] + '" style="' + vars(pal[EIGHT[i]], 0.6, 0.14) + '"></i>';
   document.getElementById("dots").innerHTML = dots;
-  for (k in NAMES) h += '<div class="at" style="--c:' + pal[k] + '"><b>' + k + '</b><small>' + NAMES[k] + '</small></div>';
+  for (k in NAMES) h += '<div class="at" style="' + vars(pal[k], 0.55, 0.14) + '"><b>' + k + '</b><small>' + NAMES[k] + '</small></div>';
   document.getElementById("attrs").innerHTML = h;
   var rolls = [["STR", 5], ["DEX", 3], ["HTH", 6], ["WIL", 2], ["INT", 4], ["PER", 1], ["CHA", 6], ["REA", 3], ["DMG", 8], ["EXR", 11]];
-  for (i = 0; i < rolls.length; i++) d += '<div class="die" style="--c:' + pal[rolls[i][0]] + '"><i>' + rolls[i][1] + '</i>' + (rolls[i][0] === "DMG" ? "damage" : rolls[i][0] === "EXR" ? "Exertion" : rolls[i][0]) + '</div>';
+  for (i = 0; i < rolls.length; i++) d += '<div class="die" style="' + vars(pal[rolls[i][0]], 0.6, 0.14) + '"><i>' + rolls[i][1] + '</i>' + (rolls[i][0] === "DMG" ? "damage" : rolls[i][0] === "EXR" ? "Exertion" : rolls[i][0]) + '</div>';
   document.getElementById("dice").innerHTML = d;
   var a = function (x) { return '<span class="a" style="color:' + pal[x] + '">' + x + '</span>'; };
   document.getElementById("text").innerHTML = "Roll " + a("DEX") + " + Firearms to hit. They Dodge with " + a("REA") + ". Climbing uses " + a("STR") + " or " + a("HTH") + "; spotting the drone uses " + a("PER") + ". " + a("WIL") + ", " + a("INT") + ", " + a("CHA") + " and " + a("NUL") + " too.";
 }
-document.getElementById("mode").onchange = function () { pal = SETS[this.value]; draw(); };
+var sel = document.getElementById("mode");
+function pick() { pal = SETS[sel.value] || SETS.off; document.getElementById("now").textContent = "Showing: " + LABEL[sel.value] + "."; draw(); }
+sel.addEventListener("change", pick); sel.addEventListener("input", pick);
 var bs = document.querySelectorAll("#sim button");
 for (var j = 0; j < bs.length; j++) bs[j].onclick = function () { for (var q = 0; q < bs.length; q++) bs[q].setAttribute("aria-pressed", bs[q] === this ? "true" : "false"); document.getElementById("view").className = this.getAttribute("data-v"); };
 draw();
