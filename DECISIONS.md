@@ -7865,3 +7865,4 @@ Jason, on my list of simple ones: "all of the fake phone problems should not be 
 - *Session 6 counts from its Begin Session. *A player's own personal Milestones don't count. *One already waiting on a phone goes on waiting.
 - You feel the cosmos! (#81): "can be left unadjusted". Only its own rule (6 Insight unlocks, then a Milestone).
 - **Changed the same day** (Jason: "swap the session requirement for middle and elaborate. thats my mistake"): the middle ones need Milestone 10 or session **3**; the elaborate ones session **6** and Milestone 18. This replaces the session numbers above and in the section before.
+- **And again** (Jason: "change the middle and elaborate requirements to either or"): elaborate = session 6 **or** Milestone 18; middle = session 3 or Milestone 10. This is the current rule.

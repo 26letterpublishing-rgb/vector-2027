@@ -145,18 +145,19 @@ export const KINDS = {
 };
 export const KIND_LABELS = { free: "Free", triggered: "Triggered", waits: "Waits", wake: "Wake", change: "Change" };
 export const kindOf = (n) => Object.keys(KINDS).find((k) => KINDS[k].includes(n)) || null;
-// The elaborate ones (Jason, 2026-12-22): "Prevent those from showing before session 3 and milestone 18." Both are needed.
-// (Then: "swap the session requirement for middle and elaborate. thats my mistake": 6 here, 3 for the middle ones.)
+// The elaborate ones (Jason, 2026-12-22): "Prevent those from showing before session 3 and milestone 18."
+// (Then: "swap the session requirement for middle and elaborate. thats my mistake": 6 here, 3 for the middle ones.
+// Then: "change the middle and elaborate requirements to either or": one of the two is enough.)
 export const ELABORATE = [42, 69, 75, 80, 82, 87, 88, 89];
 export const ELABORATE_FROM = { session: 6, milestone: 18 };
 // The ones in between, neither simple nor elaborate (Jason, 2026-12-22): "non-simple hallucinations require at least 10
-// milestones or 6 sessions." Either is enough. The elaborate ones keep their own, stricter rule; #81 (the cosmos)
+// milestones or 6 sessions." Either is enough. The elaborate ones come later; #81 (the cosmos)
 // only has its own (watchMilestone; "can be left unadjusted"). Everything else is simple.
 export const MIDDLE = [24, 31, 38, 44, 45, 46, 48, 50, 51, 54, 61, 62, 70, 71, 72, 73, 77, 78, 79, 83, 85];
 export const MIDDLE_FROM = { session: 3, milestone: 10 };
 export function tooEarly(n, { session = 0, milestone = 0 } = {}) {
-  if (ELABORATE.includes(n)) return !(session >= ELABORATE_FROM.session && milestone >= ELABORATE_FROM.milestone);
-  return MIDDLE.includes(n) && !(session >= MIDDLE_FROM.session || milestone >= MIDDLE_FROM.milestone);
+  const from = ELABORATE.includes(n) ? ELABORATE_FROM : MIDDLE.includes(n) ? MIDDLE_FROM : null;
+  return Boolean(from) && session < from.session && milestone < from.milestone;
 }
 export const AFK_MS = 3 * 60000;     // "a while" with no touch
 export const WAKE_WAIT_MS = 5000;    // the short wait after the touch that ends it
