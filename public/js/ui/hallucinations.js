@@ -75,7 +75,7 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, tooEarly, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickLeastSeen, seenFromClocks, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, tooEarly, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
 import { stayAwake } from "./stayawake.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1352,7 +1352,7 @@ function play(h, { forced = false } = {}) {
   return true;
 }
 // The GM's quiet Inbox line (a real room only).
-function tellGM(h) { if (ROOM && lobbyClient) lobbyClient.hallucinated(h.gmName, Boolean(h.truth)); }
+function tellGM(h) { countSeen(h.id); if (ROOM && lobbyClient) lobbyClient.hallucinated(h.gmName, Boolean(h.truth)); }
 
 // ------------------------------------------------------------ change ---
 // The Change ones (Jason, 2026-12-22: "trigger right away but wont immediately show themselves until the player clicks
@@ -1421,7 +1421,7 @@ const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return
 // ------------------------------------------------------------ the clock ---
 // Jason, 2026-12-15: "its important that all hallucinations have an equal chance to be selected, and after they've
 // been picked, they will always activate at some point." Each one that comes due is picked at once from all of them
-// (pickFresh: never one already picked this round, until all have been) and waits in the queue (clock.queue, no limit) until it can play:
+// (pickLeastSeen: one of those this phone has shown the least, in any campaign) and waits in the queue (clock.queue, no limit) until it can play:
 // - out of a fight, page showing, nothing in the way: one at a time, oldest first. A pile-up (from time away) plays
 //   the first at once, the 2nd 5 s later, then 10, then 20, then 40 s apart for the rest (Jason, 2026-12-16: "the 2nd
 //   shows up after 5 seconds, then 10, then 20, then 40 for the rest"; they were 1.5 s apart);
@@ -1449,6 +1449,31 @@ function loadClock(key) {
 // One that isn't simple, too early in the campaign (tooEarly in engine/hallucinations.js): never picked, and one already waiting or hidden goes on waiting, out of
 // sight. (The Newbie Room and the previews play everything.)
 const locked = (h) => !lobbyClient?.newbie && tooEarly(h?.n, { session: lobbyClient?.clock?.session, milestone: characterMilestones(me()) });
+// What this phone has shown, in every campaign: { id: times } (Jason, 2026-12-22). *The Newbie Room and previews don't count.
+const SEEN_KEY = "vector.hallucinationsSeen";
+let seenHere = null; // (storage blocked: at least while the page is open)
+function seen() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SEEN_KEY) || "null");
+    if (s && typeof s === "object") return (seenHere = s);
+    if (seenHere) return seenHere;
+    const clocks = Object.keys(localStorage).filter((k) => k.startsWith("vector.ghostClock.")).map((k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } });
+    seenHere = seenFromClocks(clocks);
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seenHere));
+  } catch { /* storage blocked */ }
+  return (seenHere ||= {});
+}
+function countSeen(id) {
+  if (!ROOM || lobbyClient?.newbie) return;
+  const s = seen(); s[id] = (Number(s[id]) || 0) + 1;
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* storage blocked */ }
+}
+let picking = []; // (several can come due in one go)
+const pickNext = () => {
+  const id = pickLeastSeen(H.filter((h) => !h.follows && !locked(h)).map((h) => h.id), seen(), [...clock.queue, ...unseen, ...picking]);
+  if (id) picking.push(id);
+  return id;
+};
 let savedAt = 0;
 function tickClock() {
   if (!ROOM) return;
@@ -1459,7 +1484,8 @@ function tickClock() {
     for (const id of clock.hidden.filter((x) => locked(byId(x)))) { clock.hidden = clock.hidden.filter((x) => x !== id); if (!clock.queue?.includes(id)) (clock.queue ||= []).push(id); }
     for (const id of clock.hidden) hide(byId(id)); }
   const before = JSON.stringify(clock);
-  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.filter((h) => !h.follows && !locked(h)).map((h) => h.id), clock) });
+  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickNext() });
+  picking = [];
   if (clock.queue.includes("cosmos")) {
     const was = JSON.stringify(clock.cosmos);
     clock.cosmos = watchMilestone(clock.cosmos, { pending: (c.pendingMilestones || []).map((m) => m.n), tier: insightTier(c) });
@@ -1550,7 +1576,7 @@ const inPractice = () => Boolean(practiceFrame());
 function playScarecrow() {
   try { return Boolean(practiceFrame()?.contentWindow?.vectorScarecrow?.({ noFlash: noFlashOn() })); } catch { return false; }
 }
-function logScarecrow() { if (ROOM && lobbyClient) lobbyClient.hallucinated(H.find((h) => h.n === 54).gmName, false); }
+function logScarecrow() { countSeen("scarecrow"); if (ROOM && lobbyClient) lobbyClient.hallucinated(H.find((h) => h.n === 54).gmName, false); }
 
 // ------------------------------------------------------------ install moment ---
 // When Null is first revealed on this device (installing Ghost Eyes): the sheet glitches and the

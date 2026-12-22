@@ -1,7 +1,7 @@
 // Ghost Eyes hallucinations: the timing rules (engine/hallucinations.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, ELABORATE, MIDDLE, tooEarly, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
+import { happenChance, pickLeastSeen, seenFromClocks, waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, ELABORATE, MIDDLE, tooEarly, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
 import { stayAwake, RETRY_MS } from "../public/js/ui/stayawake.js";
 
 const MIN = 60000;
@@ -145,21 +145,23 @@ test("hallucinations count only real play time: Skip ahead and rests don't add a
   assert.equal(tick(k, realViewMs(view, 180000, 180000), ids()).length, 1, "Null 16: one for the 3 real minutes, none for the 8 hours");
 });
 
-// Jason, 2026-12-16: "Hallucinations shouldn't repeat", then "don't start to repeat until 59 hallucinations happen".
-test("pickFresh: no repeats in the first 59, then a new round", async () => {
-  const { pickFresh, NO_REPEAT_FOR } = await import("../public/js/engine/hallucinations.js");
-  assert.equal(NO_REPEAT_FOR, 59);
-  const ids = Array.from({ length: 69 }, (_, i) => "h" + (i + 1));
-  const clock = newGhostClock();
-  const first = Array.from({ length: 59 }, () => pickFresh(ids, clock));
-  assert.equal(new Set(first).size, 59);
-  const next = pickFresh(ids, clock);
-  assert.ok(ids.includes(next));
-  assert.deepEqual(clock.used, [next]);
-  const few = ["a", "b"], small = newGhostClock(); // fewer than 59: a new round once all are used
-  assert.equal(new Set([pickFresh(few, small), pickFresh(few, small)]).size, 2);
-  const old = { left: null, at: null, queue: [] }; // a clock saved before this rule
-  assert.ok(ids.includes(pickFresh(ids, old)));
+// Jason, 2026-12-22: "start at 20% and increase 6%".
+test("the chance that anything happens: 20% at Null 1, +6% a point, never past 100%", () => {
+  assert.deepEqual([0, 1, 2, 6, 14, 15, 16, 40].map(happenChance), [0.2, 0.2, 0.26, 0.5, 0.98, 1, 1, 1]);
+  const run = (roll) => { const k = newGhostClock(); let i = 0; const rng = () => (i++ % 2 ? roll : 0.5); tickGhostQueue(k, { playMs: 0, nul: 1, pick: () => "x", rng }); return [tickGhostQueue(k, { playMs: 60 * MIN, nul: 1, pick: () => "x", rng }).length, k.left > 0]; };
+  assert.deepEqual(run(0.19), [1, true]);
+  assert.deepEqual(run(0.2), [0, true]); // nothing happens, and the next wait has begun
+});
+// "a player who plays two short campaigns [...] isn't going to likely see the same hallucination twice".
+test("the pick: always one this phone has shown the least, never one already waiting", () => {
+  const ids = ["a", "b", "c"], seen = {}, got = [];
+  for (let i = 0; i < 9; i++) { const id = pickLeastSeen(ids, seen); got.push(id); seen[id] = (seen[id] || 0) + 1; }
+  for (let i = 0; i < 9; i += 3) assert.equal(new Set(got.slice(i, i + 3)).size, 3);
+  assert.equal(pickLeastSeen(ids, { a: 2, b: 1, c: 1 }, ["b"]), "c");
+  assert.equal(pickLeastSeen(ids, { a: 1, b: 5, c: 5 }, ["a", "b", "c"]), "a"); // all waiting: still one
+  assert.equal(pickLeastSeen([], {}), null);
+  assert.ok(ids.includes(pickLeastSeen(ids, null)));
+  assert.deepEqual(seenFromClocks([{ used: ["a", "b"], queue: ["b"] }, { used: ["a", "c"], queue: [], hidden: ["c"] }, null, {}]), { a: 1 });
 });
 
 test("the hallucinations are numbered from 1 with no gaps, each with its own id", async () => {
@@ -209,24 +211,24 @@ test("categories: what can play while away, and just after the touch that ends i
   assert.deepEqual(can({ sinceWoke: WAKE_WAIT_MS }), ["free", "triggered", "waits", "change"]);
 });
 
-test("the elaborate ones wait for session 6 or Milestone 18, either", async () => {
+test("the elaborate ones wait for session 3 or Milestone 9, either", async () => {
   assert.deepEqual(ELABORATE, [42, 69, 75, 80, 82, 87, 88, 89]);
   for (const n of ELABORATE) {
-    for (const at of [undefined, { session: 5, milestone: 17 }]) assert.equal(tooEarly(n, at), true);
-    for (const at of [{ session: 6 }, { milestone: 18 }]) assert.equal(tooEarly(n, at), false);
+    for (const at of [undefined, { session: 2, milestone: 8 }]) assert.equal(tooEarly(n, at), true);
+    for (const at of [{ session: 3 }, { milestone: 9 }]) assert.equal(tooEarly(n, at), false);
   }
-  // The ones in between: 10 Milestones or 3 sessions, either.
+  // The ones in between: 5 Milestones or 1 session, either.
   assert.equal(MIDDLE.length, 21);
   assert.ok(MIDDLE.every((n) => !ELABORATE.includes(n) && kindOf(n)));
   for (const n of MIDDLE) {
-    for (const at of [undefined, { session: 2, milestone: 9 }]) assert.equal(tooEarly(n, at), true);
-    for (const at of [{ session: 3 }, { milestone: 10 }]) assert.equal(tooEarly(n, at), false);
+    for (const at of [undefined, { session: 0, milestone: 4 }]) assert.equal(tooEarly(n, at), true);
+    for (const at of [{ session: 1 }, { milestone: 5 }]) assert.equal(tooEarly(n, at), false);
   }
   const simple = Object.values(KINDS).flat().filter((n) => !tooEarly(n)); // the simple ones play from the start (and #81, by its own rule)
   assert.equal(simple.length, 60);
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
-  assert.match(s, /pickFresh\(H\.filter\(\(h\) => !h\.follows && !locked\(h\)\)/); // never picked
+  assert.match(s, /pickLeastSeen\(H\.filter\(\(h\) => !h\.follows && !locked\(h\)\)/); // never picked
   assert.match(s, /h\.practice \|\| locked\(h\)\) return false/);                      // nor played from the queue
 });
 

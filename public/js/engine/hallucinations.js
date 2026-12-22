@@ -16,6 +16,8 @@ export const GHOST_RULES = {
   fastMinutes: 3,    // Null 16
   nullMax: 16,
   spread: 0.25,      // ±25%
+  chance: 20,        // % at Null 1
+  chanceStep: 6,     // % more for each point of Null
   idleMs: 2 * 60000, // "present" = touched in the last 2 minutes
 };
 
@@ -24,6 +26,13 @@ export const hasGhostEyes = (c) => cyberCount(c, "ghost-eye") > 0;
 export function waitMinutes(nul) {
   const n = Math.max(1, Math.min(GHOST_RULES.nullMax, Math.floor(Number(nul) || 1)));
   return GHOST_RULES.slowMinutes - ((GHOST_RULES.slowMinutes - GHOST_RULES.fastMinutes) * (n - 1)) / (GHOST_RULES.nullMax - 1);
+}
+// When a wait runs out, the chance that anything happens (Jason, 2026-12-22: "What if NUL not only determined how often
+// hallucinations occur, but what chance an occurance happens at all?" "start at 20% and increase 6%"): 20% at Null 1, 98% at
+// Null 14, 100% from 15. If not, nothing shows and nobody is told; the next wait has begun.
+export function happenChance(nul) {
+  const n = Math.max(1, Math.floor(Number(nul) || 1));
+  return Math.min(100, GHOST_RULES.chance + GHOST_RULES.chanceStep * (n - 1)) / 100;
 }
 // One wait, in play-clock ms (rng() = 0 → −25%, 1 → +25%).
 export function rollWaitMs(nul, rng = Math.random) {
@@ -37,7 +46,7 @@ export function isPresent({ hidden = false, lastInput = 0, now = Date.now(), idl
 
 // ---- The hallucination clock ----
 // { left: ms of play clock still to wait | null, at: the play-clock reading last seen | null, queue: ids picked, waiting }
-export const newGhostClock = () => ({ left: null, at: null, queue: [], used: [] });
+export const newGhostClock = () => ({ left: null, at: null, queue: [] });
 
 // Jason, 2026-12-15: "its important that all hallucinations have an equal chance to be selected, and after they've
 // been picked, they will always activate at some point", with no limit on how many wait. Each one that comes due is
@@ -56,8 +65,8 @@ export function tickGhostQueue(clock, { playMs, nul, pick, rng = Math.random }) 
     if (clock.left == null) clock.left = rollWaitMs(nul, rng);
     clock.left -= playMs - clock.at;
     clock.at = playMs;
-    // Each wait that runs out adds one; the next wait starts at once (it keeps going while they wait).
-    while (clock.left <= 0) { due += 1; clock.left += rollWaitMs(nul, rng); }
+    // Each wait that runs out may add one (happenChance); the next wait starts at once (it keeps going while they wait).
+    while (clock.left <= 0) { if (rng() < happenChance(nul)) due += 1; clock.left += rollWaitMs(nul, rng); }
   }
   const added = [];
   for (let i = 0; i < due; i++) { const id = pick(); if (id) added.push(id); }
@@ -66,21 +75,21 @@ export function tickGhostQueue(clock, { playMs, nul, pick, rng = Math.random }) 
 }
 // Every one equally likely, wherever the player is (they wait in the queue until they can play).
 export const pickAny = (list, rng = Math.random) => (list.length ? list[Math.floor(rng() * list.length)] : null);
-// Jason, 2026-12-16: "Hallucinations shouldn't repeat", then "don't start to repeat until 59 hallucinations happen":
-// picked at random from the ones not picked yet this round (clock.used); after 59 picks (or once every one has been
-// picked) a new round starts, and *then any can come again, the next 59 again without repeats. ids: every id.
-export const NO_REPEAT_FOR = 59;
-export function pickFresh(ids, clock, rng = Math.random) {
-  if (!ids.length) return null;
-  if (!Array.isArray(clock.used)) clock.used = [];
-  if (clock.used.length >= NO_REPEAT_FOR) clock.used = [];
-  let left = ids.filter((id) => !clock.used.includes(id));
-  if (!left.length) { clock.used = []; left = ids; }
-  const id = pickAny(left, rng);
-  clock.used.push(id);
-  return id;
+// No repeats (Jason, 2026-12-22): "My main goal is that a player who plays two short campaigns as a ghostwalker (5 sessions
+// each, 4 hours a session) isn't going to likely see the same hallucination twice." So the phone remembers what it has shown, in
+// every campaign (seen: { id: times }), and the pick is at random from the ones shown the least. (Before, 2026-12-16: none twice
+// within 59 picks, in one campaign.) waiting: picked already, not shown yet; not picked again while anything else is left.
+export function pickLeastSeen(ids, seen = {}, waiting = [], rng = Math.random) {
+  const free = ids.filter((id) => !waiting.includes(id)), from = free.length ? free : ids;
+  const times = (id) => Math.max(0, Math.floor(Number(seen?.[id]) || 0)), least = Math.min(...from.map(times));
+  return pickAny(from.filter((id) => times(id) === least), rng);
 }
-
+// The first time: what the phone's saved clocks already picked and showed (clock.used, kept until 2026-12-22), once each.
+export function seenFromClocks(clocks) {
+  const seen = {};
+  for (const c of clocks) for (const id of Array.isArray(c?.used) ? c.used : []) if (![...(c.queue || []), ...(c.hidden || [])].includes(id)) seen[id] = 1;
+  return seen;
+}
 // Jason, 2026-12-21: a question mark (#75, #80) nobody tapped in its 5 minutes "goes back into the queue 3 times until
 // clicked or ignored 3 times". Counts it in clock.ignored and puts it at the back of the line; the 3rd time it's over.
 export const MARK_CHANCES = 3;
@@ -147,14 +156,15 @@ export const KIND_LABELS = { free: "Free", triggered: "Triggered", waits: "Waits
 export const kindOf = (n) => Object.keys(KINDS).find((k) => KINDS[k].includes(n)) || null;
 // The elaborate ones (Jason, 2026-12-22): "Prevent those from showing before session 3 and milestone 18."
 // (Then: "swap the session requirement for middle and elaborate. thats my mistake": 6 here, 3 for the middle ones.
-// Then: "change the middle and elaborate requirements to either or": one of the two is enough.)
+// Then: "change the middle and elaborate requirements to either or": one of the two is enough. Then: "reduce the milestone
+// and session requirements by half, rounded down": 6 and 18 became 3 and 9; 3 and 10 became 1 and 5.)
 export const ELABORATE = [42, 69, 75, 80, 82, 87, 88, 89];
-export const ELABORATE_FROM = { session: 6, milestone: 18 };
+export const ELABORATE_FROM = { session: 3, milestone: 9 };
 // The ones in between, neither simple nor elaborate (Jason, 2026-12-22): "non-simple hallucinations require at least 10
 // milestones or 6 sessions." Either is enough. The elaborate ones come later; #81 (the cosmos)
 // only has its own (watchMilestone; "can be left unadjusted"). Everything else is simple.
 export const MIDDLE = [24, 31, 38, 44, 45, 46, 48, 50, 51, 54, 61, 62, 70, 71, 72, 73, 77, 78, 79, 83, 85];
-export const MIDDLE_FROM = { session: 3, milestone: 10 };
+export const MIDDLE_FROM = { session: 1, milestone: 5 };
 export function tooEarly(n, { session = 0, milestone = 0 } = {}) {
   const from = ELABORATE.includes(n) ? ELABORATE_FROM : MIDDLE.includes(n) ? MIDDLE_FROM : null;
   return Boolean(from) && session < from.session && milestone < from.milestone;

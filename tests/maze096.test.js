@@ -79,5 +79,5 @@ test("the maze is never drawn from the pool", async () => {
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   assert.match(s, /\{ n: 89, name[^\n]*follows: 88/);
-  assert.match(s, /pickFresh\(H\.filter\(\(h\) => !h\.follows /);
+  assert.match(s, /pickLeastSeen\(H\.filter\(\(h\) => !h\.follows /);
 });

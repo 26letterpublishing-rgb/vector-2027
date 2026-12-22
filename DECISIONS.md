@@ -7866,3 +7866,11 @@ Jason, on my list of simple ones: "all of the fake phone problems should not be 
 - You feel the cosmos! (#81): "can be left unadjusted". Only its own rule (6 Insight unlocks, then a Milestone).
 - **Changed the same day** (Jason: "swap the session requirement for middle and elaborate. thats my mistake"): the middle ones need Milestone 10 or session **3**; the elaborate ones session **6** and Milestone 18. This replaces the session numbers above and in the section before.
 - **And again** (Jason: "change the middle and elaborate requirements to either or"): elaborate = session 6 **or** Milestone 18; middle = session 3 or Milestone 10. This is the current rule.
+- **Halved** (Jason: "I might have overcompensated with locking off mid and elaborate hallucinations. Lets reduce the milestone and session requirements by half, rounded down."): elaborate = session 3 or Milestone 9; middle = session 1 or Milestone 5. This is the current rule. (Hallucinations only come once session 1 has begun, so the middle ones no longer wait at all.)
+
+## How often hallucinations come, and no repeats between campaigns (2026-12-22)
+Jason: "My main goal is that a player who plays two short campaigns as a ghostwalker (5 sessions each, 4 hours a session) isn't going to likely see the same hallucination twice." On 39 in those 40 hours for a player who never raises Null: "Thats way too high". "What if NUL not only determined how often hallucinations occur, but what chance an occurance happens at all?" "Let's have it start at 20% and increase 6%".
+- The wait is unchanged (Null 1: 60 minutes, Null 16: 3). When it runs out, a hallucination happens 20% of the time at Null 1, +6% for each point (98% at Null 14, always from 15). When it doesn't, nothing shows and nobody is told, the GM included.
+- The phone remembers what it has shown, in every campaign and with every character, and picks at random from the ones shown the least. This replaces "no repeats until 59".
+- *It counts when a hallucination shows (a hidden one: when it's found). *The Newbie Room and previews don't count. *New hallucinations added later come first, being the least seen. *What a phone's campaigns already picked before today counts once.
+- Another phone or cleared browser data starts over.
