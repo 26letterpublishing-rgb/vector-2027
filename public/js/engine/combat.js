@@ -1035,7 +1035,7 @@ export class Combat {
       // First Off the Line (mini Ability): the Decision meter starts at 30%.
       if (ownsAbility(c, "first-off-the-line")) unit.atb = CONFIG.atbThreshold * (MINI_RULES.firstOffPercent / 100);
       // Remember the start, so Reset Combat (a rematch) can put it back.
-      unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
+      unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0 };
       if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       // …and the ammo: every magazine and every spare round (Jason, 2026-11-28:
       // "When you click reset combat, reset all the ammo as well").
@@ -1081,7 +1081,7 @@ export class Combat {
       for (const i of c.items || []) delete i.thrown;
       autoHolster(c);
       delete c.stimThreshold;
-      unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
+      unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0 };
       if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       unit.startAmmo = {
         mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
@@ -1220,6 +1220,13 @@ export class Combat {
     s.victory = null;
     s.deathChoices = [];
     for (const unit of s.units) { delete unit.deathSave; delete unit.firstAid; }
+    // Jason (2026-12-21): a reset undoes deaths too ("oops, that wasn't supposed to happen"). A death only sticks
+    // once the GM goes Back to Lobby. The death saves rolled in this fight don't count either.
+    for (const unit of s.units) {
+      const c = unit.character, start = unit.startVitals;
+      delete c.deceased;
+      if (start) { if (start.deathSaves) c.deathSaves = start.deathSaves; else delete c.deathSaves; }
+    }
     for (const unit of s.units) {
       // A rematch starts as the last fight did (fresh, outside encounters).
       const start = unit.startVitals;
@@ -1238,7 +1245,7 @@ export class Combat {
     if ((s.objects || []).length) this.objectsChanged();
     this.dronesReset(); // Drone Shepherd (engine/drones.js)
     Courier.courierReset(this); // Black Courier (engine/couriertricks.js): Hot Delivery drops in the air are paid back
-    this.log("Combat reset (HP, Exertion and ammo back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
+    this.log("Combat reset (HP, Exertion, ammo and anyone who died back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
     this.emit({ type: "reset" });
   }
 

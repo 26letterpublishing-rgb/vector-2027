@@ -7770,3 +7770,8 @@ Jason: "I'm still a little confused why we need the two buttons. Would it work t
 - Once stopped, the same spot holds **Back to Lobby** (glowing), next to Reset Combat. Before Begin Combat, an encounter's setup screen still offers Back to Lobby (plain), so a GM can leave without fighting.
 - Explore Features has no lobby: after Stop Combat it shows only Reset Combat.
 - *Mine: the popup's wording and the glow on Stop Combat after a win.
+
+## Reset Combat undoes deaths (2026-12-21)
+Jason: "I think resetting combat should restore everything to it's original state... if the GM accidently put in an NPC with too much damage and one shot a PC... they reset combat and removed the overpowered NPC... the PC isn't dead anymore."
+- Reset Combat clears DECEASED from anyone who died in that fight (Instant death or a failed death save), and puts their death save count back to what it was when the fight began (each save makes the next one harder).
+- A death only sticks once the GM presses Back to Lobby, which writes it to the character.

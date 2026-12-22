@@ -175,3 +175,23 @@ test("Die Fusion and Dice Explosions! work on a death save (2026-12-13)", () => 
   assert.equal(c.combat.rollDeathSave("john", [c.sides, next]).ok, false);
   assert.equal(c.combat.rollDeathSave("john", c.sides).ok, true);
 });
+
+test("Reset Combat undoes a death from that fight, and its death saves (Jason, 2026-12-21)", () => {
+  const { combat, john, jane } = fight();
+  john.deathSaves = 2; combat.unit("john").startVitals.deathSaves = 2; // from an earlier fight: they stay
+  down(combat, "jane");
+  combat.deathChoice("jane", "kill");
+  assert.equal(jane.deceased, true);
+  down(combat, "john");
+  combat.deathChoice("john", "save");
+  runUntilDue(combat, "john");
+  combat.rollDeathSave("john", combat.deathSaveSpec("john").sides.map(() => 1));
+  assert.equal(john.deceased, true);
+  assert.equal(john.deathSaves, 3);
+  combat.reset();
+  assert.equal(jane.deceased, undefined);
+  assert.equal(jane.deathSaves, undefined);
+  assert.equal(john.deceased, undefined);
+  assert.equal(john.deathSaves, 2);
+  assert.ok(john.hp.core > 0 && jane.hp.core > 0);
+});
