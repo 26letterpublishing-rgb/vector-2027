@@ -31,6 +31,7 @@ import { resultKind, showResultText } from "../ui/resulttext.js";
 import { playRollReveal } from "../ui/rollreveal.js";
 import { openVendingMachine } from "../ui/vending.js";
 import { HALLUCINATIONS, playHallucination, installMoment } from "../ui/hallucinations.js";
+import { KIND_LABELS } from "../engine/hallucinations.js";
 import { checkActionUnlocks, showSomethingNew, thresholdHTML } from "./cards.js";
 import { BM_DEALERS } from "../engine/blackmarket.js";
 import { exploreSelfCheck } from "./sheet.js";
@@ -151,7 +152,7 @@ export function animationsHTML(c) {
 // player's own view (never the GM's), a running fight or no fight, the right sheet tab, and for the true ones
 // (✦) some sample hidden information when this fighter has none. Then it plays exactly as in a campaign.
 const GHOST_WHERE = { in: "In a fight", out: "Out of a fight", any: "Anywhere" };
-const ghostWhere = (h) => (h.n === 48 || h.n === 49 ? "Away (3 min untouched)" : GHOST_WHERE[h.fight]);
+const ghostWhere = (h) => `${KIND_LABELS[h.kind]} · ${h.kind === "wake" ? "Away (3 min untouched)" : GHOST_WHERE[h.fight]}`; // its category (Jason, 2026-12-22)
 function hallucinationsHTML() {
   const row = (h) => `<div class="ge-try-row"><span class="ge-try-n">${h.n}</span><span class="ge-try-name" title="${escapeHtml(h.gmName || h.name)}">${h.truth ? "✦ " : ""}${escapeHtml(h.gmName || h.name)}<small>${ghostWhere(h)}</small></span><button type="button" class="chip-btn" data-anim-ghost="${h.id}">Activate</button></div>`;
   return `<div class="equip-head">Ghost Eyes hallucinations (${HALLUCINATIONS.length})</div>

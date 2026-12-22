@@ -53,7 +53,7 @@ import { tintPicture } from "./itemart.js";
 import { armExtraDie } from "../engine/extradie.js";
 import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
-import { hideSpiderHead, forgetSpiderHead } from "./spiderhead.js";
+import { hideSpiderHead, spiderHeadSpot } from "./spiderhead.js";
 import { skullFlyBy } from "./skullflyby.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing, helloVoice, impLaugh, loadImpLaugh } from "./hallucinations-extra.js";
 import { deathSceneShowing } from "./deathscene.js";
@@ -69,7 +69,7 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, playsAway } from "../engine/hallucinations.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
 import { stayAwake } from "./stayawake.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -134,10 +134,11 @@ function enemies() {
   return combat.state.units.filter((u) => u.pos && !u.defeated && combat.isEnemy(mine, u));
 }
 const tokenEl = (id) => document.querySelector(`#map .token[data-unit="${CSS.escape(String(id))}"]`);
-// #67 and #79: hidden for up to 20 minutes of play. Resolves true once it has been found and is gone.
-function lensHead(escape) {
-  const p = hideSpiderHead({ escape }), t = later(() => forgetSpiderHead(p.id), 20 * 60000);
-  return p.then((found) => { timers.cancel(t); return found; });
+// #67 and #79: hidden until it's found, one at a time (headUp). It's active only from then on: others can play meanwhile.
+let headUp = false;
+function lensHead(id, escape, after = () => {}) {
+  headUp = true;
+  hold(hideSpiderHead({ escape }).then((seen) => { headUp = false; if (seen) { found(id); after(); } }), { paused: () => Boolean(spiderHeadSpot()) });
 }
 function rememberLensHead() {
   if (ROOM) { lobbyClient?.lensHeadSeen(); return; }
@@ -154,7 +155,7 @@ function myTokenInView() {
 const mySheet = () => (myUnitId() && tokenEl(myUnitId())?.querySelector("image")?.getAttribute("href")) || `assets/sprites/${me()?.sprite}-256x64.png`;
 
 // ------------------------------------------------------------ presence ---
-let lastInput = Date.now();
+let lastInput = Date.now(), wokeAt = 0;
 // Jason, 2026-12-15: "The hallucinations should activate regardless of whether or not the player is actively touching
 // the screen": present = the page is showing (a hidden page would only waste them). lastInput still picks the away ones (#48).
 const present = () => isPresent({ hidden: document.hidden, lastInput: Date.now(), now: Date.now() });
@@ -287,7 +288,8 @@ function installInput() {
   window.addEventListener("wheel", scrolled, { capture: true, passive: true });
   window.addEventListener("touchmove", scrolled, { capture: true, passive: true });
   // Present: touched, typed or scrolled in the last 2 minutes (and the page is showing).
-  for (const e of ["pointerdown", "keydown", "wheel", "touchstart", "scroll"]) window.addEventListener(e, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+  // (Not "scroll": the app scrolls by itself.) wokeAt: the touch that ended a while without one.
+  for (const e of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(e, () => { const now = Date.now(); if (now - lastInput >= AFK_MS) wokeAt = now; lastInput = now; }, { capture: true, passive: true });
 }
 
 // ------------------------------------------------------------ the fight ---
@@ -499,7 +501,7 @@ function armDeceased() {
     const shown = $("gameDateText")?.textContent || formatGameDate(gameDateOf(DEFAULT_START_DATE, 0));
     deceasedPatch(sheetBody(), ripDate(shown));
     card.setAttribute("data-ge-dead", "");
-    st.shown = true; dormant.delete("h53");
+    st.shown = true; dormant.delete("h53"); found("deceased-id");
   });
 }
 
@@ -530,10 +532,11 @@ function armSelfMessage() {
   const shown = $("gameDateText")?.textContent || formatGameDate(gameDateOf(DEFAULT_START_DATE, 0));
   const t = Date.parse(`${shown.replace(/^\w+,\s*/, "")} UTC`);
   const date = Number.isFinite(t) ? formatGameDate(new Date(t + 86400000)) : "Tomorrow";
+  dormant.add("h57"); // (active only while the player is looking at it)
   ensure("h57", () => {
     $("inboxDot")?.classList.add("ge-dot-on");
     const box = $("inboxMessages");
-    if (!box) return;
+    if (!box || !inboxTurn("h57", ".ge-self", "self-message")) return;
     let thread = box.querySelector(".inbox-thread");
     if (!thread) { box.insertAdjacentHTML("afterbegin", `<div class="inbox-head">Messages with the GM</div><div class="inbox-thread"></div>`); thread = box.querySelector(".inbox-thread"); }
     if (thread.querySelector(".ge-self")) return;
@@ -541,12 +544,12 @@ function armSelfMessage() {
     thread.scrollTop = thread.scrollHeight;
   });
   const tap = (ev) => {
-    if (!ev.target.closest?.(".ge-self-x")) { onNextTap(tap); return; }
+    if (!ev.target.closest?.(".ge-self-x")) { onNextTap(tap, false, true); return; }
     unensure("h57");
     $("inboxDot")?.classList.remove("ge-dot-on");
     document.querySelectorAll(".ge-self").forEach((n) => n.remove());
   };
-  onNextTap(tap);
+  onNextTap(tap, false, true);
 }
 // #58, the "???" item (Jason, 2026-12-16): in the Equipment tab until it's tapped; then it glitches out of existence.
 function armMysteryItem() {
@@ -560,6 +563,7 @@ function armMysteryItem() {
     const item = holder.firstElementChild;
     if (list) list.append(item); else (body.querySelector("[data-blackmarket], .yomi-line")?.before(item) ?? body.firstElementChild?.append(item));
     wireFakeItem(item, () => unensure("h58"));
+    found("mystery-item");
   });
 }
 
@@ -594,11 +598,11 @@ function bmLine(body, html) {
 // here right now (a true one needs its real information). run() returns false if it couldn't play.
 const H = [
   { n: 1, name: "\"Your character just died\" in the Inbox", fight: "any", run() {
-    const start = Date.now();
+    dormant.add("h1"); // (active only while the player is looking at it)
     ensure("h1", () => {
       $("inboxDot")?.classList.add("ge-dot-on");
       const box = $("inboxMessages");
-      if (!box) return;
+      if (!box || !inboxTurn("h1", ".ge-death", "inbox-death")) return;
       let thread = box.querySelector(".inbox-thread");
       if (!thread) { box.insertAdjacentHTML("afterbegin", `<div class="inbox-head">Messages with the GM</div><div class="inbox-thread"></div>`); thread = box.querySelector(".inbox-thread"); }
       if (!thread.querySelector(".ge-death")) { thread.insertAdjacentHTML("beforeend", `<div class="inbox-msg theirs unread ge-death"><small>GM</small><span>Your character just died</span></div>`); thread.scrollTop = thread.scrollHeight; }
@@ -606,7 +610,7 @@ const H = [
     const end = () => { unensure("h1"); $("inboxDot")?.classList.remove("ge-dot-on"); document.querySelectorAll(".ge-death").forEach((n) => n.remove()); };
     const tap = async (ev) => {
       const row = ev.target.closest?.(".ge-death");
-      if (!row) { if (Date.now() - start < 3 * 3600000) onNextTap(tap); else end(); return; }
+      if (!row) { onNextTap(tap, false, true); return; }
       unensure("h1");
       // Opening it: the text glitches and the message vanishes.
       const small = row.querySelector("small"), span = row.querySelector("span");
@@ -615,13 +619,13 @@ const H = [
       await wait(400);
       end();
     };
-    onNextTap(tap);
+    onNextTap(tap, false, true);
   } },
-  { n: 2, name: "Black screen: \"i see you\"", fight: "out", alone: true, run() {
+  { n: 2, name: "Black screen: \"i see you\"", fight: "out", run() {
     const ov = overlay("black", "<p>i see you</p>"); clearable(ov);
     ov.addEventListener("click", () => { flash(); ov.remove(); });
   } },
-  { n: 3, name: "Upside-down screen", fight: "any", alone: true, run() {
+  { n: 3, name: "Upside-down screen", fight: "any", run() {
     document.documentElement.classList.add("ge-upside");
     let taps = 0;
     const again = () => onNextTap(() => { taps += 1; if (taps >= 2) document.documentElement.classList.remove("ge-upside"); else again(); });
@@ -638,7 +642,7 @@ const H = [
     };
     onMakeWay(() => { if (deadTaps === mine) deadTaps = null; ov?.remove(); }, { fight: true, alive: () => deadTaps === mine || Boolean(ov?.isConnected) });
   } },
-  { n: 5, name: "Whispers until you tap", fight: "any", alone: true, run() { untilTapSound(() => whisper(30), 29500); } },
+  { n: 5, name: "Whispers until you tap", fight: "any", run() { untilTapSound(() => whisper(30), 29500); } },
   { n: 6, name: "Text reversed for 10 s (after a tap)", fight: "out", run() {
     onNextTap(() => later(() => {
       const done = new Map(); // node -> [original, reversed]
@@ -715,18 +719,18 @@ const H = [
     ensure("h12", () => { const logo = $("logo"); if (!logo) return; if (logo.classList.contains("waiting")) unmask(logo); else if (!logo.classList.contains("ge-masked")) mask(logo, joinName().toUpperCase(), true); });
     onNextTap(() => later(() => { unensure("h12"); unmask($("logo")); }, 60 * 60000));
   } },
-  { n: 13, name: "A red tint creeps in over 5 minutes", fight: "any", alone: true, run() {
+  { n: 13, name: "A red tint creeps in over 5 minutes", fight: "any", run() {
     const ov = overlay("tint"); const ms = 5 * 60000, steps = 100;
     ov.style.transitionDuration = `${ms / steps}ms`;
     const step = (i) => { ov.style.opacity = String((0.45 * i) / steps); if (i < steps) later(() => step(i + 1), ms / steps); else untilTap(() => { ov.style.transitionDuration = "1.5s"; ov.style.opacity = "0"; later(() => ov.remove(), 1600); }); };
     step(1);
   } },
-  { n: 14, name: "The intro's blips and bleeps until you tap", fight: "any", alone: true, run() { untilTapSound(() => { blips(3); }, 5000); } },
+  { n: 14, name: "The intro's blips and bleeps until you tap", fight: "any", run() { untilTapSound(() => { blips(3); }, 5000); } },
   // Jason (2026-12-07): "change it so you see someone elses character sheet and stats for 15 seconds until you
   // scroll/change tabs." Their whole Stats tab (name, Attributes, dice, Skills) shows as if it were yours. It ends
   // when you scroll or leave the Stats tab, or 15 s after your first tap (*counted from the tap, so nobody away
   // from the screen misses it).
-  { n: 15, name: "Someone else's character sheet as yours (15 s, or until you scroll)", fight: "out", ok: () => partyCharacters().length > 0, run() {
+  { n: 15, name: "Someone else's character sheet as yours (15 s, or until you scroll)", fight: "out", where: () => sheetOpen("attributes"), ok: () => partyCharacters().length > 0, run() {
     const other = pick(partyCharacters());
     app.ghostSheet = other;
     showTab("attributes"); renderSheet();
@@ -751,7 +755,7 @@ const H = [
     watch = setInterval(() => { if (!sheetOpen("attributes")) end(); }, 250);
     onNextTap(() => later(end, 15000));
   } },
-  { n: 16, name: "Yomi and Karma read 0, then count back up", fight: "out", async run() {
+  { n: 16, name: "Yomi and Karma read 0, then count back up", fight: "out", where: () => sheetOpen("equipment"), async run() {
     const c = me(); if (!c) return false;
     const real = { karma: c.karma || 0, yomi: c.yomi || 0 };
     let shown = { karma: 0, yomi: 0 };
@@ -771,7 +775,7 @@ const H = [
     dot.classList.add("ge-badge-off"); await wait(2500);
     dot.classList.remove("ge-badge", "ge-badge-off"); delete dot.dataset.n;
   } },
-  { n: 18, name: "Every die shows 1d4 until you tap", fight: "out", run() {
+  { n: 18, name: "Every die shows 1d4 until you tap", fight: "out", where: () => sheetOpen("attributes"), run() {
     showTab("attributes");
     sheetPatch("h18", "attributes", (body) => {
       body.querySelectorAll(".character-attribute").forEach((card) => {
@@ -782,7 +786,7 @@ const H = [
     });
     onNextTap(() => setTimeout(() => endSheetPatch("h18"), 0));
   } },
-  { n: 19, name: "Abilities take 20 minutes until you tap away", fight: "out", run() {
+  { n: 19, name: "Abilities take 20 minutes until you tap away", fight: "out", where: () => sheetOpen("actions"), run() {
     app.ghostMinutes = 20; app.vitalsStart = performance.now(); // the stopwatches show 20:00 too (main.js updateVitals)
     showTab("actions");
     sheetPatch("h19", "actions", (body) => {
@@ -790,7 +794,7 @@ const H = [
     });
     onNextTap(() => setTimeout(() => { app.ghostMinutes = 0; endSheetPatch("h19"); }, 0));
   } },
-  { n: 20, name: "\"you have no skill\" for 60 s", fight: "out", run() {
+  { n: 20, name: "\"you have no skill\" for 60 s", fight: "out", where: () => sheetOpen("attributes"), run() {
     showTab("attributes");
     sheetPatch("h20", "attributes", (body) => {
       const list = body.querySelector(".skill-xp-list, .skill-groups, .sub");
@@ -800,8 +804,9 @@ const H = [
     onNextTap(() => later(() => endSheetPatch("h20"), 60000));
   } },
   { n: 21, name: "Banner: \"Hello, [name]! It's time to wake up!\"", fight: "out", run() {
-    shopForBanner("h21");
-    heroBanner("h21", `Hello, ${joinName()}! It's time to wake up!`, { tapToEnd: true, plain: true, sub: "Today's deals are waiting for you." });
+    const show = () => { shopForBanner("h21"); heroBanner("h21", `Hello, ${joinName()}! It's time to wake up!`, { tapToEnd: true, plain: true, sub: "Today's deals are waiting for you." }); };
+    if (Date.now() - lastInput < AFK_MS) { show(); return; } // (a preview)
+    onNextTap(() => setTimeout(() => { if (!mustGo()) show(); else if (clock) { clock.queue.push("wake-up-banner"); saveClock(); } }, 0)); // the tap that wakes it
   } },
   { n: 22, name: "After a roll: Critical Fail ×5, overlapping", fight: "any", run() { armed.crits = true; armed.sawRoll = false; } },
   { n: 23, name: "Skill check dice all land on 1 (real result used)", fight: "any", run() { armed.ones = true; } }, // (stepOnes hands it to the dice)
@@ -821,20 +826,20 @@ const H = [
   } },
   // #48: picked at random like the rest (Jason, 2026-12-15: "Join the pool"); it waits until the player is away
   // (no touch for 3 minutes, out of a fight: AFK_MS) to play.
-  { n: 48, name: "Away from the screen: it became a different app", fight: "out", away: true, run() {
+  { n: 48, name: "Away from the screen: it became a different app", fight: "out", run() {
     return leavable((signal) => showFakeApp({ signal }), { fight: true }).catch((e) => console.warn("hallucination 48", e));
   } },
   // #49 (Jason, 2026-12-07; approved on public/crack-preview.html): the other one that plays while the player is away.
-  { n: 49, name: "Away from the screen: cracks across it", fight: "out", away: true, run() {
+  { n: 49, name: "Away from the screen: cracks across it", fight: "out", run() {
     return showCrackedScreen().catch((e) => console.warn("hallucination 49", e));
   } },
   // #50 (Jason, 2026-12-07; approved on public/call-preview.html): an unknown caller, at random, in or out of a fight*.
-  { n: 50, name: "An unknown caller rings", fight: "any", alone: true, run() {
+  { n: 50, name: "An unknown caller rings", fight: "any", run() {
     return leavable((signal) => showIncomingCall({ noFlash: noFlashOn(), signal })).catch((e) => console.warn("hallucination 50", e));
   } },
   // #51 (Jason, 2026-12-08; approved on public/alert-preview.html): a text message slides down with a water-drop chime
   // and slides back up, like a phone notification. One of two messages, at random*; in or out of a fight*.
-  { n: 51, name: "A phone alert slides down", fight: "any", alone: true, run() {
+  { n: 51, name: "A phone alert slides down", fight: "any", run() {
     return showPhoneAlert().catch((e) => console.warn("hallucination 51", e));
   } },
   // #52 (Jason, 2026-12-08; approved on public/jumpscare-preview.html, the 0.2 s version): the screen goes pure black;
@@ -843,7 +848,7 @@ const H = [
   // #70 (Jason, 2026-12-16; approved on public/emergency-alert-preview.html): a very loud emergency-alert alarm (stops after
   // 20 s) and a red-on-black emergency alert, its top band flashing white/red, describing an outbreak without saying
   // "zombie". Dismiss stops the alarm and returns to the app. Any time. With No flashing on, the band fades slowly.
-  { n: 70, name: "A loud emergency alert about an outbreak", fight: "any", alone: true, run() {
+  { n: 70, name: "A loud emergency alert about an outbreak", fight: "any", run() {
     return leavable((signal) => showEmergencyAlert({ noFlash: noFlashOn(), signal })).catch((e) => console.warn("hallucination 70", e));
   } },
   // #71 (Jason, 2026-12-16; approved on public/fake-death-preview.html): a backstory-style page asks how the character
@@ -857,7 +862,7 @@ const H = [
   // screen with a blinking white low battery (3 s), black (8.2 s), bright red (3.35 s), then it glitches back to normal.
   // *It waits for the end-of-fight cards to close; *picked during a fight, that fight counts.
   { n: 72, name: "The battery dies after a fight", fight: "any", run() { armed.battery = true; armed.sawFight = false; } },
-  { n: 52, name: "Black screen, then a face", fight: "any", alone: true, run() {
+  { n: 52, name: "Black screen, then a face", fight: "any", run() {
     return leavable((signal) => showJumpscare({ signal })).catch((e) => console.warn("hallucination 52", e));
   } },
   // #53 (Jason, 2026-12-08; approved on public/deceased-preview.html): the next time the player goes to the Network tab,
@@ -871,13 +876,13 @@ const H = [
   // #55: "Use the death save glitch animation you already created. Activated 12-30 seconds after the settings menu is accessed."
   { n: 55, name: "The death save glitch, 12-30 s after Settings opens", fight: "any", run() { armed.settings = true; } },
   // #56: "A tiny bug crawls around the screen. Tapping it kills it and then it vanishes"
-  { n: 56, name: "A tiny bug crawls around the screen", fight: "any", alone: true, run() { return showBug(); } },
+  { n: 56, name: "A tiny bug crawls around the screen", fight: "any", run() { return showBug(); } },
   // #57: a message from your own character, dated tomorrow: "Don't." / "You shouldn't have done that." / "Avoid the time rift.  Trust me."
   { n: 57, name: "A message from yourself, dated tomorrow", fight: "any", run() { armSelfMessage(); } },
   // #58: a "???" item in Equipment that glitches out of existence when tapped
   { n: 58, name: "A \"???\" item in Equipment", fight: "any", run() { armMysteryItem(); } },
   // #59: a loud countdown from 20, faster from 15 to 11, then "Times Up!" with no explanation
-  { n: 59, name: "A countdown, then \"Times Up!\"", fight: "any", alone: true, run() { return countdown(); } },
+  { n: 59, name: "A countdown, then \"Times Up!\"", fight: "any", run() { return countdown(); } },
   // #60: "Triggers when inbox is clicked. lasts for 8 seconds."
   { n: 60, name: "The screen mirrors when the Inbox opens", fight: "any", run() { armed.mirror = true; } },
   // #61: a full-screen ad for a dreadful pin-pulling game (Lava Pete: Pin Panic); covers the screen, so out of fights
@@ -885,10 +890,10 @@ const H = [
   // #62: "Vector would like to access your credit card number." Okay → (just kidding)
   { n: 62, name: "\"Vector would like to access your credit card number.\"", fight: "out", run() { return leavable((signal) => cardPermission({ signal }), { fight: true }); } },
   // #63: Jason's notification sound clip, once; it waits until the game's sound is on
-  { n: 63, name: "A notification sound", fight: "any", alone: true, ok: () => Boolean(sound.ready?.()), run() { notificationPing(); } },
+  { n: 63, name: "A notification sound", fight: "any", ok: () => Boolean(sound.ready?.()), run() { notificationPing(); } },
   // #74 (Jason, 2026-12-21): their own voice saying "hello?", once, at any time out of a fight; nothing to see.
   // The whole recording plays (11.5 s; the word comes 5.5 s in); a fight that starts cuts it off*.
-  { n: 74, name: "A voice says \"hello?\"", fight: "out", alone: true, ok: () => Boolean(sound.ready?.()), run() { return helloVoice(inFight); } },
+  { n: 74, name: "A voice says \"hello?\"", fight: "out", ok: () => Boolean(sound.ready?.()), run() { return helloVoice(inFight); } },
   // #75 (Jason, 2026-12-21; approved on misfortune-preview.html): a small question mark for 5 minutes; tapped, the game
   // show and its wheel. Never tapped: skipped. The prizes are real (engine/misfortune.js). *Out of fights: it covers the
   // screen. *While a fight runs the question mark hides and its time stands still.
@@ -910,7 +915,7 @@ const H = [
   { n: 77, name: "A cheerful bullet gives terrible advice until it's closed", fight: "out", ok: () => !helperOn(), run() { return helper({ drop: mustGo }); } },
   // #78 (Jason, 2026-12-21; approved on droneraid-preview.html): one drone, 3 minutes later three, 2 minutes later a swarm
   // that carries the player's character off (ui/droneraid.js). One hallucination from the first drone to the last.
-  { n: 78, name: "Drones: one, then three, then a swarm that carries their character off (about 5 minutes)", fight: "out", alone: true, ok: () => Boolean(me()?.sprite) && !dronesHere, run() {
+  { n: 78, name: "Drones: one, then three, then a swarm that carries their character off (about 5 minutes)", fight: "out", ok: () => Boolean(me()?.sprite) && !dronesHere, run() {
     if (dronesHere) return false; // a second visit and the first would wait for each other
     dronesHere = true;
     const h = hold(droneVisit({ token: myTokenInView, sprite: mySheet, drop: inFight, clear: () => !slotTaken(h) })
@@ -918,7 +923,7 @@ const H = [
   } },
   // #79 (Jason, 2026-12-21; approved on spider-escape-preview.html): #67 again, but 2 seconds after it's found the head leaps
   // at the glass and climbs out of the lens. Only for a character who has found #67 and seen it run off (c.lensHeadSeen).
-  { n: 79, name: "The spider-legged head again, but it climbs out of the magnifier", fight: "any", ok: () => navigator.maxTouchPoints > 1 && Boolean(me()?.lensHeadSeen), run() { return lensHead(true); } },
+  { n: 79, name: "The spider-legged head again, but it climbs out of the magnifier", fight: "any", ok: () => navigator.maxTouchPoints > 1 && Boolean(me()?.lensHeadSeen) && !headUp, run() { lensHead("lens-escape", true); } },
   // #80 (Jason, 2026-12-21; approved on claw-preview.html): the wheel's question mark, but it opens a claw machine full of the
   // balls in their own Ability pool. Three tries; a ball that's won is a real new Ability (engine/clawprize.js).
   { n: 80, name: "A question mark that opens a claw machine (a ball won is a real Ability)", fight: "out", ok: () => !clawUp && lottery(me()).length > 0, run() { clawHold = hold(offerClaw().catch((e) => { clawUp = false; console.warn("hallucination 80", e); }), { paused: inFight }); } },
@@ -927,12 +932,12 @@ const H = [
   // #82 (Jason, 2026-12-21; approved on the Player 2 previews): "It should feel like someone else took over their game."
   { n: 82, name: "Somebody else plays: Gary rolls up the screen and the character sheet; a king gives him a trophy", fight: "out", ok: garyCan, run() { hold(playGary().catch((e) => console.warn("hallucination 82", e))); } },
   // #83 (Jason, 2026-12-21; approved on the black cat previews)
-  { n: 83, name: "A black cat knocks things off the map (it can be petted)", fight: "out", alone: true, ok: catCan, run() { hold(playCat().catch((e) => console.warn("hallucination 83", e))); } },
+  { n: 83, name: "A black cat knocks things off the map (it can be petted)", fight: "out", ok: catCan, run() { hold(playCat().catch((e) => console.warn("hallucination 83", e))); } },
   // #84 (Jason, 2026-12-21; approved on scanner-preview.html): police radio chatter until a fight starts or Settings
   // opens, then 4 more seconds that break up into static. *Dice windows don't stop it (it covers nothing).
   // #85 (Jason, 2026-12-21; approved on hurryup-preview.html).
   { n: 85, name: "\"It's about time\", then a stressful turn: HURRY UP, loud ticking, arrows, \"Finally!\" (nothing real changes)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { return playHurry().catch((e) => console.warn("hallucination 85", e)); } },
-  { n: 84, name: "Police scanner chatter until a fight or Settings", fight: "out", alone: true, ok: () => Boolean(sound.ready?.()) && Boolean(document.getElementById("settingsBtn")), run() {
+  { n: 84, name: "Police scanner chatter until a fight or Settings", fight: "out", ok: () => Boolean(sound.ready?.()) && Boolean(document.getElementById("settingsBtn")), run() {
     let opened = false;
     const btn = document.getElementById("settingsBtn"), seen = () => { opened = true; };
     btn.addEventListener("click", seen, true);
@@ -943,13 +948,13 @@ const H = [
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
   // #65 (Jason, 2026-12-16; approved on centipede-preview.html at 3× speed, 1.25× size): a centipede crawls across the
   // screen. *In and out of fights: it only covers a strip of the screen and taps go through it.
-  { n: 65, name: "A centipede crawls across the screen", fight: "any", alone: true, run() { return crawlCentipede(); } },
+  { n: 65, name: "A centipede crawls across the screen", fight: "any", run() { return crawlCentipede(); } },
   // #66 (Jason, 2026-12-16; approved on housefly-preview.html at 2.25× speed, 2.25× size, 35% darker): a housefly lands,
   // walks, grooms and lingers, then flies off. *In and out of fights, like the centipede: small, and taps go through it.
-  { n: 66, name: "A housefly lands on the screen and lingers", fight: "any", alone: true, run() { return buzzAround(); } },
+  { n: 66, name: "A housefly lands on the screen and lingers", fight: "any", run() { return buzzAround(); } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
-  // *Only on touch screens (the magnifier needs two fingers); if it isn't found within 20 minutes of play, it's gone.
+  // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
   // In and out of fights: it can't be seen without the lens, and taps go through it.
   // #68 (Jason, 2026-12-16; approved on reverence-glitch-preview.html): the next time they spend Reverence with room
   // for more (under 10), it glitches: +1 instead, and what they bought still happens, free. Real (engine/revglitch.js:
@@ -966,28 +971,28 @@ const H = [
     if (ROOM) lobbyClient.skullFlyBy();
     return skullFlyBy({ fromLeft: true, pitch: 1 }).catch((e) => console.warn("hallucination 69", e));
   } },
-  { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1, run() { return lensHead(false).then((found) => { if (found) rememberLensHead(); }); } },
+  { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1 && !headUp, run() { lensHead("lens-head", false, rememberLensHead); } },
   // #38 (was #65; Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
   { n: 38, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return leavable((signal) => videoApp({ sound, noFlash: noFlashOn(), signal }), { fight: true }); } },
   // #39 (was #66; Jason, 2026-12-16; approved on blood-preview.html at "4x speed"): blood seeps from the top right corner, its drips
   // merge, it takes over the screen right to left, then washes away (3 quick taps, or after 15 s). *Out of fights: it
   // hides the whole screen. Needs WebGL.
-  { n: 39, name: "Blood floods the screen from the top right corner", fight: "out", alone: true, ok: () => hasWebGL(), run() { return bloodFlow(); } },
+  { n: 39, name: "Blood floods the screen from the top right corner", fight: "out", ok: () => hasWebGL(), run() { return bloodFlow(); } },
   // #41 (was #67; Jason, 2026-12-16; approved on acid-preview.html): the app turns psychedelic for about 30 s, acid trip style.
   // *Out of fights: the wobble moves what you tap.
-  { n: 41, name: "The app turns psychedelic, acid trip style", fight: "out", alone: true, run() { return acidTrip({ calm: noFlashOn() }); } },
+  { n: 41, name: "The app turns psychedelic, acid trip style", fight: "out", run() { return acidTrip({ calm: noFlashOn() }); } },
   // #73 (Jason, 2026-12-20; approved 2026-12-21 on jelly-preview.html): the next touch turns the screen into clear jelly;
   // scribbling wipes it away. *Out of fights: it hides the screen. It waits, unseen, until they touch (armJelly).
   { n: 73, name: "The screen turns to jelly until they scribble it away", fight: "out", ok: () => canJelly(), run() { armed.jelly = true; armJelly(); } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { untilTapSound(() => whisper(6, "music"), 8000); } },
-  { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
+  { n: 29, name: "A dealer's real honesty", fight: "out", where: () => sheetOpen("equipment"), truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
     showTab("equipment");
     sheetPatch("h29", "equipment", (body) => bmLine(body, `@${esc(name)} <span class="ge-glitchy">[${esc(honesty.toLowerCase())}]</span>`));
     untilTap(() => endSheetPatch("h29"));
   } },
-  { n: 30, name: "One of your secret Network ratings", fight: "out", truth: true, ok: () => Object.keys(intel()?.ratings || {}).length > 0, run() {
+  { n: 30, name: "One of your secret Network ratings", fight: "out", where: () => sheetOpen("network"), truth: true, ok: () => Object.keys(intel()?.ratings || {}).length > 0, run() {
     const [key, value] = pick(Object.entries(intel().ratings));
     const label = [...NETWORK_STATS, ELIMINATION].find((s) => s.key === key)?.label || key;
     showTab("network");
@@ -1001,14 +1006,14 @@ const H = [
     untilTap(() => endSheetPatch("h30"));
   } },
   // (The old #31, an enemy's Threshold, is gone: Jason, 2026-12-20. The fight's history already shows it on every hit.)
-  { n: 32, name: "Every Network task: \"Kill [character]\"", fight: "out", ok: () => myTasks().length > 0 || explore(), run() {
+  { n: 32, name: "Every Network task: \"Kill [character]\"", fight: "out", where: () => sheetOpen("network"), ok: () => myTasks().length > 0 || explore(), run() {
     const others = partyNames();
     const who = others.length ? pick(others) : me()?.name || "yourself";
     showTab("network");
     sheetPatch("h32", "network", (body) => body.querySelectorAll(".nw-teaser").forEach((p) => { p.textContent = `Kill ${who}`; p.dataset.text = `Kill ${who}`; }));
     onNextTap(() => setTimeout(() => endSheetPatch("h32"), 0));
   } },
-  { n: 33, name: "A hidden Attribute flashes with its real dice", fight: "out", truth: true, ok: () => hiddenAttrs().length > 0, run() {
+  { n: 33, name: "A hidden Attribute flashes with its real dice", fight: "out", where: () => sheetOpen("attributes"), truth: true, ok: () => hiddenAttrs().length > 0, run() {
     const c = me(), key = pick(hiddenAttrs());
     const visible = [...PHYSICAL, ...MENTAL].filter((k) => c.attributes[k]?.visible).length;
     showTab("attributes");
@@ -1019,7 +1024,7 @@ const H = [
     });
     untilTap(() => endSheetPatch("h33"));
   } },
-  { n: 34, name: "A Black Market order's real fate", fight: "out", truth: true, ok: () => liveFates().length > 0, run() {
+  { n: 34, name: "A Black Market order's real fate", fight: "out", where: () => sheetOpen("equipment"), truth: true, ok: () => liveFates().length > 0, run() {
     const [order, fate] = pick(liveFates());
     showTab("equipment");
     sheetPatch("h34", "equipment", (body) => bmLine(body, `[${esc(order.name)}] <span class="ge-glitchy">${esc(fate)}</span>`));
@@ -1030,7 +1035,7 @@ const H = [
     ensure("h35", () => { const logo = $("logo"); if (!logo) return; if (logo.classList.contains("waiting")) unmask(logo); else mask(logo, `VECTOR SCORE ${score}%`, true); });
     untilTap(() => { unensure("h35"); unmask($("logo")); if (ensures.has("h12")) runEnsures(); });
   } },
-  { n: 36, name: "A task's hidden reward: someone dies", fight: "out", truth: true, ok: () => liveTasks().length > 0, run() {
+  { n: 36, name: "A task's hidden reward: someone dies", fight: "out", where: () => sheetOpen("network"), truth: true, ok: () => liveTasks().length > 0, run() {
     const t = pick(liveTasks()), dies = intel().dies[t.id];
     showTab("network");
     sheetPatch("h36", "network", (body) => {
@@ -1040,7 +1045,7 @@ const H = [
     untilTap(() => endSheetPatch("h36"));
   } },
   // (The old #37, who acts next, is gone too: Jason, 2026-12-20. Everyone sees the Decision meters on the Turn Puck.)
-  { n: 40, name: "Banner: the GM's next chapter title", fight: "out", truth: true, ok: () => Boolean(intel()?.chapter), run() {
+  { n: 40, name: "Banner: the GM's next chapter title", fight: "out", where: () => cartMartOpen(), truth: true, ok: () => Boolean(intel()?.chapter), run() {
     shopForBanner("h40");
     heroBanner("h40", `COMING UP · ${intel().chapter}`);
     untilTap(() => endHero("h40"));
@@ -1101,7 +1106,7 @@ const IDS = {
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
   59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"],
 };
-for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
+for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; h.kind = kindOf(h.n); }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
 export const HALLUCINATIONS = H;
 
@@ -1250,14 +1255,64 @@ function stepOnes() {
 }
 function play(h, { forced = false } = {}) {
   if (h.fight === "out" && inFight() && !forced) return false;
+  if (h.kind === "change" && !forced) return hide(h);
   let result;
   try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); return false; }
   if (result === false) return false;
   // One that runs on its own time (a Promise): active until it's over.
   if (typeof result?.then === "function") hold(result);
-  // The GM's quiet Inbox line (a real room only).
   // (A question mark that came back after being ignored was already reported.)
-  if (ROOM && lobbyClient && !forced && !clock?.ignored?.[h.id]) lobbyClient.hallucinated(h.gmName, Boolean(h.truth));
+  if (!forced && !clock?.ignored?.[h.id]) tellGM(h);
+  return true;
+}
+// The GM's quiet Inbox line (a real room only).
+function tellGM(h) { if (ROOM && lobbyClient) lobbyClient.hallucinated(h.gmName, Boolean(h.truth)); }
+
+// ------------------------------------------------------------ change ---
+// The Change ones (Jason, 2026-12-22: "trigger right away but wont immediately show themselves until the player clicks
+// something (like their inbox)"). Out of sight they aren't active: others play, and several can be hidden at once. They're
+// kept in clock.hidden, so a reload hides them again. The GM's line comes when one is found.
+// - where(): the screen it's on. It shows the next time the player goes there*, unless something else is active (then the
+//   time after that). Without one, it hides itself (the Inbox messages, the Network ID, the ??? item, the heads).
+const ARRIVE_MS = 700; // (the last tab's own hallucination may still be letting go)
+const unseen = new Set();
+function hide(h) {
+  if (unseen.has(h.id)) return true;
+  unseen.add(h.id);
+  if (!h.where) { if (h.run() === false) { unseen.delete(h.id); return false; } }
+  else lieInWait(h);
+  if (clock && !(clock.hidden ||= []).includes(h.id)) clock.hidden.push(h.id);
+  return true;
+}
+function lieInWait(h) {
+  const key = `wait-${h.id}`;
+  let left = !h.where(), at = 0;
+  dormant.add(key);
+  ensure(key, () => {
+    if (!h.where()) { left = true; at = 0; return; }
+    if (!left) return;
+    at ||= Date.now();
+    if (Date.now() - at > ARRIVE_MS) { left = false; return; } // only as they get there: nothing pops in later
+    if (slotTaken() || mustGo() || !canPlay(h)) return;
+    unensure(key);
+    let result;
+    try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); }
+    if (result === false) { setTimeout(() => lieInWait(h), 0); return; }
+    if (typeof result?.then === "function") hold(result);
+    found(h.id);
+  });
+}
+function found(id) {
+  if (!unseen.delete(id)) return; // (a preview)
+  if (clock?.hidden) { clock.hidden = clock.hidden.filter((x) => x !== id); saveClock(); }
+  tellGM(byId(id));
+}
+// An Inbox message (#1, #57): only while the Inbox is open and nothing else is active, one of them at a time.
+function inboxTurn(key, mine, id) {
+  if (!$("inboxPanel")?.classList.contains("open")) { dormant.add(key); document.querySelectorAll(mine).forEach((n) => n.remove()); return false; }
+  if (!document.querySelector(`#inboxMessages ${mine}`) && dormant.has(key) && slotTaken()) return false;
+  dormant.delete(key);
+  found(id);
   return true;
 }
 
@@ -1286,8 +1341,8 @@ const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return
 //   shows up after 5 seconds, then 10, then 20, then 40 for the rest"; they were 1.5 s apart);
 // - in a fight: one picked during this fight plays at once; ones saved from before play at a random moment
 //   (about one a minute each), and any still waiting when it ends carry over to the next fight;
-// - the away ones (#48/#49): once the player is away (no touch for 3 minutes, out of a fight);
-// - while they're away, the ones marked alone: true play too (Jason, 2026-12-22); the others wait for a touch;
+// - by category (KINDS in engine/hallucinations.js; Jason, 2026-12-22): once the player is away (no touch for 3 minutes, out
+//   of a fight) the Wake ones can start and the Waits ones can't, until 5 s after the next touch. A Change one hides at once;
 // - the scarecrow (#54): picked in practice it plays at once; saved, it plays on the next hit on the Training Dummy;
 // - one that needs something real to show (ok()) waits until it's there, however long.
 let clock = null, clockKey = "", lastPlayAt = 0;
@@ -1301,6 +1356,7 @@ function loadClock(key) {
   try {
     const c = { ...newGhostClock(), ...JSON.parse(localStorage.getItem(key) || "null") };
     if (Array.isArray(c.queue)) c.queue = c.queue.filter(byId); // one that has since been removed doesn't wait forever
+    c.hidden = (Array.isArray(c.hidden) ? c.hidden : []).filter(byId);
     return c;
   } catch { return newGhostClock(); }
 }
@@ -1310,7 +1366,7 @@ function tickClock() {
   const c = me();
   if (!c || !hasGhostEyes(c) || !lobbyClient) return;
   const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
-  if (key !== clockKey) { clockKey = key; clock = loadClock(key); }
+  if (key !== clockKey) { clockKey = key; clock = loadClock(key); for (const id of clock.hidden || []) hide(byId(id)); }
   const before = JSON.stringify(clock);
   const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.map((h) => h.id), clock) });
   if (clock.queue.includes("cosmos")) {
@@ -1331,7 +1387,7 @@ export function queueAllHallucinations() {
   if (!lobbyClient?.newbie) return 0;
   tickClock();
   if (!clock) return 0;
-  const add = H.map((h) => h.id).filter((id) => !clock.queue.includes(id)).sort(() => Math.random() - 0.5);
+  const add = H.map((h) => h.id).filter((id) => !clock.queue.includes(id) && !unseen.has(id)).sort(() => Math.random() - 0.5);
   clock.queue.push(...add);
   saveClock();
   return add.length;
@@ -1340,19 +1396,21 @@ function take(id) { const i = clock.queue.indexOf(id); if (i >= 0) clock.queue.s
 // Can this one play here and now (apart from the moment and pacing)?
 function fits(h, away) {
   if (!h || h.practice) return false;
-  if (!playsAway(h, away)) return false;
-  if (h.away) return true;
+  if (!kindPlays(h.kind, { away, sinceWoke: Date.now() - wokeAt })) return false;
   if (h.fight === "in" && !inFight()) return false;
   if (h.fight === "out" && inFight()) return false;
   return canPlay(h);
 }
 function drain(fresh) {
   if (!clock.queue.length) { runPlayed = 0; return; }
+  // The Change ones hide at once: nothing shows yet, so they need no gap and no turn.
+  for (const id of clock.queue.filter((x) => byId(x)?.kind === "change" && !unseen.has(x) && fits(byId(x), false))) if (play(byId(id))) { take(id); saveClock(); }
   // (the gaps count from when the last one finished: while one is still on screen the count starts over)
   if (busy()) { lastPlayAt = Date.now(); return; }
   if (!present() || Date.now() - backAt <= 400) return; // back from being away: a moment first
   const away = Date.now() - lastInput >= AFK_MS && !inFight();
-  const ready = clock.queue.filter((id) => fits(byId(id), away));
+  const ready = clock.queue.filter((id) => fits(byId(id), away) && byId(id).kind !== "change");
+  if (away) ready.sort((a, b) => (byId(a).kind === "wake") - (byId(b).kind === "wake")); // those that wait for the touch go last
   if (!ready.length) { runPlayed = 0; return; }
   // The Newbie Room: always 5 s (Jason, 2026-12-16: "In the Newbie room only, the timer only waits 5 seconds ever
   // between hallucinations").
@@ -1389,8 +1447,6 @@ function playScarecrow() {
   try { return Boolean(practiceFrame()?.contentWindow?.vectorScarecrow?.({ noFlash: noFlashOn() })); } catch { return false; }
 }
 function logScarecrow() { if (ROOM && lobbyClient) lobbyClient.hallucinated(H.find((h) => h.n === 54).gmName, false); }
-// #48/#49 (Jason, 2026-12-06): "away" = 3 minutes with no touch, out of a fight.
-const AFK_MS = 3 * 60000;
 
 // ------------------------------------------------------------ install moment ---
 // When Null is first revealed on this device (installing Ghost Eyes): the sheet glitches and the

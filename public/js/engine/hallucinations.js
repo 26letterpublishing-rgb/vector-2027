@@ -130,9 +130,29 @@ export class PresentTimers {
 export function canPlayNow(h, inFight) {
   return h.fight === "in" ? inFight : h.fight === "out" ? !inFight : true;
 }
-// away: no touch for 3 minutes, out of a fight. Two are only for then (h.away: #48, #49); the ones that need no touch
-// (h.alone: sounds, crawling things, whole-screen ones) play then too (Jason, 2026-12-22). The rest wait for a touch.
-export const playsAway = (h, away) => (h.away ? away : !away || Boolean(h.alone));
+// The five categories (Jason, 2026-12-22). Every hallucination, by number, is in exactly one:
+// - free: plays shortly after it's drawn, touched or not.
+// - triggered: needs a condition (in combat, a roll, Settings closed...), then plays.
+// - waits: not while the app hasn't been touched for a while; once it's touched, a short wait, then it plays.
+// - wake: sits there while the app isn't touched, and goes off the moment the player wakes it.
+// - change: there right away, unseen until the player opens something (the Inbox, a tab, the magnifier).
+export const KINDS = {
+  free: [2, 3, 5, 9, 13, 14, 39, 41, 50, 51, 56, 59, 63, 65, 66, 70, 74, 78, 83, 84],
+  triggered: [22, 23, 24, 25, 26, 27, 28, 31, 37, 43, 47, 54, 55, 60, 64, 68, 72, 76, 81, 85],
+  waits: [4, 6, 7, 8, 10, 11, 12, 17, 35, 38, 42, 44, 45, 46, 61, 62, 69, 71, 75, 77, 80, 82],
+  wake: [21, 48, 49, 52, 73],
+  change: [1, 15, 16, 18, 19, 20, 29, 30, 32, 33, 34, 36, 40, 53, 57, 58, 67, 79],
+};
+export const KIND_LABELS = { free: "Free", triggered: "Triggered", waits: "Waits", wake: "Wake", change: "Change" };
+export const kindOf = (n) => Object.keys(KINDS).find((k) => KINDS[k].includes(n)) || null;
+export const AFK_MS = 3 * 60000;     // "a while" with no touch
+export const WAKE_WAIT_MS = 5000;    // the short wait after the touch that ends it
+// away: no touch for a while (out of a fight). sinceWoke: ms since the touch that ended the last such while.
+export function kindPlays(kind, { away = false, sinceWoke = Infinity } = {}) {
+  if (kind === "wake") return away;
+  if (kind === "waits") return !away && sinceWoke >= WAKE_WAIT_MS;
+  return true;
+}
 // can(h): extra checks (a true one needs its real information to exist on this device).
 export function pickHallucination(list, { inFight = false, can = () => true } = {}, rng = Math.random) {
   const ok = list.filter((h) => canPlayNow(h, inFight) && can(h));

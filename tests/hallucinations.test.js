@@ -1,7 +1,7 @@
 // Ghost Eyes hallucinations: the timing rules (engine/hallucinations.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, GHOST_RULES, playsAway } from "../public/js/engine/hallucinations.js";
+import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
 import { stayAwake, RETRY_MS } from "../public/js/ui/stayawake.js";
 
 const MIN = 60000;
@@ -193,11 +193,20 @@ test("a question mark nobody taps goes back in line, until it has been ignored 3
   assert.deepEqual(used, [75, 80].map((n) => s.match(new RegExp(n + ': \\["([^"]+)"'))[1]));
 });
 
-// Jason, 2026-12-22: the ones that need no touch also play while the player hasn't touched the screen for a while.
-test("away: only the away ones and the ones that need no touch play", () => {
-  const plain = {}, alone = { alone: true }, awayOnly = { away: true };
-  assert.deepEqual([plain, alone, awayOnly].map((h) => playsAway(h, false)), [true, true, false]);
-  assert.deepEqual([plain, alone, awayOnly].map((h) => playsAway(h, true)), [false, true, true]);
+// Jason, 2026-12-22: the five categories.
+test("categories: every hallucination, 1 to 85, in exactly one", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
+  const all = [...src.matchAll(/^  \{ n: (\d+), name/gm)].map((m) => Number(m[1])).sort((a, b) => a - b);
+  assert.deepEqual(Object.values(KINDS).flat().sort((a, b) => a - b), all);
+  assert.ok(all.every((n) => KIND_LABELS[kindOf(n)]));
+});
+test("categories: what can play while away, and just after the touch that ends it", () => {
+  const can = (o) => Object.keys(KINDS).filter((k) => kindPlays(k, o));
+  assert.deepEqual(can({}), ["free", "triggered", "waits", "change"]);
+  assert.deepEqual(can({ away: true }), ["free", "triggered", "wake", "change"]);
+  assert.deepEqual(can({ sinceWoke: WAKE_WAIT_MS - 1 }), ["free", "triggered", "change"]);
+  assert.deepEqual(can({ sinceWoke: WAKE_WAIT_MS }), ["free", "triggered", "waits", "change"]);
 });
 
 test("the screen stays on: asked once, again after the page was hidden, let go when not wanted", async () => {

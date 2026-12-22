@@ -7803,11 +7803,19 @@ Jason: "Let's make a very simple "throw" action for chairs and crates only. If a
 - No Poise (Jason, same day: "Throwing objects prevents those hits from using Poise points. If you're hit with a chair, your action is always interrupted!"): anyone hit in Preparation or Execution is always interrupted, even when armor takes all the damage. The phase multiplier can't be cancelled either.
 - *The thrower is never hit by their own throw. Nothing on the target hex is damaged except the people standing there.
 
-## Hallucinations while the player is away (2026-12-22)
-Jason: "i want to make sure that some of these hallucinations can "play" even when the app hasn't been interacted with for a while." Then, to my list and the keep-awake idea: "both changes, however hallucinations that involve bugs should be treated the same way as audio".
-- Before: after 3 minutes with no touch (out of a fight) only #48 and #49 could start; everything else waited for a touch.
-- Now these also start with nobody touching the screen (`alone: true` in ui/hallucinations.js, `playsAway` in engine/hallucinations.js). Sounds: #5 whispers, #14 intro blips, #50 caller, #51 phone alert, #63 notification, #70 emergency alert, #74 hello, #84 scanner. Bugs: #56 tiny bug, #65 centipede, #66 housefly. Screen: #2 i see you, #3 upside down, #13 red tint, #39 blood, #41 psychedelic, #52 face, #59 countdown, #78 drones, #83 black cat.
-- Gary (#82) waits for a touch (Jason, same day: "lets have gary wait until there is activity").
-- The rest still wait for a touch: the question marks, the true secrets, and anything that needs a tap, a roll or an open tab.
-- The phone's screen stays on while Vector is showing, for a player with Ghost Eyes in a real room (ui/stayawake.js, the browser's Wake Lock). It needs https; a phone that can't or won't is asked again every 30 s*. The player can still lock it.
-- *The bugs start untouched like the sounds, and come once per pick. Whether they should also keep coming back until a tap (as #5 and #14 do) is asked, not answered.
+## Five categories of hallucinations (2026-12-22)
+Jason: "i want to make sure that some of these hallucinations can "play" even when the app hasn't been interacted with for a while." Then the categories, in Jason's words, and "Go ahead and label the hallucinations with these categories and push" (to the lists below):
+- **Free**: "plays shortly after its drawn from the pool". #2 #3 #5 #9 #13 #14 #39 #41 #50 #51 #56 #59 #63 #65 #66 #70 #74 #78 #83 #84.
+- **Triggered**: "Needs a condition to be met to trigger (ie when the settings menu is exited, or "during combat")". #22-#28 #31 #37 #43 #47 #54 #55 #60 #64 #68 #72 #76 #81 #85.
+- **Waits**: "Will not play/display if the app hasn't been interacted with for a while. Once it detects a tap it will wait a short period and trigger." #4 #6 #7 #8 #10 #11 #12 #17 #35 #38 #42 #44 #45 #46 #61 #62 #69 #71 #75 #77 #80 #82 (Gary: "lets have gary wait until there is activity").
+- **Wake**: "activates when the app hasn't been interacted with for a while and triggers immediately upon waking up." #21 #48 #49 #52 #73.
+- **Change**: "trigger right away but wont immediately show themselves until the player clicks something (like their inbox)." #1 #15 #16 #18 #19 #20 #29 #30 #32 #33 #34 #36 #40 #53 #57 #58 #67 #79.
+Details:
+- "A while" is 3 minutes with no touch, out of a fight; the short wait is 5 s after the touch that ends it (both sent to Jason with the lists). The app's own scrolling no longer counts as a touch.
+- Change: they no longer open a screen by themselves. One that's hidden doesn't hold up the others; several can be hidden at once; one shows per visit. *Only as the player gets to the screen: if they're already there when it's drawn, it waits for the next visit. The GM's Inbox line comes when it's found. A reload doesn't lose them.
+- *#1 and #67/#79 used to give up unseen (after 3 hours / 20 minutes); now they stay until they're found. The two heads never hide at the same time.
+- While away, Free ones go before Wake ones*, which then stay until the touch.
+- The bugs (#56, #65, #66) are Free and come once each.
+- The phone's screen stays on while Vector is showing, for a player with Ghost Eyes in a real room (ui/stayawake.js, the browser's Wake Lock; https only; asked again every 30 s if refused*). The player can still lock it.
+- The category shows in Explore Features › Animations, next to each one.
+- Code: `KINDS` in engine/hallucinations.js (a test checks every hallucination is in exactly one).
