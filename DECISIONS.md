@@ -7848,3 +7848,12 @@ Jason: "a player sees 096 as thier profile pic. Its crying quietly in their tab.
 - *If Escape the Network is waiting for the same session, that goes first and the maze waits for the session after.
 - *The crying stops in fights, during dice, cards and popups, and while another hallucination plays; the longer nobody looks, the longer the pauses.
 - Never the word SCP or its icon, in the game or its files.
+
+## Elaborate hallucinations (2026-12-22)
+Jason: "75, 80, 82, 87, 88/89, 42, and 69 are elaborate. Prevent those from showing before session 3 and milestone 18".
+- Both are needed: the campaign's 3rd session or later, and the player's character has reached Milestone 18. The list: `ELABORATE` in engine/hallucinations.js.
+- *Before that they aren't picked at all, so the other 81 fill the turns. One already waiting on a player's phone goes on waiting.
+- *#87 and #89 then start at the first Begin Session where both are true (session 3 itself counts).
+- *A player's own personal Milestones don't count toward the 18.
+- *The skull (#69) flies past the other PCs too, whatever their Milestone.
+- *The Newbie Room and Explore Features still play everything.

@@ -50,6 +50,7 @@ import { escapeTheNetwork } from "./escape.js";
 import { applyEscapePrize, watchSession } from "../engine/escape.js";
 import { cryingPicture, hallway } from "./maze096.js";
 import { applyMazePrize } from "../engine/maze096.js";
+import { characterMilestones } from "../engine/cybernetics.js";
 import { lottery, abilityInfo } from "../engine/abilities.js";
 import { abilityColor } from "./attrcolors.js";
 import { abilityIconURL } from "./abilityicons.js";
@@ -74,7 +75,7 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, tooEarly, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
 import { stayAwake } from "./stayawake.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1445,15 +1446,20 @@ function loadClock(key) {
     return c;
   } catch { return newGhostClock(); }
 }
+// An elaborate one before session 3 and Milestone 18: never picked, and one already waiting or hidden goes on waiting, out of
+// sight. (The Newbie Room and the previews play everything.)
+const locked = (h) => !lobbyClient?.newbie && tooEarly(h?.n, { session: lobbyClient?.clock?.session, milestone: characterMilestones(me()) });
 let savedAt = 0;
 function tickClock() {
   if (!ROOM) return;
   const c = me();
   if (!c || !hasGhostEyes(c) || !lobbyClient) return;
   const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
-  if (key !== clockKey) { clockKey = key; clock = loadClock(key); for (const id of clock.hidden || []) hide(byId(id)); }
+  if (key !== clockKey) { clockKey = key; clock = loadClock(key);
+    for (const id of clock.hidden.filter((x) => locked(byId(x)))) { clock.hidden = clock.hidden.filter((x) => x !== id); if (!clock.queue?.includes(id)) (clock.queue ||= []).push(id); }
+    for (const id of clock.hidden) hide(byId(id)); }
   const before = JSON.stringify(clock);
-  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.filter((h) => !h.follows).map((h) => h.id), clock) });
+  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.filter((h) => !h.follows && !locked(h)).map((h) => h.id), clock) });
   if (clock.queue.includes("cosmos")) {
     const was = JSON.stringify(clock.cosmos);
     clock.cosmos = watchMilestone(clock.cosmos, { pending: (c.pendingMilestones || []).map((m) => m.n), tier: insightTier(c) });
@@ -1462,11 +1468,13 @@ function tickClock() {
   if (clock.queue.includes("escape") && lobbyClient.clock) { // #87: the next Begin Session
     const was = JSON.stringify(clock.escape);
     clock.escape = watchSession(clock.escape, lobbyClient.clock.session);
+    if (locked(byId("escape"))) clock.escape.due = false; // too early: the first Begin Session once it's allowed
     if (JSON.stringify(clock.escape) !== was) saveClock();
   }
   if (clock.queue.includes("maze-096") && lobbyClient.clock) { // #89: the same; if both games are waiting, #87 lets it go first and waits for the session after
     const was = JSON.stringify([clock.maze, clock.escape]);
     clock.maze = watchSession(clock.maze, lobbyClient.clock.session);
+    if (locked(byId("maze-096"))) clock.maze.due = false;
     if (clock.maze.due && clock.escape?.due && !clock.escape.id) clock.escape = { ...clock.escape, due: false };
     if (JSON.stringify([clock.maze, clock.escape]) !== was) saveClock();
   }
@@ -1491,7 +1499,7 @@ export function queueAllHallucinations() {
 function take(id) { const i = clock.queue.indexOf(id); if (i >= 0) clock.queue.splice(i, 1); }
 // Can this one play here and now (apart from the moment and pacing)?
 function fits(h, away) {
-  if (!h || h.practice) return false;
+  if (!h || h.practice || locked(h)) return false;
   if (!kindPlays(h.kind, { away, sinceWoke: Date.now() - wokeAt })) return false;
   if (h.fight === "in" && !inFight()) return false;
   if (h.fight === "out" && inFight()) return false;

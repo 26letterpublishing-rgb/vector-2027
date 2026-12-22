@@ -145,6 +145,10 @@ export const KINDS = {
 };
 export const KIND_LABELS = { free: "Free", triggered: "Triggered", waits: "Waits", wake: "Wake", change: "Change" };
 export const kindOf = (n) => Object.keys(KINDS).find((k) => KINDS[k].includes(n)) || null;
+// The elaborate ones (Jason, 2026-12-22): "Prevent those from showing before session 3 and milestone 18." Both are needed.
+export const ELABORATE = [42, 69, 75, 80, 82, 87, 88, 89];
+export const ELABORATE_FROM = { session: 3, milestone: 18 };
+export const tooEarly = (n, { session = 0, milestone = 0 } = {}) => ELABORATE.includes(n) && !(session >= ELABORATE_FROM.session && milestone >= ELABORATE_FROM.milestone);
 export const AFK_MS = 3 * 60000;     // "a while" with no touch
 export const WAKE_WAIT_MS = 5000;    // the short wait after the touch that ends it
 // away: no touch for a while (out of a fight). sinceWoke: ms since the touch that ended the last such while.

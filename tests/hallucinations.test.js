@@ -1,7 +1,7 @@
 // Ghost Eyes hallucinations: the timing rules (engine/hallucinations.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
+import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, ELABORATE, tooEarly, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
 import { stayAwake, RETRY_MS } from "../public/js/ui/stayawake.js";
 
 const MIN = 60000;
@@ -207,6 +207,19 @@ test("categories: what can play while away, and just after the touch that ends i
   assert.deepEqual(can({ away: true }), ["free", "triggered", "wake", "change"]);
   assert.deepEqual(can({ sinceWoke: WAKE_WAIT_MS - 1 }), ["free", "triggered", "change"]);
   assert.deepEqual(can({ sinceWoke: WAKE_WAIT_MS }), ["free", "triggered", "waits", "change"]);
+});
+
+test("the elaborate ones wait for session 3 and Milestone 18, both", async () => {
+  assert.deepEqual(ELABORATE, [42, 69, 75, 80, 82, 87, 88, 89]);
+  for (const n of ELABORATE) {
+    for (const at of [undefined, { session: 3 }, { milestone: 18 }, { session: 2, milestone: 40 }, { session: 9, milestone: 17 }]) assert.equal(tooEarly(n, at), true);
+    assert.equal(tooEarly(n, { session: 3, milestone: 18 }), false);
+  }
+  assert.equal(tooEarly(81, { session: 1, milestone: 0 }), false); // the rest play from the start
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
+  assert.match(s, /pickFresh\(H\.filter\(\(h\) => !h\.follows && !locked\(h\)\)/); // never picked
+  assert.match(s, /h\.practice \|\| locked\(h\)\) return false/);                      // nor played from the queue
 });
 
 test("the screen stays on: asked once, again after the page was hidden, let go when not wanted", async () => {
