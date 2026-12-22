@@ -1446,7 +1446,7 @@ function loadClock(key) {
     return c;
   } catch { return newGhostClock(); }
 }
-// An elaborate one before session 3 and Milestone 18: never picked, and one already waiting or hidden goes on waiting, out of
+// One that isn't simple, too early in the campaign (tooEarly in engine/hallucinations.js): never picked, and one already waiting or hidden goes on waiting, out of
 // sight. (The Newbie Room and the previews play everything.)
 const locked = (h) => !lobbyClient?.newbie && tooEarly(h?.n, { session: lobbyClient?.clock?.session, milestone: characterMilestones(me()) });
 let savedAt = 0;
@@ -1536,7 +1536,7 @@ function drain(fresh) {
 }
 function saveClock() { if (!clock || !clockKey) return; savedAt = Date.now(); try { localStorage.setItem(clockKey, JSON.stringify(clock)); } catch { /* storage blocked */ } }
 function scarecrowOnHit() {
-  if (!clock?.queue.includes("scarecrow")) return;
+  if (!clock?.queue.includes("scarecrow") || locked(byId("scarecrow"))) return;
   setTimeout(() => { if (clock?.queue.includes("scarecrow") && !slotTaken() && playScarecrow()) { take("scarecrow"); saveClock(); logScarecrow(); } }, 700); // after the hit lands
 }
 let backAt = 0, wasHere = true;

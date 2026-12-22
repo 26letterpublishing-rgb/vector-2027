@@ -7857,3 +7857,10 @@ Jason: "75, 80, 82, 87, 88/89, 42, and 69 are elaborate. Prevent those from show
 - *A player's own personal Milestones don't count toward the 18.
 - *The skull (#69) flies past the other PCs too, whatever their Milestone.
 - *The Newbie Room and Explore Features still play everything.
+
+## Simple, middle and elaborate hallucinations (2026-12-22)
+Jason, on my list of simple ones: "all of the fake phone problems should not be considered simple. neither should 71, the cat, or hurry up. Let's make it so non-simple hallucinations require at least 10 milestones or 6 sessions."
+- 59 simple (from the start), 21 in the middle (Milestone 10 or session 6, whichever comes first), 8 elaborate (*still session 3 and Milestone 18, both).
+- The middle: the fake phone problems (#24, 38, 44, 45, 46, 48, 50, 51, 61, 62, 70, 72), #71, the cat (#83), hurry up (#85), and #31, 54, 73, 77, 78, 79. The list: `MIDDLE` in engine/hallucinations.js.
+- *Session 6 counts from its Begin Session. *A player's own personal Milestones don't count. *One already waiting on a phone goes on waiting.
+- You feel the cosmos! (#81): "can be left unadjusted". Only its own rule (6 Insight unlocks, then a Milestone).

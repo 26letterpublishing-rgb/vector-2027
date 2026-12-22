@@ -1,7 +1,7 @@
 // Ghost Eyes hallucinations: the timing rules (engine/hallucinations.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, ELABORATE, tooEarly, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
+import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, ELABORATE, MIDDLE, tooEarly, GHOST_RULES, KINDS, KIND_LABELS, kindOf, kindPlays, WAKE_WAIT_MS } from "../public/js/engine/hallucinations.js";
 import { stayAwake, RETRY_MS } from "../public/js/ui/stayawake.js";
 
 const MIN = 60000;
@@ -215,7 +215,15 @@ test("the elaborate ones wait for session 3 and Milestone 18, both", async () =>
     for (const at of [undefined, { session: 3 }, { milestone: 18 }, { session: 2, milestone: 40 }, { session: 9, milestone: 17 }]) assert.equal(tooEarly(n, at), true);
     assert.equal(tooEarly(n, { session: 3, milestone: 18 }), false);
   }
-  assert.equal(tooEarly(81, { session: 1, milestone: 0 }), false); // the rest play from the start
+  // The ones in between: 10 Milestones or 6 sessions, either.
+  assert.equal(MIDDLE.length, 21);
+  assert.ok(MIDDLE.every((n) => !ELABORATE.includes(n) && kindOf(n)));
+  for (const n of MIDDLE) {
+    for (const at of [undefined, { session: 5, milestone: 9 }]) assert.equal(tooEarly(n, at), true);
+    for (const at of [{ session: 6 }, { milestone: 10 }]) assert.equal(tooEarly(n, at), false);
+  }
+  const simple = Object.values(KINDS).flat().filter((n) => !tooEarly(n)); // the simple ones play from the start (and #81, by its own rule)
+  assert.equal(simple.length, 60);
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   assert.match(s, /pickFresh\(H\.filter\(\(h\) => !h\.follows && !locked\(h\)\)/); // never picked
