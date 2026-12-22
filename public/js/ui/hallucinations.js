@@ -925,7 +925,7 @@ const H = [
   // #81 (Jason, 2026-12-21; approved on the cosmos previews): needs 6 Insights, then a Milestone without a real Insight card.
   { n: 81, name: "A fake Insight card, \"You feel the cosmos!\": 3 minutes of way too much information", fight: "out", ok: cosmosReady, run() { hold(playCosmos().catch((e) => console.warn("hallucination 81", e))); } },
   // #82 (Jason, 2026-12-21; approved on the Player 2 previews): "It should feel like someone else took over their game."
-  { n: 82, name: "Somebody else plays: Gary rolls up the screen and the character sheet; a king gives him a trophy", fight: "out", alone: true, ok: garyCan, run() { hold(playGary().catch((e) => console.warn("hallucination 82", e))); } },
+  { n: 82, name: "Somebody else plays: Gary rolls up the screen and the character sheet; a king gives him a trophy", fight: "out", ok: garyCan, run() { hold(playGary().catch((e) => console.warn("hallucination 82", e))); } },
   // #83 (Jason, 2026-12-21; approved on the black cat previews)
   { n: 83, name: "A black cat knocks things off the map (it can be petted)", fight: "out", alone: true, ok: catCan, run() { hold(playCat().catch((e) => console.warn("hallucination 83", e))); } },
   // #84 (Jason, 2026-12-21; approved on scanner-preview.html): police radio chatter until a fight starts or Settings
