@@ -76,7 +76,6 @@ import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
 import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, ghostPenalty, pickLeastSeen, seenFromClocks, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, tooEarly, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
-import { stayAwake } from "./stayawake.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -1651,8 +1650,6 @@ export function startHallucinations() {
   wireNoFlash();
   exploreDebug();
   combat.on(onCombatEvent);
-  // Jason, 2026-12-22: the screen stays on for a player with Ghost Eyes, in a real room.
-  const awake = stayAwake(() => ROOM && Boolean(me()) && hasGhostEyes(me()));
   let last = Date.now();
   setInterval(() => {
     const now = Date.now(), dt = now - last;
@@ -1684,6 +1681,6 @@ export function startHallucinations() {
       }
     }
     if (ensures.size) runEnsures();
-    try { awake(); checkInstall(); tickClock(); } catch (e) { console.warn("hallucination clock", e); }
+    try { checkInstall(); tickClock(); } catch (e) { console.warn("hallucination clock", e); }
   }, 250);
 }

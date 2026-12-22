@@ -257,6 +257,8 @@ test("the elaborate ones wait for session 4 or Milestone 20, either", async () =
 });
 
 test("the screen stays on: asked once, again after the page was hidden, let go when not wanted", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["js/menu.js", "js/main.js", "stream-overlay.html"]) assert.match(readFileSync(new URL(`../public/${f}`, import.meta.url), "utf8"), /^keepAwake\(\);/m); // every page
   const locks = []; let want = true, hidden = false, t = 0, refuse = false;
   const nav = { wakeLock: { request: async () => { if (refuse) throw new Error("no"); const l = { off: null, released: false, addEventListener: (_, f) => { l.off = f; }, release: async () => { l.released = true; l.off?.(); } }; locks.push(l); return l; } } };
   const step = stayAwake(() => want, { nav, hidden: () => hidden, now: () => t });
@@ -273,5 +275,9 @@ test("the screen stays on: asked once, again after the page was hidden, let go w
   assert.equal(locks.length, 2); // refused: not at once again
   t += RETRY_MS; await tick();
   assert.equal(locks.length, 3);
+  refuse = true; locks[2].off(); await tick(); refuse = false; await tick();
+  assert.equal(locks.length, 3);
+  step(true); await new Promise((r) => setTimeout(r)); // a tap asks at once
+  assert.equal(locks.length, 4);
   stayAwake(() => true, { nav: {}, hidden: () => false })(); // a phone that can't: nothing happens
 });

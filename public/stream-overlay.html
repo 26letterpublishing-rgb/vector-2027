@@ -165,6 +165,8 @@
 <div id="help">Sample players and sample rolls. For a real game add <b>?room=CODE</b>; add <b>&obs=1</b> for see-through camera boxes.</div>
 
 <script type="module">
+import { keepAwake } from "./js/ui/stayawake.js";
+keepAwake();
 import { PhysicalDiceRoller } from "./js/dice-roller.js";
 import { playRollReveal } from "./js/ui/rollreveal.js";
 import { resultKind, showResultText, RESULT_LENGTH } from "./js/ui/resulttext.js";

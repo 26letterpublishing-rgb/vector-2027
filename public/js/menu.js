@@ -5,6 +5,8 @@ import { openModal, showAttributeCard, createPlayerPopups, holdMessage, confirmB
 import { showEndCredits } from "./ui/endcredits.js";
 import { sound } from "./ui/sound.js";
 import "./ui/magnifier.js";
+import { keepAwake } from "./ui/stayawake.js";
+keepAwake(); // the screen stays on, everywhere in Vector
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature, resetTitleLooks } from "./ui/terminal.js";
 import { startTitleSong, stopTitleSong, TIMING as SONG_TIMING } from "./ui/titlesong.js";
 import { exploreOpen, watchSecretExplore } from "./ui/secretexplore.js";

@@ -15,6 +15,7 @@ import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, cata
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
 import { readStock, shopView } from "./engine/weaponlottery.js";
 import { extraLeft } from "./engine/extrastability.js";
+import { keepAwake } from "./ui/stayawake.js";
 import { openCartMart, cartMartOrderPlaced, cartMartPrimeDone, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
 import { blackMarketError, blackMarketRefresh, showCounterfeit, bmArtURL } from "./ui/blackmarket.js";
 // Black Market weapons: the roster keeps what a fight changed on a weapon.
@@ -100,6 +101,7 @@ import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone S
 import { topDamageKey, withHit } from "./engine/topdamage.js";
 import { syncDeathSaves, deathEvent } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
 import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
+keepAwake(); // the screen stays on, everywhere in Vector
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
