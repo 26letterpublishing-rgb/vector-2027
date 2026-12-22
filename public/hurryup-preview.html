@@ -2346,7 +2346,7 @@ body.noflash .kill-alarm { animation-duration: 1.6s; animation-iteration-count: 
     </section>
   </div>
 <div id="pvBar" hidden><span id="pvSay">Preview</span><button id="pvPause" type="button">❚❚ GM: Pause</button></div>
-<div id="pvIntro"><div><h1>THE STRESSFUL TURN</h1><p>"The table is sick of waiting for you to act." Pick any action on your first turn. On your next turn, don't pick anything for a while. Try the GM's Pause button at the top while it's going. Sound on.</p><button id="pvGo" type="button">Play it</button><label><input type="checkbox" id="pvCalm"> No flashing setting on</label></div></div>
+<div id="pvIntro"><div><h1>THE STRESSFUL TURN</h1><p>"The table is sick of waiting for you to act." Pick any action on your first turn. On your next turn, don't pick anything for a while. Try the GM's Pause button at the top while it's going. Sound on: a chime plays when you press Play. Turn 1 is quiet; the noise starts 2 seconds into turn 2.</p><button id="pvGo" type="button">Play it</button><label><input type="checkbox" id="pvCalm"> No flashing setting on</label></div></div>
 <script>
 const { hurryUp } = (() => {
 // Hallucination: "The table is sick of waiting for you to act" (Jason, 2026-12-21; preview hurryup-preview.html).
@@ -2667,7 +2667,17 @@ function setPause(on) {
 }
 $("#pvPause").addEventListener("click", () => setPause(!paused));
 async function play() {
-  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (!out) { out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination); } ctx.resume(); } catch (e) { ctx = null; }
+  // Like the app's sound.unlock(): "playback" so an iPhone's silent switch doesn't mute it, then one silent sound inside this tap.
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (!out) { out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination); }
+    const b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, 22050); b.connect(ctx.destination); b.start(0);
+    ctx.resume();
+    // A short chime, so you know right away that sound works.
+    const t = ctx.currentTime + 0.05;
+    for (const [f, d] of [[880, 0], [1320, 0.09]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "triangle"; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.35); o.connect(g).connect(out); o.start(t + d); o.stop(t + d + 0.4); }
+  } catch (e) { ctx = null; }
   $("#pvIntro").hidden = true; $("#pvBar").hidden = false; setPause(false);
   box().scrollIntoView({ block: "end" });
   h = hurryUp({ calm: $("#pvCalm").checked, audio: ctx ? { ctx, out } : null, paused: () => paused, seconds: () => (left > 0 ? left : null), row: () => $(".action-row") });
