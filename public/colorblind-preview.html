@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Preview: colors for red/green colorblind players</title>
+<title>Preview: Colorblind Options</title>
 <style>
   *{box-sizing:border-box;margin:0}
   body{min-height:100vh;background:#060b10;color:#dde6ee;font:16px/1.5 Consolas,ui-monospace,Menlo,monospace;padding:18px 14px;max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
@@ -11,9 +11,21 @@
   h2{font-size:13px;letter-spacing:2px;color:#9fb0bf}
   p{font-size:14px;color:#b9c6d2}
   .card{border:1px solid #22303d;border-radius:14px;background:#0b131b;padding:12px;display:flex;flex-direction:column;gap:9px}
-  .seg{display:flex;gap:6px;flex-wrap:wrap}
-  .seg button{flex:1 1 0;font:inherit;font-size:14px;color:#dde6ee;background:#111c26;border:1px solid #33475a;border-radius:10px;padding:10px 6px;cursor:pointer;min-width:0}
-  .seg button[aria-pressed=true]{background:#1d3347;border-color:#9fd3ff;color:#fff;font-weight:700}
+  .sim{display:flex;gap:6px}
+  .sim button{flex:1 1 0;font:inherit;font-size:13px;color:#dde6ee;background:#111c26;border:1px solid #33475a;border-radius:10px;padding:9px 4px;cursor:pointer;min-width:0}
+  .sim button[aria-pressed=true]{background:#1d3347;border-color:#9fd3ff;color:#fff;font-weight:700}
+  /* a copy of the app's Settings panel rows */
+  .panel{background:#07110b;border:1px solid #12261b;border-radius:12px;padding:4px 12px;font-size:13px;color:#d7f5e3}
+  .setting{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #12261b}
+  .setting:last-child{border-bottom:0}
+  .setting small{display:block;color:#9bb0a2;font-size:10.5px}
+  .setting>div:first-child{flex:1 1 auto;min-width:0}
+  .seg{display:inline-flex;flex:none;border:1px solid #1f3b2a;border-radius:999px;overflow:hidden}
+  .seg button{border:0;background:none;padding:4px 8px;color:#9bb0a2;font:inherit;font-size:11px}
+  .seg button.on{background:#10261a;color:#38ff9b}
+  .pick{flex:0 0 auto;max-width:150px;background:#0b1610;color:inherit;border:1px solid #12261b;border-radius:6px;padding:4px 6px;font:inherit;font-size:12px}
+  .dots{display:flex;gap:5px;margin-top:4px}
+  .dots i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 5px color-mix(in srgb,var(--c) 60%,transparent)}
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .at{border-radius:10px;padding:9px 6px;text-align:center;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,#0b131b)}
   .at b{display:block;font-size:20px;color:var(--c);text-shadow:0 0 8px color-mix(in srgb,var(--c) 55%,transparent)}
@@ -24,51 +36,67 @@
   .line{font-size:15px}
   .line .a{font-weight:800;text-shadow:0 0 6px currentColor}
   #view{display:flex;flex-direction:column;gap:14px}
-  #view.deut{filter:url(#deut)} #view.prot{filter:url(#prot)}
+  #view.prot{filter:url(#prot)} #view.deut{filter:url(#deut)} #view.trit{filter:url(#trit)}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- How the screen looks to someone with no working green (deuteranopia) or red (protanopia) cones (Machado 2009). -->
-  <filter id="deut" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0  0.280085 0.672501 0.047413 0 0  -0.011820 0.042940 0.968881 0 0  0 0 0 1 0"/></filter>
+  <!-- How the screen looks with no working red, green or blue cones (Machado 2009, full strength). -->
   <filter id="prot" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.099216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"/></filter>
+  <filter id="deut" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0  0.280085 0.672501 0.047413 0 0  -0.011820 0.042940 0.968881 0 0  0 0 0 1 0"/></filter>
+  <filter id="trit" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0  -0.078411 0.930809 0.147602 0 0  0.004733 0.691367 0.303900 0 0  0 0 0 1 0"/></filter>
 </svg>
-<h1>COLORBLIND COLORS</h1>
-<p>A setting on the player's Settings menu. It changes the Attribute colors (and the damage and Exertion dice) to a set that stays easy to tell apart for red/green colorblind players.</p>
+<h1>COLORBLIND OPTIONS</h1>
+<p>Pick an option in the Settings row below. The 8 dots show that option's Attribute colors.</p>
 <section class="card">
-  <h2>SETTING</h2>
-  <div class="seg" id="pal"><button type="button" data-v="normal" aria-pressed="true">Normal colors</button><button type="button" data-v="cb" aria-pressed="false">Colorblind colors</button></div>
   <h2>SEE IT THE WAY…</h2>
-  <div class="seg" id="sim"><button type="button" data-v="" aria-pressed="true">I see it</button><button type="button" data-v="deut" aria-pressed="false">Green-blind</button><button type="button" data-v="prot" aria-pressed="false">Red-blind</button></div>
-  <p id="note">Green-blind is the most common kind. Your friend can skip this row: he already sees it his way.</p>
+  <div class="sim" id="sim"><button type="button" data-v="" aria-pressed="true">I see it</button><button type="button" data-v="prot" aria-pressed="false">Red-blind</button><button type="button" data-v="deut" aria-pressed="false">Green-blind</button><button type="button" data-v="trit" aria-pressed="false">Blue-blind</button></div>
+  <p>Shows the page the way someone with that kind of colorblindness sees it. Your friend can skip this row.</p>
 </section>
 <div id="view">
+  <section class="card"><h2>IN SETTINGS</h2>
+    <div class="panel">
+      <div class="setting"><div>Dice colors<small>Dice match their Attribute. Damage red, Exertion gold.</small></div>
+        <div class="seg"><button type="button">off</button><button type="button" class="on">on</button></div></div>
+      <div class="setting"><div>Colorblind Options<div class="dots" id="dots"></div></div>
+        <select class="pick" id="mode" aria-label="Colorblind Options">
+          <option value="off">Off</option>
+          <option value="prot">Protanopia</option>
+          <option value="deut">Deuteranopia</option>
+          <option value="trit">Tritanopia</option>
+          <option value="all">All types</option>
+        </select></div>
+      <div class="setting"><div>Reduced effects<small>Calmer animations.</small></div>
+        <div class="seg"><button type="button" class="on">off</button><button type="button">on</button></div></div>
+    </div>
+  </section>
   <section class="card"><h2>ATTRIBUTES</h2><div class="grid" id="attrs"></div></section>
   <section class="card"><h2>DICE (DICE COLORS ON)</h2><div class="dice" id="dice"></div></section>
   <section class="card"><h2>IN TEXT</h2><p class="line" id="text"></p></section>
 </div>
+<section class="card"><h2>THE OPTIONS</h2>
+  <p><b>Protanopia</b>: reds look dark and close to greens (red-blind).<br><b>Deuteranopia</b>: greens and reds look alike (green-blind, the most common).<br><b>Tritanopia</b>: blues and yellows get mixed up (blue-blind, rare).<br><b>All types</b>: one set that works for all three, if you're not sure which you have.</p>
+</section>
 <script>
 var NAMES = { STR: "Strength", DEX: "Dexterity", HTH: "Health", WIL: "Willpower", INT: "Intellect", PER: "Perception", CHA: "Charisma", REA: "Reaction", NUL: "Null" };
-var NORMAL = { STR: "#ff6673", DEX: "#45d7ff", HTH: "#6de293", WIL: "#e09aff", INT: "#ad86ff", PER: "#f7d85b", CHA: "#ff82bd", REA: "#f3b75c", NUL: "#7dd3fc", DMG: "#ff3b4e", EXR: "#ffcf42" };
-// Picked so every pair stays apart for normal, green-blind and red-blind eyes, keeping each Attribute's hue where it could.
-var CB = { STR: "#dd5360", DEX: "#d3f6f7", HTH: "#6af9b5", WIL: "#a15afe", INT: "#9b8ceb", PER: "#edfb14", CHA: "#e568a8", REA: "#e8e882", NUL: "#85c9eb", DMG: "#e54f2d", EXR: "#e0ad15" };
-var pal = NORMAL;
+var SETS = {"off":{"STR":"#ff6673","DEX":"#45d7ff","HTH":"#6de293","WIL":"#e09aff","INT":"#ad86ff","PER":"#f7d85b","CHA":"#ff82bd","REA":"#f3b75c","NUL":"#7dd3fc","DMG":"#ff3b4e","EXR":"#ffcf42"},"prot":{"STR":"#f5a69f","DEX":"#a3c8fb","HTH":"#b8febc","WIL":"#c463c1","INT":"#c355f9","PER":"#e65e04","CHA":"#fd3b84","REA":"#f8c452","NUL":"#c5fcfe","DMG":"#f82b41","EXR":"#fef03a"},"deut":{"STR":"#db6659","DEX":"#2489cb","HTH":"#86f07c","WIL":"#d6a2fd","INT":"#e0d2f5","PER":"#e8f456","CHA":"#c86ca4","REA":"#f7f4d1","NUL":"#407dfb","DMG":"#fc799a","EXR":"#f17531"},"trit":{"STR":"#ee5e75","DEX":"#c5fcfc","HTH":"#3ae74f","WIL":"#b24ffd","INT":"#8b6cf2","PER":"#fbe006","CHA":"#fb76eb","REA":"#98b630","NUL":"#209bf9","DMG":"#fe2410","EXR":"#ae8241"},"all":{"STR":"#cd684d","DEX":"#bef3f9","HTH":"#35d99c","WIL":"#9e6ccb","INT":"#b3b9fe","PER":"#eaaa0f","CHA":"#f43e9e","REA":"#d5c168","NUL":"#017ff9","DMG":"#ec481e","EXR":"#ebfe6d"}};
+var pal = SETS.off;
+var EIGHT = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];
 function draw() {
-  var k, h = "", d = "";
+  var k, h = "", d = "", dots = "", i;
+  for (i = 0; i < EIGHT.length; i++) dots += '<i title="' + NAMES[EIGHT[i]] + '" style="--c:' + pal[EIGHT[i]] + '"></i>';
+  document.getElementById("dots").innerHTML = dots;
   for (k in NAMES) h += '<div class="at" style="--c:' + pal[k] + '"><b>' + k + '</b><small>' + NAMES[k] + '</small></div>';
   document.getElementById("attrs").innerHTML = h;
   var rolls = [["STR", 5], ["DEX", 3], ["HTH", 6], ["WIL", 2], ["INT", 4], ["PER", 1], ["CHA", 6], ["REA", 3], ["DMG", 8], ["EXR", 11]];
-  for (var i = 0; i < rolls.length; i++) d += '<div class="die" style="--c:' + pal[rolls[i][0]] + '"><i>' + rolls[i][1] + '</i>' + (rolls[i][0] === "DMG" ? "damage" : rolls[i][0] === "EXR" ? "Exertion" : rolls[i][0]) + '</div>';
+  for (i = 0; i < rolls.length; i++) d += '<div class="die" style="--c:' + pal[rolls[i][0]] + '"><i>' + rolls[i][1] + '</i>' + (rolls[i][0] === "DMG" ? "damage" : rolls[i][0] === "EXR" ? "Exertion" : rolls[i][0]) + '</div>';
   document.getElementById("dice").innerHTML = d;
   var a = function (x) { return '<span class="a" style="color:' + pal[x] + '">' + x + '</span>'; };
   document.getElementById("text").innerHTML = "Roll " + a("DEX") + " + Firearms to hit. They Dodge with " + a("REA") + ". Climbing uses " + a("STR") + " or " + a("HTH") + "; spotting the drone uses " + a("PER") + ". " + a("WIL") + ", " + a("INT") + ", " + a("CHA") + " and " + a("NUL") + " too.";
 }
-function seg(id, fn) {
-  var bs = document.querySelectorAll("#" + id + " button");
-  for (var i = 0; i < bs.length; i++) bs[i].onclick = function () { for (var j = 0; j < bs.length; j++) bs[j].setAttribute("aria-pressed", bs[j] === this ? "true" : "false"); fn(this.getAttribute("data-v")); };
-}
-seg("pal", function (v) { pal = v === "cb" ? CB : NORMAL; draw(); });
-seg("sim", function (v) { document.getElementById("view").className = v; });
+document.getElementById("mode").onchange = function () { pal = SETS[this.value]; draw(); };
+var bs = document.querySelectorAll("#sim button");
+for (var j = 0; j < bs.length; j++) bs[j].onclick = function () { for (var q = 0; q < bs.length; q++) bs[q].setAttribute("aria-pressed", bs[q] === this ? "true" : "false"); document.getElementById("view").className = this.getAttribute("data-v"); };
 draw();
 </script>
 </body>
