@@ -24,7 +24,7 @@
 <h1>POLICE SCANNER</h1>
 <section class="card">
   <h2>THE AUDIO</h2>
-  <p id="file">Using a stand-in sound: garbled radio chatter.</p>
+  <p id="file">Using: Police Radio Chatter (13 min 30 s).</p>
   <input type="file" id="pick" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac"><label class="pick" for="pick">Use my own audio file</label>
   <p>Your file stays on this device.</p>
 </section>
@@ -35,7 +35,7 @@
   <button id="combat" class="stop" disabled>Combat begins</button>
   <button id="settings" class="stop" disabled>Open Settings</button>
 </section>
-<p>In the app it would start by itself at a random moment and loop until one of those two things happens. It then plays for 4 more seconds, and breaks up into static at the end.</p>
+<p>In the app it would start by itself at a random moment, from a random point in the recording, and loop until one of those two things happens. It then plays for 4 more seconds, and breaks up into static at the end.</p>
 <script>
 const $ = (id) => document.getElementById(id);
 const LAST_S = 4;      // seconds it keeps playing after combat begins or Settings opens
@@ -77,10 +77,12 @@ function wire() {
 function hush() { for (const p of [input.gain, out.gain, loop.gain, noise.gain, wire.wet.gain, wire.line.delayTime]) p.cancelScheduledValues(0); }
 
 async function start() {
+  await ready;
   if (!ac) wire();
+  if (el.readyState < 1) await new Promise((ok) => el.addEventListener("loadedmetadata", ok, { once: true }));
   ac.resume();
   hush(); input.gain.value = 1; out.gain.value = VOLUME; loop.gain.value = 0; noise.gain.value = 0; wire.wet.gain.value = 0; wire.line.delayTime.value = 0.11;
-  try { el.currentTime = 0; await el.play(); } catch { $("state").textContent = "This browser can't play that file."; return; }
+  try { await ready; if (el.duration > 30) el.currentTime = Math.random() * (el.duration - 30); else el.currentTime = 0; await el.play(); } catch { $("state").textContent = "This browser can't play that file."; return; }
   run = { ending: false };
   $("state").textContent = "Playing. It loops until combat or Settings.";
   $("start").disabled = true; $("combat").disabled = $("settings").disabled = false;
@@ -101,14 +103,18 @@ function end(why) {
   endTimer = setTimeout(() => { el.pause(); hush(); out.gain.value = 0; loop.gain.value = 0; noise.gain.value = 0; run = null; $("state").textContent = "Silent."; $("start").disabled = false; }, LAST_S * 1000 + 60);
 }
 
-url = URL.createObjectURL(standIn());
+// the real recording (the phone copy carries it inside the page); the stand-in only if it can't load
+const SRC = "assets/hallucinations/police-scanner.m4a";
+let ready = fetch(SRC).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => { url = URL.createObjectURL(b); if (el) el.src = url; })
+  .catch(() => { url = URL.createObjectURL(standIn()); if (el) el.src = url; $("file").textContent = "Using a stand-in sound: garbled radio chatter."; });
+ready = ready.then(() => new Promise((ok) => { if (!el) return ok(); if (el.readyState >= 1) return ok(); el.addEventListener("loadedmetadata", ok, { once: true }); }));
 $("start").onclick = start;
 $("combat").onclick = () => end("Combat began.");
 $("settings").onclick = () => end("Settings opened.");
 $("pick").onchange = (e) => {
   const f = e.target.files[0]; if (!f) return; clearTimeout(endTimer);
   if (el) el.pause(); if (run) { run = null; $("start").disabled = false; $("combat").disabled = $("settings").disabled = true; $("state").textContent = "Silent."; }
-  URL.revokeObjectURL(url); url = URL.createObjectURL(f); if (el) el.src = url; $("file").textContent = `Using: ${f.name}`;
+  URL.revokeObjectURL(url); url = URL.createObjectURL(f); if (el) el.src = url; ready = Promise.resolve(); $("file").textContent = `Using: ${f.name}`;
 };
 </script>
 </body>
