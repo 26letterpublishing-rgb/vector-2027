@@ -46,8 +46,8 @@ export function netToolsHTML(ui, g, party) {
   }).join("");
   const waiting = net.queue.length ? `<p class="fine">${net.queue.length} task${net.queue.length === 1 ? "" : "s"} waiting to go out.</p>` : "";
   const tasks = `<section class="tool-card"><h2>Tasks right now</h2>${live}${waiting}
-      <div class="roster-actions"><button type="button" class="menu-btn small" data-nw-drop ${ready ? "" : "disabled"}>Drop a task now</button></div>
-      <small class="fine">Gives a random task to a player with room. Otherwise they arrive on their own: every 5 minutes of play time, a 50% chance for one player.</small>
+      <div class="roster-actions"><button type="button" class="menu-btn small" data-nw-drop>Drop a task now</button></div>
+      <small class="fine">Gives a random task to a player with room. Otherwise they arrive on their own: every 5 minutes of play time, each player has a 50% chance of one.</small>
     </section>`;
   const reqs = party.filter(({ c }) => c.netRequest).map(({ pid, c }) => {
     const r = c.netRequest;

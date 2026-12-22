@@ -7716,3 +7716,6 @@ Jason: "Please check the remaining hallucinations for potential issues with dice
 - A GM's check or a dice window that opens ends at once whatever covers the screen: #2, #4, #7, #10, #22, #31, #38, #42, #44, #46, #48, #50, #52, #61, #62, #70, #71, #72, #73, #75, #77, #80. The blue screen (#24) stays: covering your turn is its point.
 - A fight that starts clears the out-of-fight ones still up: #2, #4, #7, #10, #38, #42, #44, #46, #48, #61, #62; #21 and #40 also close Cart Mart if they opened it.
 - *One cut short isn't played again, except the wheel (#75) and the claw machine (#80) before they were over: their question mark comes back.
+
+## "Drop a task now" works with the example words (2026-12-21)
+Jason: "Shouldn't the default twenty campaign words work as well?" Yes: since 12-05 blank word boxes use the grey examples and "Drop a task now always works", but the button stayed greyed out until all 20 were filled in. Fixed: it always works. *The note under it now says each player has a 50% chance every 5 minutes (it still said "one player").
