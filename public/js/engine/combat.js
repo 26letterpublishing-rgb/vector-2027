@@ -1241,6 +1241,7 @@ export class Combat {
     }
     this.resetMechs();
     // Map objects: whole again, where the GM put them.
+    this.resetThrownObjects(); // Throw Object (engine/objectcombat.js)
     for (const o of s.objects || []) { for (const t of o.triangles) t.broken = false; delete o.destroyed; delete o.flat; delete o.primed; }
     if ((s.objects || []).length) this.objectsChanged();
     this.dronesReset(); // Drone Shepherd (engine/drones.js)
@@ -1905,6 +1906,7 @@ export class Combat {
     if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
     list = this.droneActions(unit, list); // Drone Shepherd (engine/drones.js)
     list.push(...this.objectActions(unit)); // Hit Object (engine/objectcombat.js)
+    list.push(...this.throwObjectActions(unit)); // Throw Object (engine/objectcombat.js)
     list.push(...BM.bmActions(this, unit)); // Black Market weapons: Purge Nanites
     // Counterattack's freeze: you can't move while time is frozen (Jason).
     if (this.state.freeze?.unitId === unit.id) return list.map((a) => (["move", "sprint", "mech-enter"].includes(a.id) ? { ...a, enabled: false, note: "time is frozen" } : a));
@@ -1946,6 +1948,7 @@ export class Combat {
     const unit = this.unit(unitId);
     if (isDroneAction(actionId)) return this.droneTiming(unit, actionId, opts); // Drone Shepherd (engine/drones.js)
     if (actionId === "hit-object") return this.objectAttackTiming(unit); // Hit Object (engine/objectcombat.js)
+    if (actionId === "throw-object") return this.grenadeTiming(unit, {}); // Throw Object (engine/objectcombat.js)
     if (actionId === "move" || actionId === "sprint" || actionId === "rocket-feet") {
       const feet = actionId === "rocket-feet";
       const plan = dest ? this.planMoveFor(unit, hexAt(this.board, dest), feet) : null;
@@ -2851,6 +2854,9 @@ export class Combat {
     } else if (isDroneAction(choice.id)) {
       const r = this.chooseDrone(unit, choice); // Drone Shepherd (engine/drones.js)
       if (!r.ok || r.free) return r;
+    } else if (choice.id === "throw-object") {
+      const r = this.chooseThrowObject(unit, choice); // Throw Object (engine/objectcombat.js)
+      if (!r.ok) return r;
     } else if (choice.id === "hit-object") {
       const r = this.chooseObjectAttack(unit, choice); // Hit Object (engine/objectcombat.js)
       if (!r.ok) return r;
@@ -3126,7 +3132,7 @@ export class Combat {
     const name = attacker.character.name;
     const a = attacker.action;
     const isGun = a?.id === "fire";
-    const verb = { rocket: "Rocket", "mech-rockets": "Triple Rockets", minigun: "Minigun burst", laser: "Laser Sword", slash: "Slash", tackle: "Tackle", detain: "Detain", disarm: "Disarm", "break-free": "Break Free" }[a?.id] || (isGun ? "Shot" : "Punch");
+    const verb = { "throw-object": "Throw", rocket: "Rocket", "mech-rockets": "Triple Rockets", minigun: "Minigun burst", laser: "Laser Sword", slash: "Slash", tackle: "Tackle", detain: "Detain", disarm: "Disarm", "break-free": "Break Free" }[a?.id] || (isGun ? "Shot" : "Punch");
     const finishMiss = (why) => {
       this.log(`${name} → ${verb} MISSES — ${why}.`, { kind: "miss", unitId: attackerId, detail: ["Full Recovery still applies."] });
       this.afterAttack(attacker, { advance: false });
@@ -3136,6 +3142,7 @@ export class Combat {
     if (emp) return finishMiss(emp);
     if (isDroneAction(a?.id)) return this.beginDroneAction(attacker, batchId, finishMiss); // Drone Shepherd (engine/drones.js)
     if (a?.id === "hit-object") return this.beginObjectAttack(attacker, batchId, finishMiss); // Hit Object (engine/objectcombat.js)
+    if (a?.id === "throw-object") return this.landThrownObject(attacker, finishMiss); // Throw Object (engine/objectcombat.js)
     // Mech: Triple Rockets (a hex, like Fire Rocket).
     if (a?.id === "mech-rockets") {
       const m = this.mechOf(attacker);

@@ -8,13 +8,23 @@
 // critical. *The damage rolls itself (as on a Drone): the weapon's dice × its Attribute, critical ×2; no phase
 // multiplier. Then the object's △ Triangles take it (engine/mapobjects.js): one hit at or above a Threshold breaks
 // one; break an explosive's last and it goes up at once.
-import { OBJECT_TYPES, OBJECT_TO_HIT, objectHexes, objectCenter, breakable } from "./mapobjects.js";
-import { hexCenter, hexDistance, headingDegrees } from "./hexgrid.js";
+import { OBJECT_TYPES, OBJECT_TO_HIT, objectHexes, objectCenter, breakable, objectAt } from "./mapobjects.js";
+import { hexCenter, hexDistance, headingDegrees, inBoard, sameHex } from "./hexgrid.js";
 import { lineOfSight, punchClear, levelGapOk, heightOf } from "./terrain.js";
 import { actionTiming, gunTiming, computeDamage, attributeRating, corePenalty, npcMultFor } from "./rules.js";
 import { damageSum } from "./dice.js";
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { ownsAbility } from "./abilities.js";
+
+// Throw Object (Jason, 2026-12-21): stand on a Chair, Crate or Propane Tank and throw it at a nearby hex.
+// Everyone on that hex takes the damage and can't Dodge (no To-Hit roll). A Chair or Crate is gone after it's
+// thrown; a Propane Tank lands on the hex (Jason: "they are NOT removed from the map").
+// *Up to 3 hexes, one you can see; a free hand; not while prone or in a Mech; Throw Grenade's timing; the dice
+// alone (no Attribute multiplier), the target's phase multiplier applies; a Propane Tank needs a hex with no object.
+export const THROW_OBJECT_RULES = {
+  range: 3,
+  kinds: { chair: { dice: 1, sides: 10 }, crate: { dice: 2, sides: 12 }, "propane-tank": { dice: 1, sides: 8, stays: true } },
+};
 
 const secondsOf = (t) => ({ preparation: t.preparation?.seconds ?? 0, execution: t.execution?.seconds ?? 0, recovery: t.recovery?.seconds ?? 0 });
 const fmt = (n) => Number(n).toFixed(2);
@@ -47,6 +57,90 @@ export const objectMethods = {
     if (w.mode === "gun") return gunTiming(c, w.g.weapon, { draw: !w.g.drawn });
     if (w.mode === "melee") return gunTiming(c, w.g.weapon, { draw: false });
     return actionTiming(c, "punch");
+  },
+  // The Chair, Crate or Propane Tank on their hex that they could throw, or null.
+  throwableObject(unit) {
+    if (!unit?.pos) return null;
+    const o = objectAt(this.state.objects || [], this.hexOf(unit));
+    return o && THROW_OBJECT_RULES.kinds[o.type] && !o.destroyed && !o.primed ? o : null;
+  },
+  // Can they throw it at that hex? { ok, error }.
+  throwObjectPlan(unit, hex) {
+    const o = this.throwableObject(unit);
+    if (!o) return { ok: false, error: "There's nothing on your hex to throw." };
+    const name = OBJECT_TYPES[o.type].name;
+    if (!hex || !inBoard(this.board, hex)) return { ok: false, error: "Tap a hex on the map." };
+    const d = hexDistance(this.hexOf(unit), hex);
+    if (d < 1) return { ok: false, error: `Throw the ${name} at another hex.` };
+    if (d > THROW_OBJECT_RULES.range) return { ok: false, error: `Too far: you can throw it up to ${THROW_OBJECT_RULES.range} hexes.` };
+    if (!lineOfSight(this.board, unit.pos, hexCenter(this.board, hex), this.state.openedDoors || {}).clear) return { ok: false, error: "You can't see that hex." };
+    if (THROW_OBJECT_RULES.kinds[o.type].stays && objectAt(this.state.objects || [], hex)) return { ok: false, error: `Something is already on that hex: the ${name} needs room to land.` };
+    return { ok: true, object: o };
+  },
+  throwObjectActions(unit) {
+    const o = this.throwableObject(unit);
+    if (!o || this.inMech(unit)) return [];
+    const hands = this.freeHands(unit) >= 1;
+    const note = unit.prone ? "stand up first" : !hands ? "hands full" : undefined;
+    const k = THROW_OBJECT_RULES.kinds[o.type];
+    return [{ id: "throw-object", label: `Throw ${OBJECT_TYPES[o.type].name}`, enabled: !note, note, objectId: o.id, range: THROW_OBJECT_RULES.range, dice: `${k.dice}d${k.sides}` }];
+  },
+  // choice: { id: "throw-object", targetHex }.
+  chooseThrowObject(unit, choice) {
+    const option = this.throwObjectActions(unit)[0];
+    if (!option) return { ok: false, error: "There's nothing on your hex to throw." };
+    if (!option.enabled) return { ok: false, error: `${option.label}: ${option.note}.` };
+    const plan = this.throwObjectPlan(unit, choice.targetHex);
+    if (!plan.ok) return plan;
+    const o = plan.object;
+    const hex = { col: choice.targetHex.col, row: choice.targetHex.row };
+    const timing = this.grenadeTiming(unit, {});
+    unit.facing = headingDegrees(unit.pos, hexCenter(this.board, hex));
+    unit.action = { id: "throw-object", objectId: o.id, targetHex: hex, timing: secondsOf(timing), detail: timing };
+    unit.atb = 0;
+    this.log(`${unit.character.name} → Throw ${OBJECT_TYPES[o.type].name} at a hex ${hexDistance(this.hexOf(unit), hex)} away`, { kind: "action", unitId: unit.id, detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`] });
+    return { ok: true };
+  },
+  // The end of Execution: it lands. No To-Hit and no Dodge; everyone on the hex takes one roll.
+  landThrownObject(attacker, finishMiss) {
+    const a = attacker.action;
+    const o = this.throwableObject(attacker);
+    if (!o || o.id !== a.objectId) return finishMiss("the object isn't on their hex any more");
+    const def = OBJECT_TYPES[o.type];
+    const k = THROW_OBJECT_RULES.kinds[o.type];
+    const plan = this.throwObjectPlan(attacker, a.targetHex);
+    if (!plan.ok) return finishMiss(plan.error.replace(/\.$/, "").toLowerCase());
+    const from = objectCenter(this.board, o);
+    const to = hexCenter(this.board, a.targetHex);
+    attacker.facing = headingDegrees(attacker.pos, to);
+    const results = Array.from({ length: k.dice }, () => 1 + Math.floor(this.rng() * k.sides));
+    const raw = damageSum(results);
+    // Off the map (Reset Combat puts it back), or onto the hex it was thrown at.
+    const s = this.state;
+    if (k.stays) { o.home ||= { ...o.hex }; o.hex = { ...a.targetHex }; }
+    else { o.home ||= { ...o.hex }; s.objects = s.objects.filter((x) => x !== o); (s.thrownObjects ||= []).push(o); }
+    this.objectsChanged();
+    this.emit({ type: "throw", attackerId: attacker.id, from: { ...attacker.pos }, to });
+    this.emit({ type: "object-thrown", objectId: o.id, look: o.type, from, to, stays: Boolean(k.stays) });
+    const hit = s.units.filter((u) => u !== attacker && !u.defeated && u.pos && !u.carriedBy && sameHex(this.hexOf(u), a.targetHex));
+    this.log(`${attacker.character.name} throws the ${def.name}: ${k.dice}d${k.sides} = ${results.join(" + ")}${results.length > 1 ? ` = ${raw}` : ""}${hit.length ? `, hitting ${hit.map((u) => u.character.name).join(", ")} (no Dodge)` : ", and hits nobody"}.`, { kind: hit.length ? "hit" : "miss", unitId: attacker.id });
+    const pf = { kind: "thrown-object", name: def.name, weapon: null, damageDice: results.map(() => k.sides), damageAttr: null };
+    for (const u of hit) {
+      if (u.defeated) continue;
+      const phase = this.effectivePhase(u);
+      const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase });
+      const r = this.dealDamage(attacker, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: `the thrown ${def.name}` });
+      if (!u.defeated && r?.reachedHp && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) this.interrupt(u);
+    }
+    this.afterAttack(attacker, { advance: false });
+    return false;
+  },
+  // Reset Combat: thrown Chairs and Crates come back, a thrown Propane Tank goes home.
+  resetThrownObjects() {
+    const s = this.state;
+    s.objects = [...(s.objects || []), ...(s.thrownObjects || [])];
+    s.thrownObjects = [];
+    for (const o of s.objects) if (o.home) { o.hex = o.home; delete o.home; }
   },
   // The action button (only when there is something on the map that can break).
   objectActions(unit) {

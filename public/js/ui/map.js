@@ -1295,10 +1295,12 @@ export class HexMap {
     const R = this.board.radius;
     const size = R * 0.8;
     const arc = Math.min(R * 2.6, Math.hypot(b.x - a.x, b.y - a.y) * 0.35 + R * 0.6); // how high it goes
+    const thrown = grenadeId.startsWith("object:") ? grenadeId.slice(7) : null; // Throw Object: a Chair, Crate or Propane Tank
     const art = catalogItem(grenadeId) ? grenadeId : "frag-grenade";
     const g = el("g", { class: "fx-lob" });
     const img = el("image", { x: (-size / 2).toFixed(1), y: (-size / 2).toFixed(1), width: size.toFixed(1), height: size.toFixed(1), preserveAspectRatio: "xMidYMid meet" });
-    groundPicture(art, catalogItem(art)?.colors?.[0], img);
+    if (thrown) img.setAttribute("href", `assets/objects/${thrown}.svg`);
+    else groundPicture(art, catalogItem(art)?.colors?.[0], img);
     const shadow = el("ellipse", { class: "fx-lob-shadow", rx: (size * 0.32).toFixed(1), ry: (size * 0.12).toFixed(1) });
     g.append(img);
     this.fxLayer.append(shadow, g);
