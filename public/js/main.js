@@ -1199,7 +1199,7 @@ function renderAimCallout() {
 // Throw Object's aim hint.
 function throwObjectAimText(unitId) {
   const a = combat.availableActions(unitId).find((x) => x.id === "throw-object");
-  return a ? `to throw it there (up to ${a.range} hexes, one you can see). Everyone on that hex takes ${a.dice} and can't Dodge.` : "to throw it there";
+  return a ? `to throw it there (up to ${a.range} hex${a.range === 1 ? "" : "es"}, one you can see). Everyone on that hex takes ${a.dice} and can't Dodge.` : "to throw it there";
 }
 
 // Hit Object's aim hint: what they'd hit with, and what they can reach.
@@ -1557,7 +1557,7 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
   if (app.sel.actionId === "tripod") hint = `<b>Tap Confirm</b> to set it up (it stays up while you're prone: +5 To-Hit with that gun).`;
   if (app.sel.actionId === "throw") hint = `<b>Tap a hex on the map</b> to throw a grenade at (up to ${actions.find((a) => a.id === "throw")?.range ?? "?"} hexes, one you can see). It arcs over people.`;
-  if (app.sel.actionId === "throw-object") { const a = actions.find((x) => x.id === "throw-object"); hint = `<b>Tap a hex on the map</b> to ${a ? a.label.replace(/^Throw /, "throw the ") : "throw it"} at (up to ${a?.range ?? "?"} hexes, one you can see). Everyone on that hex takes ${a?.dice ?? "the damage"}, no Dodge.`; }
+  if (app.sel.actionId === "throw-object") { const a = actions.find((x) => x.id === "throw-object"); hint = `<b>Tap a hex on the map</b> to ${a ? a.label.replace(/^Throw /, "throw the ") : "throw it"} at (up to ${a?.range ?? "?"} hex${a?.range === 1 ? "" : "es"}, one you can see). Everyone on that hex takes ${a?.dice ?? "the damage"}, no Dodge.`; }
   if (app.sel.actionId === "throw-back") hint = `<b>Tap a hex on the map</b> to throw the grenade back to (up to ${actions.find((a) => a.id === "throw-back")?.range ?? "?"} hexes). Hurry: the fuse is still burning.`;
   // Inside a Mech (Jason, 2026-11-29).
   const mech = combat.mechOf(unit);

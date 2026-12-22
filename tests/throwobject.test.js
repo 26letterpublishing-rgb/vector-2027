@@ -2,16 +2,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Combat } from "../public/js/engine/combat.js";
-import { makeDuelFighter } from "../public/js/engine/rules.js";
+import { makeDuelFighter, attributeRating } from "../public/js/engine/rules.js";
 import { createBoard } from "../public/js/engine/hexgrid.js";
 import { heightOf } from "../public/js/engine/terrain.js";
 
-function arena() {
+function arena({ op = { col: 4, row: 2 } } = {}) {
   const board = createBoard({ cols: 12, rows: 6 });
   const fighters = [makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 }), makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 4 })];
   const combat = new Combat({ board, fighters, rng: () => 0.99 });
   combat.place("john", { col: 2, row: 2 });
-  combat.place("op", { col: 4, row: 2 });
+  combat.place("op", op);
   return { combat, board };
 }
 // John throws at `hex`; run until it lands (OP keeps still).
@@ -42,12 +42,12 @@ test("only on a Chair, Crate or Propane Tank's hex", () => {
 });
 
 test("a thrown Crate hits everyone on the hex for 2d12 with no Dodge, and leaves the map", () => {
-  const { combat, board } = arena();
+  const { combat, board } = arena({ op: { col: 3, row: 2 } });
   const crate = combat.placeMapObject("crate", { col: 2, row: 2 });
   combat.begin();
   assert.equal(heightOf(board, { col: 2, row: 2 }), 1, "John stands on it");
   const hp = combat.unit("op").character.hp ?? null;
-  const chose = throwAt(combat, { col: 4, row: 2 });
+  const chose = throwAt(combat, { col: 3, row: 2 });
   assert.equal(chose?.ok, true, chose?.error);
   assert.equal(combat.mapObject(crate.id), null, "gone");
   assert.equal(heightOf(board, { col: 2, row: 2 }), 0);
@@ -63,11 +63,13 @@ test("a thrown Chair does 1d10; a Propane Tank does 1d8 and lands on the hex", (
   const a = arena();
   a.combat.placeMapObject("chair", { col: 2, row: 2 });
   a.combat.begin();
+  a.combat.unit("john").character.skills.Brawn = 10; // far enough for 2 hexes
   throwAt(a.combat, { col: 4, row: 2 });
   assert.ok(a.combat.state.log.some((l) => /throws the Chair: 1d10 = 10, hitting OP/.test(l.text)));
   const b = arena();
   const tank = b.combat.placeMapObject("propane-tank", { col: 2, row: 2 });
   b.combat.begin();
+  b.combat.unit("john").character.skills.Brawn = 10;
   throwAt(b.combat, { col: 4, row: 2 });
   assert.ok(b.combat.state.log.some((l) => /throws the Propane Tank: 1d8 = 8, hitting OP/.test(l.text)));
   assert.deepEqual(b.combat.mapObject(tank.id).hex, { col: 4, row: 2 }, "still on the map, where it landed");
@@ -76,13 +78,31 @@ test("a thrown Chair does 1d10; a Propane Tank does 1d8 and lands on the hex", (
   assert.deepEqual(b.combat.mapObject(tank.id).hex, { col: 2, row: 2 }, "Reset Combat puts it back");
 });
 
-test("range, sight and room to land", () => {
+test("range: a Crate 1 hex; a Chair or Propane Tank (STR + Brawn) ÷ 5, rounded up", () => {
+  const { combat } = arena();
+  const crate = combat.placeMapObject("crate", { col: 2, row: 2 });
+  combat.begin();
+  const john = combat.unit("john");
+  assert.equal(combat.throwObjectRange(john, crate), 1);
+  assert.match(combat.throwObjectPlan(john, { col: 4, row: 2 }).error, /throw the Crate 1 hex\./);
+  const str = attributeRating(john.character, "STR");
+  for (const [brawn, want] of [[0, Math.ceil(str / 5)], [10 - str, 2], [11 - str, 3]]) {
+    john.character.skills = { ...john.character.skills, Brawn: brawn };
+    assert.equal(combat.throwObjectRange(john, { type: "chair" }), want, `STR ${str} + Brawn ${brawn}`);
+    assert.equal(combat.throwObjectRange(john, { type: "propane-tank" }), want);
+  }
+  john.character.skills.Brawn = 6 - str; // STR + Brawn = 6, as in Jason's example: 2 hexes
+  assert.equal(combat.throwObjectRange(john, { type: "chair" }), 2);
+});
+
+test("sight and room to land", () => {
   const { combat } = arena();
   combat.placeMapObject("propane-tank", { col: 2, row: 2 });
   combat.placeMapObject("crate", { col: 3, row: 2 });
   combat.begin();
   const john = combat.unit("john");
-  assert.match(combat.throwObjectPlan(john, { col: 9, row: 2 }).error, /up to 3 hexes/);
+  john.character.skills = { ...john.character.skills, Brawn: 10 };
+  assert.match(combat.throwObjectPlan(john, { col: 9, row: 2 }).error, /Too far/);
   assert.match(combat.throwObjectPlan(john, { col: 2, row: 2 }).error, /another hex/);
   assert.match(combat.throwObjectPlan(john, { col: 3, row: 2 }).error, /room to land/);
   assert.equal(combat.throwObjectPlan(john, { col: 2, row: 3 }).ok, true);

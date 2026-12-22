@@ -11,7 +11,7 @@
 import { OBJECT_TYPES, OBJECT_TO_HIT, objectHexes, objectCenter, breakable, objectAt } from "./mapobjects.js";
 import { hexCenter, hexDistance, headingDegrees, inBoard, sameHex } from "./hexgrid.js";
 import { lineOfSight, punchClear, levelGapOk, heightOf } from "./terrain.js";
-import { actionTiming, gunTiming, computeDamage, attributeRating, corePenalty, npcMultFor } from "./rules.js";
+import { skillLevel, actionTiming, gunTiming, computeDamage, attributeRating, corePenalty, npcMultFor } from "./rules.js";
 import { damageSum } from "./dice.js";
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { ownsAbility } from "./abilities.js";
@@ -19,11 +19,12 @@ import { ownsAbility } from "./abilities.js";
 // Throw Object (Jason, 2026-12-21): stand on a Chair, Crate or Propane Tank and throw it at a nearby hex.
 // Everyone on that hex takes the damage and can't Dodge (no To-Hit roll). A Chair or Crate is gone after it's
 // thrown; a Propane Tank lands on the hex (Jason: "they are NOT removed from the map").
-// *Up to 3 hexes, one you can see; a free hand; not while prone or in a Mech; Throw Grenade's timing; the dice
+// Range (Jason, 2026-12-21): a Crate 1 hex; a Chair or Propane Tank (STR + Brawn) ÷ 5, rounded up ("if your STR
+// was 4 and your Brawn was 2, you could throw a Propane tank or chair two hexes"). *A hex you can see; a free hand; not while prone or in a Mech; Throw Grenade's timing; the dice
 // alone (no Attribute multiplier), the target's phase multiplier applies; a Propane Tank needs a hex with no object.
 export const THROW_OBJECT_RULES = {
-  range: 3,
-  kinds: { chair: { dice: 1, sides: 10 }, crate: { dice: 2, sides: 12 }, "propane-tank": { dice: 1, sides: 8, stays: true } },
+  strPer: 5, // (STR + Brawn) ÷ this, rounded up
+  kinds: { chair: { dice: 1, sides: 10 }, crate: { dice: 2, sides: 12, range: 1 }, "propane-tank": { dice: 1, sides: 8, stays: true } },
 };
 
 const secondsOf = (t) => ({ preparation: t.preparation?.seconds ?? 0, execution: t.execution?.seconds ?? 0, recovery: t.recovery?.seconds ?? 0 });
@@ -64,6 +65,13 @@ export const objectMethods = {
     const o = objectAt(this.state.objects || [], this.hexOf(unit));
     return o && THROW_OBJECT_RULES.kinds[o.type] && !o.destroyed && !o.primed ? o : null;
   },
+  // How far they can throw it (hexes).
+  throwObjectRange(unit, o) {
+    const k = THROW_OBJECT_RULES.kinds[o.type];
+    if (k.range) return k.range;
+    const c = unit.character;
+    return Math.max(1, Math.ceil((attributeRating(c, "STR") + skillLevel(c, "Brawn")) / THROW_OBJECT_RULES.strPer));
+  },
   // Can they throw it at that hex? { ok, error }.
   throwObjectPlan(unit, hex) {
     const o = this.throwableObject(unit);
@@ -72,7 +80,8 @@ export const objectMethods = {
     if (!hex || !inBoard(this.board, hex)) return { ok: false, error: "Tap a hex on the map." };
     const d = hexDistance(this.hexOf(unit), hex);
     if (d < 1) return { ok: false, error: `Throw the ${name} at another hex.` };
-    if (d > THROW_OBJECT_RULES.range) return { ok: false, error: `Too far: you can throw it up to ${THROW_OBJECT_RULES.range} hexes.` };
+    const range = this.throwObjectRange(unit, o);
+    if (d > range) return { ok: false, error: `Too far: you can throw the ${name} ${range} hex${range === 1 ? "" : "es"}.` };
     if (!lineOfSight(this.board, unit.pos, hexCenter(this.board, hex), this.state.openedDoors || {}).clear) return { ok: false, error: "You can't see that hex." };
     if (THROW_OBJECT_RULES.kinds[o.type].stays && objectAt(this.state.objects || [], hex)) return { ok: false, error: `Something is already on that hex: the ${name} needs room to land.` };
     return { ok: true, object: o };
@@ -83,7 +92,7 @@ export const objectMethods = {
     const hands = this.freeHands(unit) >= 1;
     const note = unit.prone ? "stand up first" : !hands ? "hands full" : undefined;
     const k = THROW_OBJECT_RULES.kinds[o.type];
-    return [{ id: "throw-object", label: `Throw ${OBJECT_TYPES[o.type].name}`, enabled: !note, note, objectId: o.id, range: THROW_OBJECT_RULES.range, dice: `${k.dice}d${k.sides}` }];
+    return [{ id: "throw-object", label: `Throw ${OBJECT_TYPES[o.type].name}`, enabled: !note, note, objectId: o.id, range: this.throwObjectRange(unit, o), dice: `${k.dice}d${k.sides}` }];
   },
   // choice: { id: "throw-object", targetHex }.
   chooseThrowObject(unit, choice) {

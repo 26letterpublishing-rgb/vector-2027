@@ -7795,7 +7795,7 @@ Jason: "Can you also remove the yellow arrows on the objects, like crates and ba
 ## Throw Object (2026-12-21)
 Jason: "Let's make a very simple "throw" action for chairs and crates only. If a character is on the same hex as one of those objects, they can throw it on a nearby hex. Characters that get objects thrown at them cannot dodge. The damage would be : Chair: 1D10. Crate: 2D12. After an object is thrown it is removed from the map." Then: "Actually let's allow propane tanks to be thrown as well, but they only deal 1D8 damage, and they are NOT removed from the map."
 - A fighter standing on a Chair, Crate or Propane Tank gets a "Throw Chair / Crate / Propane Tank" button. They tap it, then tap a hex. When it lands, everyone on that hex takes one roll (Chair 1d10, Crate 2d12, Propane Tank 1d8). There's no To-Hit and no Dodge. A Chair or Crate leaves the map; a Propane Tank lands on that hex and stays. Reset Combat puts them all back where the GM placed them. Code: `engine/objectcombat.js` (`THROW_OBJECT_RULES`).
-- *Range: up to 3 hexes, on a hex they can see (not their own hex).
+- Range (Jason, same day: "Crates are limited to 1 hex. Chairs and Propane tanks can be thrown further based off of STR+BRAWN/5 rounded up. So if your STR was 4 and your Brawn was 2, you could throw a Propane tank or chair two hexes."): a Crate 1 hex; a Chair or Propane Tank ⌈(STR + Brawn) ÷ 5⌉ hexes. *It must land on a hex they can see (not their own).
 - *It needs a free hand. They can't throw while prone or inside a Mech.
 - *Timing is the same as Throw Grenade (1.5 / 0.5 / 1.5 s before stats).
 - *Damage is the dice only, with no Attribute multiplier, like exploding objects. The target's phase multiplier still applies.
