@@ -105,7 +105,7 @@ const myUnitId = () => mySeat() || (previewCharacter && combat.state.units.find(
 const inFight = () => combat.state.status === "running";
 // Jason, 2026-12-21: dice come first. Something the player has to answer or watch: a GM's check (its window opens about a
 // second after it arrives), an open dice window, dice being rolled, a story video, the end credits, a death save.
-const playerNeeded = () => Boolean(document.querySelector(".vector-modal, .lore-layer, .ec")) || !($("diceRollShell")?.hidden ?? true) || Date.now() - (app.gmCallAt || 0) < 3000 || deathSceneShowing();
+const playerNeeded = () => Boolean(document.querySelector(".vector-modal, .lore-layer, .ec")) || !($("diceRollShell")?.hidden ?? true) || Date.now() - (app.gmCallAt || 0) < 3000 || deathSceneShowing() || document.body.classList.contains("gy") || Boolean(document.querySelector(".tb-layer"));
 // The out-of-fight ones that cover the screen leave for those, and for a fight that starts.
 const mustGo = () => inFight() || playerNeeded();
 // One that covers the screen and runs on its own time: run(signal) is told to stop when the player needs the screen.

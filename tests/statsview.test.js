@@ -13,15 +13,15 @@ const attrs = (dice, hidden = []) => Object.fromEntries(Object.keys(SKILLS).map(
 
 test("Skill rims: Melee counts for STR only, Firearms for PER only", () => {
   const max = Object.fromEntries(Object.keys(SKILLS).map((k) => [k, statSkills(k).length * 6]));
-  assert.deepEqual(max, { STR: 18, DEX: 24, HTH: 18, WIL: 6, INT: 60, PER: 24, CHA: 48, REA: 12 });
+  assert.deepEqual(max, { STR: 18, DEX: 24, HTH: 12, WIL: 12, INT: 60, PER: 24, CHA: 48, REA: 12 });
 });
 
 test("corners: hidden ones tell nothing, Null only once it's there, both parts may pass the rim", () => {
-  const c = { attributes: { ...attrs([10, 10, 10, 10], ["CHA"]), NUL: { dice: [4], visible: false } }, skills: { Athletics: 3, "Self-Control": 7, Deceive: 4, Melee: 2 } };
+  const c = { attributes: { ...attrs([10, 10, 10, 10], ["CHA"]), NUL: { dice: [4], visible: false } }, skills: { Athletics: 3, "Self-Control": 7, Resilience: 6, Deceive: 4, Melee: 2 } };
   const all = statCorners(c), of = (k) => all.find((x) => x.key === k);
   assert.equal(all.length, 8);
   assert.deepEqual(of("CHA"), { key: "CHA", hidden: true });
-  assert.deepEqual([of("HTH").level, of("HTH").max], [3, 18]);
+  assert.deepEqual([of("HTH").level, of("HTH").max], [3, 12]);
   assert.ok(of("WIL").skillPart > 1);
   assert.deepEqual([of("STR").level, of("DEX").level], [2, 0]);
   c.attributes.NUL.visible = true;

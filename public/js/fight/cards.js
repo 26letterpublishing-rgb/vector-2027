@@ -41,6 +41,7 @@ export function animationBusy() {
   return Boolean(app.animEndAt) && now - app.animEndAt < 1000;
 }
 export function runCardQueue() {
+  if (document.body.classList.contains("gy")) return; // the graveyard: no cards for the dead
   if (app.loreHold) return; // a Lore Video plays before any awards (Jason, 2026-12-12)
   if (app.tut && !app.tut.cardsFree) return; // the first-run tutorial lets them out at "Something new!"
   if (app.cardQueue.length && animationBusy()) { clearTimeout(app.cardRetry); app.cardRetry = setTimeout(runCardQueue, 300); return; }
@@ -140,7 +141,7 @@ export function checkRevealedAttributes(c) {
   if (!c?.attributes) return;
   const visible = Object.keys(c.attributes).filter((k) => c.attributes[k].visible);
   const start = c.startingSkills?.length ? startingRatings(c.startingSkills).ratings : null;
-  const startKeys = start ? Object.keys(start).filter((k) => start[k]) : null;
+  const startKeys = start ? Object.keys(start).filter((k) => start[k] && !c.attrVia?.[k]) : null;
   let seen = null;
   try { seen = JSON.parse(readSeen(c, "seenAttrs") || "null"); } catch { seen = null; }
   // A list that's missing this character's own starting Attributes belonged
@@ -162,7 +163,7 @@ export function checkRevealedAttributes(c) {
   for (const k of fresh) {
     app.attrQueued.add(`${c.id}:${k}`);
     // Null comes with Ghost Eyes (installed, or a Ghostwalker's own), not a check.
-    const via = k === "NUL" ? "Ghost Eyes" : "the GM's check";
+    const via = k === "NUL" ? "Ghost Eyes" : c.attrVia?.[k] || "the GM's check"; // (attrVia: a new Session, or Resilience's move to WIL)
     queueCard((done) => { markSeen(k); showAttributeCard(lobbyClient?.character || c, { key: k, unlocked: true, via }, via, done); });
   }
 }

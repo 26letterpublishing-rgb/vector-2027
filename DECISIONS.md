@@ -8113,3 +8113,17 @@ Jason, after seeing the numbers for 50%, 33%, 30%, and 25%: "33%", then "Let's d
 ## The GM takes 1 Exertion (Jason, 2026-12-23)
 Jason: "I need to give the GM an option to reduce a players current Exertion by 1." Party tab, under the HP tools: "Exertion 2 / 4" and a −1 Exertion button. Current Exertion only, never below 0; it works between fights and during one.
 - \*Between fights the player gets a short GM message ("You lose 1 Exertion (1 of 4 left)."); in a fight the fight history says it instead, so no popup covers the fight. \*Reset Combat gives it back, like everything else in the fight.
+
+## The graveyard (Jason, 2026-12-23)
+Jason approved "Death save preview" version 4 ("Add it"). On a player's phone a permanent death now goes: Game Over, a tombstone drops and their name and dates are chiseled in, then the graveyard is their main screen, with the party's other dead beside them. The tabs still open; the Network card is stamped DECEASED and its picture fades into the skull over 8 seconds, once, then stays. The red "Make a new character" asks first (Cancel is green), goes to the main menu, and rejoining the room starts a new character. It replaces the "X is gone" popup.
+- \*The GM's Permanently Kill between fights plays the tombstone without Game Over. \*Without a birthday and an age the stone says "Died" and the date. \*Graves are kept per room and go in campaign files. \*Reset Combat takes the graveyard away again. \*A dead player's phone gets no cards or hallucinations. \*A reload goes straight to the graveyard.
+
+## Resilience is a Willpower Skill (Jason, 2026-12-23)
+Jason: "Let's change Resilience to a WIL skill, and double check related abilities wording and mechanics." Its XP price, color, and place on the sheet follow Willpower, and learning it unlocks Willpower. What it does is unchanged: each level still cancels 1 point of the lost-Core penalty.
+- Tanky and Natural Square Armor still work the same and their words are still right. Both use the Threshold, so \*they stay Health Abilities, and \*they only come up once Health is unlocked (learning Resilience used to unlock it; without it they would do almost nothing).
+- \*A character who already had Resilience gets Willpower at Rating 1 if it was hidden, and keeps everything in Health.
+- \*In the backstory's Skill suggestions, Resilience moved to the Willpower list and Resist Death took its place under Health.
+
+## Odd Sessions unlock an Attribute (Jason, 2026-12-23)
+Jason: "each odd-numbered Session, besides session 1, unlocks a non-NUL hidden attribute at level 1. It will be good for players who are confused on what skills unlock attributes." Begin Session 3, 5, 7... unlocks one for every PC who still has one hidden; the usual card says "Unlocked by Session 3", and the GM sees who got what.
+- \*Which one is random. \*Setting the Session number back and beginning it again doesn't give a second one. \*The dead get none.

@@ -77,7 +77,7 @@ test("ATB color is validated and stored with its dark tint", () => {
 test("every Attribute has a definition and live effects", async () => {
   const { ATTRIBUTE_INFO, attributeCardData } = await import("../public/js/engine/attributeinfo.js");
   const { ATTRIBUTES } = await import("../public/js/engine/config.js");
-  const c = createCharacter({ name: "A", race: "Human", className: "Drone Shepherd", skills: ["Brawn", "Composure", "Resilience", "Self-Control"], id: "p" });
+  const c = createCharacter({ name: "A", race: "Human", className: "Drone Shepherd", skills: ["Brawn", "Athletics", "Composure", "Self-Control"], id: "p" });
   for (const key of ATTRIBUTES) {
     assert.ok(ATTRIBUTE_INFO[key], key);
     const card = attributeCardData(c, key);

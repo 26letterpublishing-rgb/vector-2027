@@ -804,8 +804,8 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
   const beginSessionNow = () => {
     const next = h.clock.session + 1;
     if (!confirm(`Begin Session ${next}? The play clock starts, every PC's Vector Score rises ${SESSION_RISE[0]}–${SESSION_RISE[1]}% and their Credit Score moves.`)) return;
-    const { drops } = h.beginSession();
-    say(`Session ${next} begins. ${Object.entries(drops).map(([name, d]) => `${name} +${d.drop}%, credit ${creditChangeText(d.credit)}`).join(", ")}`);
+    const { drops, unlocked } = h.beginSession();
+    say(`Session ${next} begins. ${Object.entries(drops).map(([name, d]) => `${name} +${d.drop}%, credit ${creditChangeText(d.credit)}`).join(", ")}${Object.entries(unlocked).map(([name, k]) => `. ${name} unlocks ${ATTRIBUTE_NAMES[k]}`).join("")}`);
   };
   root.querySelector("[data-clock-begin]")?.addEventListener("click", beginSessionNow);
   root.querySelector("[data-clock-toggle]")?.addEventListener("click", () => { h.toggleClock(); keepScroll(); });

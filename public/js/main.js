@@ -105,7 +105,8 @@ import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone S
 import { topDamageKey, withHit } from "./engine/topdamage.js";
 import { hasStatsView } from "./engine/statsview.js";
 import { drawStats, clearStats, chartLies } from "./ui/statsview.js";
-import { syncDeathSaves, deathEvent } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
+import { syncDeathSaves, deathEvent, scenePlaying } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
+import { syncGraveyard } from "./fight/graveyard.js"; // A dead character's screen
 import { checkAttributeAwards, checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 keepAwake(); // the screen stays on, everywhere in Vector
 
@@ -2827,7 +2828,7 @@ function waitingText() {
 
 function renderLogo() {
   if (!app.logoReady) return;
-  const w = waitingText();
+  const w = document.body.classList.contains("gy") ? null : waitingText(); // (the graveyard: just VECTOR)
   const key = w ? `${w.main}|${w.sub}` : "VECTOR";
   if (key === app.logoKey) return;
   const logo = $("logo");
@@ -2871,6 +2872,7 @@ function frame(now) {
     syncPrompts();
   }
   syncDeathSaves(); // Death saves (fight/deathsave.js)
+  if (guest && !WATCH_CODE) syncGraveyard(scenePlaying()); // the tombstone and the graveyard
   releaseEnd(); // the fight's Game Over waits for them (fight/fightmusic.js)
   renderRings(dt, show);
   map.forcedTilt = Boolean(show); // the map goes isometric for the damage show
@@ -2999,15 +3001,6 @@ function showJoinOverlay(message = "") {
 }
 function hideJoinOverlay() { $("joinOverlay").classList.add("hidden"); }
 
-// A permanently killed character: a notice (once per page load) with "Make a new character".
-function showDeceased(c) {
-  document.body.classList.add("deceased");
-  if (app.deceasedShown || document.querySelector(".modal-layer")) return;
-  app.deceasedShown = true;
-  confirmBox({ kicker: "DECEASED", title: `${c.name} is gone`, text: "The GM made this death permanent. You can still look over your sheet, or start again with a new character.", yes: "Make a new character", no: "View my sheet", color: "#ff5fa2",
-    onYes: () => { try { sessionStorage.removeItem("vector.wizard"); } catch { /* storage blocked */ } lobbyClient.startOver(); } });
-}
-
 // Nobody joins a fight during their first tour (Jason, 2026-12-23): the GM's computer hears when it's over. Also when
 // this phone has no tour to give (the page was closed part-way), so nobody is kept out for good.
 let tourTold = null;
@@ -3023,7 +3016,7 @@ export function tourOver() {
 function messagesWait() {
   let tour = false;
   try { tour = Boolean(sessionStorage.getItem("vector.tutorial")) && !(lobbyClient?.character && readSeen(lobbyClient.character, "introTutorial")); } catch { /* storage blocked */ }
-  return Boolean(app.tut) || tour || app.cardOpen || app.cardQueue.length > 0 || animationBusy() || Boolean(document.querySelector(".modal-layer, .tap-to-open, .lore-layer"));
+  return Boolean(app.tut) || tour || app.cardOpen || app.cardQueue.length > 0 || animationBusy() || Boolean(document.querySelector(".modal-layer, .tap-to-open, .lore-layer, .tb-layer"));
 }
 
 // ---- Lore Videos (Jason, 2026-12-12; engine/lorevideos.js) ----
@@ -3074,9 +3067,9 @@ async function startGuest(name) {
     onHeld: renderRoomChip,
     onLobby: () => {
       app.lobbyRoom = true;
-      if (!lobbyClient.character) { location.href = `./?join=${roomCode}`; return; } // no character yet: go make one
-      // The GM made a death permanent (2026-12-04): the sheet stays viewable; the player can start over.
-      if (lobbyClient.character.deceased) showDeceased(lobbyClient.character);
+      // No character yet: go make one. (The dead one was just left behind: the main menu first, Jason 2026-12-23.)
+      if (!lobbyClient.character) { location.href = app.leavingDead ? "./?left=1" : `./?join=${roomCode}`; return; }
+      if (lobbyClient.character.deceased) document.body.classList.add("deceased"); // (the graveyard: fight/graveyard.js)
       // Just made with the backstory questions: a second on the home screen,
       // then the starting Attributes' cards, then where the backstory lives.
       if (sessionStorage.getItem("vector.backstoryNote") || sessionStorage.getItem("vector.startCards")) {

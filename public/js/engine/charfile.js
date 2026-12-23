@@ -11,6 +11,7 @@ import { exertionMax } from "./rules.js";
 import { cleanRecord } from "./record.js";
 import { CYBERNETICS, GHOST_PENALTY, revealNull, giveGhostwalkerEyes } from "./cybernetics.js";
 import { cleanBackstory } from "./backstory.js";
+import { resilienceIsWil } from "./attrunlock.js";
 import { raceName, splitBrutal, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo, savedStrikes, BAN_LIMIT } from "./abilities.js";
@@ -240,7 +241,7 @@ export function cleanCharacter(raw) {
   if (raw.lazarusFusion) c.lazarusFusion = true;
   if (int(raw.thresholdMod, -99, 99, 0)) c.thresholdMod = int(raw.thresholdMod, -99, 99, 0);
   if (raw.coupon) c.coupon = true;
-  if (raw.deceased) { c.deceased = true; if (raw.diedHow) c.diedHow = text(raw.diedHow, 20); } // the dead stay dead (Jason, 2026-12-23)
+  if (raw.deceased) { c.deceased = true; if (raw.diedHow) c.diedHow = text(raw.diedHow, 20); if (/^\d{4}-\d{2}-\d{2}$/.test(raw.diedOn || "")) c.diedOn = raw.diedOn; } // the dead stay dead (Jason, 2026-12-23)
   if (int(raw.deathSaves, 0, 99, 0)) c.deathSaves = int(raw.deathSaves, 0, 99, 0);
   if (/^[\w-]{1,40}$/.test(raw.trueSprite || "")) c.trueSprite = raw.trueSprite; // Draco Prime: their own look
   // How often each Ability was passed on (Ban Hammer's extra balls): known ones only.
@@ -260,6 +261,7 @@ export function cleanCharacter(raw) {
   // Drone Shepherd: the flock (how many, how many broken) and the +1 Drone awards.
   const drones = cleanDrones(raw.drones); if (drones) c.drones = drones;
   const awards = cleanDroneAwards(raw.droneAwards); if (awards) c.droneAwards = awards;
+  resilienceIsWil(c); // Resilience is a Willpower Skill since 2026-12-23
   c.exertion.max = exertionMax(c);
   c.exertion.current = int(raw.exertion?.current, 0, c.exertion.max, c.exertion.max);
   return c;

@@ -167,8 +167,8 @@ const KID_SKILLS = {
 const JOB_SKILLS = {
   STR: ["Brawn", "Athletics", "Mechanics", "Vehicles"],
   DEX: ["Thievery", "Stealth", "Vehicles", "Mechanics"],
-  HTH: ["Athletics", "Resilience", "Brawn", "Medical"],
-  WIL: ["Self-Control", "Teaching", "Medical", "Psychology"],
+  HTH: ["Athletics", "Resist Death", "Brawn", "Medical"],
+  WIL: ["Self-Control", "Resilience", "Teaching", "Medical", "Psychology"],
   INT: ["Computers", "Technology", "Mathematics", "Mechanics", "Medical"],
   PER: ["Investigate", "Awareness", "Navigate", "Vehicles"],
   CHA: ["Persuade", "Deceive", "Teaching", "Gambling", "Animal Ken"],

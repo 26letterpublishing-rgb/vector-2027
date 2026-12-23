@@ -34,7 +34,9 @@ test("Ninja Abilities join the lottery with their Cybernetic, at Jason's ball co
   assert.equal(balls["cn:hurt-me-more"], 8);     // the Pain Editor
   assert.equal(balls["cn:heat-vision"], undefined); // no Targeting Eye
   assert.equal(balls["cn:blade-deflect"], 1);    // Melee 2
-  assert.ok(balls["cn:natural-square-armor"] >= 4);
+  assert.equal(balls["cn:natural-square-armor"], undefined); // no Threshold while Health is hidden
+  c.attributes.HTH.visible = true;
+  assert.ok(lottery(c).find((e) => e.id === "cn:natural-square-armor").balls >= 4);
   c.skills.Melee = 4;
   assert.equal(Object.fromEntries(lottery(c).map((e) => [e.id, e.balls]))["cn:blade-deflect"], 4);
   // Fixed balls don't fade once 4 Class Abilities are owned.

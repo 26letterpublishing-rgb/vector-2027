@@ -17,6 +17,7 @@ import { rerollCost, ownsAbility } from "../engine/abilities.js";
 import { diceRun } from "../ui/dicerun.js";
 import { forgetRoll } from "../ui/keptroll.js";
 import { gameOverSeen } from "./fightmusic.js";
+import { bury, tombLayer } from "./graveyard.js"; // the tombstone after Game Over (a player's phone)
 import * as scene from "../ui/deathscene.js";
 import { deathSaveTotal } from "../engine/deathsave.js";
 
@@ -117,12 +118,17 @@ async function playScene(unitId) {
       combat.rollDeathSave(unitId, run.throws());
       end = await outcome(unitId, run.throws());
       if (end === "lived") await scene.revive();
-      if (end === "died") await scene.gameOver(async (done) => {
-        gameOverSeen();
-        music.end("lose", { sound: true, card: true, onClose: done });
-        while (music.ending) await pause(300);
-        done(); // the fight ended under the card
-      });
+      if (end === "died") {
+        let black = null;
+        const over = (done) => { if (guest) black ||= tombLayer(); done(); };
+        await scene.gameOver(async (done) => {
+          gameOverSeen();
+          music.end("lose", { sound: true, card: true, onClose: () => over(done) });
+          while (music.ending) await pause(300);
+          over(done); // the fight ended under the card
+        });
+        if (black) await bury(black);
+      }
     }
   } catch (e) {
     if (e !== DROPPED) { console.error("death save scene", e); plain = unitId; }
@@ -130,6 +136,7 @@ async function playScene(unitId) {
     scene.abort();
   } finally { playing = null; app.sig = ""; }
 }
+export const scenePlaying = () => Boolean(playing);
 // Every frame: the slow glitch, then the scene.
 function syncScene(due) {
   if (playing) {

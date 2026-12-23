@@ -1084,8 +1084,8 @@ export const attributeKeys = (c) => (c?.attributes?.NUL ? [...ATTRIBUTES, NULL_A
 export const SKILLS = {
   STR: ["Brawn", "Break Free", "Melee"],
   DEX: ["Composure", "Disarm", "Firearms", "Melee", "Stealth", "Thievery"],
-  HTH: ["Athletics", "Resilience", "Resist Death"],
-  WIL: ["Self-Control"],
+  HTH: ["Athletics", "Resist Death"],
+  WIL: ["Resilience", "Self-Control"], // Resilience was Health until Jason, 2026-12-23
   INT: ["Computers", "Creativity", "Initiative", "Mathematics", "Mechanics", "Medical", "Navigate", "Ordnance", "Psychology", "Technology"],
   PER: ["Awareness", "Firearms", "Intuition", "Investigate"],
   CHA: ["Animal Ken", "Deceive", "Disguise", "Gambling", "Incognito", "Intimidate", "Persuade", "Teaching"],

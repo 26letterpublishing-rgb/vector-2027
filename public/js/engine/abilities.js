@@ -201,10 +201,11 @@ SKILL_ABILITIES["energy-2"] = {
   text: "Gain another +1 Max Exertion.",
 };
 // Tanky (Jason, 2026-12-15): half Resilience (rounded down) joins the half Health die in the Threshold
-// (rules.js tankyThreshold). In the draw from Resilience 2, where it first adds something.
+// (rules.js tankyThreshold). In the draw from Resilience 2, where it first adds something. Resilience is a Willpower
+// Skill since 2026-12-23; Tanky stays a Health Ability, as it raises the Threshold.
 SKILL_ABILITIES.tanky = {
   title: "Tanky", attr: "HTH", requires: {},
-  needs: (c) => skillLevel(c, "Resilience") >= 2, needsText: "Resilience 2",
+  needs: (c) => skillLevel(c, "Resilience") >= 2 && Boolean(c?.attributes?.HTH?.visible), needsText: "Resilience 2 and Health", // (no Threshold while Health is hidden)
   sources: [{ skill: "Resilience", balls: { 1: 2, 2: 4, 3: 6, 4: 8 } }, { rating: "WIL", balls: { 2: 1, 3: 2, 4: 3 } }],
   text: "Your Resilience raises your Threshold: the more Resilience, the more damage each mark soaks up.",
 };
@@ -976,7 +977,7 @@ export const ownedFromPool = (character, pool) => (character?.abilities || []).f
 // Any tier: its chain (`needs`) and Attribute Ratings (`rating`).
 export const heritageOpen = (character, e) => (e.tier !== "mid" || ownedFromPool(character, e.pool) >= MID_OPENS[e.pool])
   && [].concat(e.needs || []).every((id) => ownsAbility(character, id))
-  && (Object.entries(e.rating || {}).every(([a, r]) => attributeRating(character, a) >= r) || Boolean(e.orScore && vectorScoreOf(character) >= e.orScore))
+  && (Object.entries(e.rating || {}).every(([a, r]) => attributeRating(character, a) >= r && (r > 1 || character?.attributes?.[a]?.visible !== false)) || Boolean(e.orScore && vectorScoreOf(character) >= e.orScore))
   && Object.entries(e.skills || {}).every(([k, r]) => skillLevel(character, k) >= r)
   && (!e.ownClass || ownedFromPool(character, e.pool) >= e.ownClass)
   && (!e.cyber || e.cyber.some((id) => cyberCount(character, id) > 0)); // Cyborg Ninja: a Cybernetic installed first

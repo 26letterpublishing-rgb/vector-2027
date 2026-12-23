@@ -6,7 +6,8 @@ import { applyGear, undoGear } from "../engine/fightgear.js";
 import { mergeTricks } from "../engine/dicetricks.js";
 import { recordFight, tallyKey } from "../engine/record.js";
 import { mergeMassUses } from "../engine/chaostricks.js";
-import { ENCOUNTER, combat, guest, host, playerViewOf, readRoster, writeRoster } from "../main.js";
+import { markDeath } from "../engine/graves.js";
+import { ENCOUNTER, combat, guest, host, playClock, playerViewOf, readRoster, writeRoster } from "../main.js";
 
 // Is the roster's character still the one who was seated? (A player whose character died can make a new one mid-fight:
 // it must never get the dead one's results.)
@@ -25,6 +26,8 @@ export function copyVitals(rc, c) {
   if (c.criticalMassUses) rc.criticalMassUses = mergeMassUses(rc.criticalMassUses, c.criticalMassUses); // Critical Mass: uses this session
   if (c.hp) rc.hp = { ...c.hp }; // HP and Exertion carry over to the next fight
   if (rc.exertion && c.exertion) rc.exertion.current = c.exertion.current;
+  // Dead at once, so "Make a new character" works while the fight goes on (Reset Combat undoes it, below).
+  if (c.deceased) { rc.deceased = true; if (c.diedHow) rc.diedHow = c.diedHow; markDeath(rc, playClock); }
 }
 // Takedowns, hits and criticals of this fight (safe to call again and again).
 export const syncRecord = (rc, c) => recordFight(rc, combat.state.tally?.[tallyKey(c)], ENCOUNTER.fight || 0);
@@ -46,7 +49,7 @@ export function syncVitals({ reset = false } = {}) {
       if (!c.reverenceUnlocked) delete rc.reverenceUnlocked;
       for (const k of ["practiceRollSpent", "diceTricks", "criticalMassUses"]) if (c[k]) rc[k] = JSON.parse(JSON.stringify(c[k])); else delete rc[k];
     }
-    if (reset) { if (c.deceased) rc.deceased = true; else { delete rc.deceased; delete rc.diedHow; } } // Reset Combat undoes a death, the GM's too
+    if (reset) { if (c.deceased) rc.deceased = true; else { delete rc.deceased; delete rc.diedHow; delete rc.diedOn; } } // Reset Combat undoes a death, the GM's too
   }
   if (JSON.stringify(roster) !== before) writeRoster(roster);
 }

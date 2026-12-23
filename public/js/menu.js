@@ -292,7 +292,7 @@ function titleHTML() {
     : hosting
     ? `<button class="term-opt resume" data-go="resume-gm" type="button">&gt; RETURN TO ROOM ${escapeHtml(hosting.code)}</button>`
     : joined
-      ? `<button class="term-opt resume" data-go="resume-player" type="button">&gt; REJOIN ${escapeHtml(joined.code)} AS ${escapeHtml(joined.name.toUpperCase())}</button>`
+      ? `<button class="term-opt resume" data-go="resume-player" type="button">&gt; REJOIN ${ui.leftDead ? `ROOM ${escapeHtml(joined.code)}` : `${escapeHtml(joined.code)} AS ${escapeHtml(joined.name.toUpperCase())}`}</button>`
       : party
         ? `<button class="term-opt resume" data-go="reopen-gm" data-code="${escapeHtml(last.code)}" type="button">&gt; REOPEN ROOM ${escapeHtml(last.code)}</button>`
         : "";
@@ -1288,6 +1288,10 @@ else if (joinParam) {
   const name = tabPlayerName();
   if (name) join(joinParam, name);
   else go("join");
+} else if (params.get("left") && savedJoin()) { // a dead character left behind (fight/graveyard.js): the menu, with Rejoin Room on it
+  history.replaceState(null, "", "./");
+  ui.leftDead = true;
+  go("title");
 } else if (LobbyHost.saved()) hostGame();          // GM refreshed the page
 else if (savedJoin()) {
   const s = savedJoin();

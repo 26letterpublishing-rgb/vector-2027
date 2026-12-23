@@ -25,6 +25,7 @@ import { setCustomStrikes } from "./actionwindows.js";
 import { DAMAGE_PREVIEWS, animTabAllowed, animationsHTML, bindAnimations, demoNetwork, previewDamage } from "./animtab.js";
 import { changeArmor, changeAttachment, equipmentHTML, openShop, openBlackMarketFor, repairGear, sellGear, useItemFor, mandelaFor, giveAway, courierAct } from "./equipment.js";
 import { openShapeshift } from "./shapeshift.js"; // Draco Prime
+import { stampDead } from "./graveyard.js"; // a dead character's Network card
 import { viewerTier, vitalsHTML } from "./vitals.js";
 import { priceFx } from "./formulas.js";
 import { poolGrowth } from "../engine/abilitypool.js";
@@ -345,6 +346,7 @@ export function renderSheet() {
     if (who) openVendingMachine({ character: who, pool: lottery(who) });
   }));
   startProfileFx($("sheetBody"));
+  if (tab === "network" && guest) stampDead($("sheetBody"), c); // a dead character's card
   for (const btn of $("sheetBody").querySelectorAll("[data-dmg-preview]")) {
     btn.addEventListener("click", () => previewDamage(sheetUnit(), DAMAGE_PREVIEWS[Number(btn.dataset.dmgPreview)]));
   }

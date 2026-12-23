@@ -1,0 +1,27 @@
+/* A dead character's screen (fight/graveyard.js; Jason, 2026-12-23) */
+#gyCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+body.gy { background: #050c0b; }
+body.gy::before, body.gy::after { display: none; }
+body.gy > .app { position: relative; z-index: 1; pointer-events: none; background: none; }
+body.gy > .app button { pointer-events: auto; }
+body.gy > .app > :not(header):not(.viewbar):not(.corner) { display: none !important; }
+body.gy .viewbar .pills { visibility: hidden; }
+body.gy .viewbar .clock:not(.play-clock) { display: none; }
+body.gy .app .corner { background: none; border-color: transparent; }
+body.gy #deathStrip, body.gy .use-cards, body.gy .dmg-layer { display: none !important; }
+#gyNew { position: fixed; z-index: 3; left: 50%; translate: -50% 0; bottom: calc(18px + env(safe-area-inset-bottom)); min-height: 48px; padding: 12px 22px; white-space: nowrap;
+  font: 700 16px/1.2 var(--mono, ui-monospace, Consolas, monospace); color: #fff; background: #a3121c; border: 1px solid #ff4a55; border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .6); cursor: pointer; }
+#gyNew:hover, #gyNew:focus-visible { background: #c91a26; }
+#gyNew:disabled { opacity: .6; cursor: default; }
+body.gy-wait > :not(canvas):not(.tb-layer):not(.modal-layer) { visibility: hidden; }
+.tb-layer { position: fixed; inset: 0; z-index: 2400; background: #000; overflow: hidden; }
+.gy-read { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(2, 6, 5, .82); animation: gyin .25s ease-out; cursor: pointer; }
+@keyframes gyin { from { opacity: 0; } }
+/* The Network card: the picture becomes the skull, resting on the frame like the portraits (its own bottom 10% is empty). */
+.np-sil:has(.np-skull) { position: relative; }
+.np-skull { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; transform: translateY(10%); image-rendering: pixelated; animation: npskull var(--skull-time, 8s) linear var(--at, 0s) both; }
+.np-sil:has(.np-skull) > :not(.np-skull) { animation: npskull var(--skull-time, 8s) linear var(--at, 0s) reverse both; }
+@keyframes npskull { from { opacity: 0; } to { opacity: 1; } }
+.np-stamp { position: absolute; inset: 0; display: grid; place-items: start center; padding-top: 104px; pointer-events: none; z-index: 3; }
+.np-stamp span { font: 900 clamp(30px, 10.2vw, 46px)/1 "Arial Black", Impact, sans-serif; letter-spacing: .05em; color: #e0283a; padding: 7px 12px 8px; border: 5px solid; border-radius: 8px; outline: 2px solid #e0283a; outline-offset: 3px; rotate: -15deg; opacity: .88; -webkit-mask: var(--grit); mask: var(--grit); --grit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='4' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 6.1'/%3E%3C/filter%3E%3Crect width='260' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.np-stamp.slam span { animation: gystamp .42s cubic-bezier(.5,0,.9,.6) both; } @keyframes gystamp { 0% { scale: 3.4; opacity: 0; } 78% { scale: .93; opacity: 1; } 100% { scale: 1; } }

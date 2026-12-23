@@ -20,6 +20,7 @@ import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter,
 import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
 import { ATTRIBUTES, EVERY_SKILL, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
+import { unlockForSession, resilienceIsWil } from "../engine/attrunlock.js";
 import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax, growExertion } from "../engine/rules.js";
 import { buy, addBigDice } from "../engine/advancement.js";
 import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
@@ -99,6 +100,7 @@ export const REQUEST_ACTIONS = {
 import { runFetch, listNames } from "../engine/couriertricks.js"; // Drone Shepherd: Fetch
 import { addRecord } from "../engine/record.js";
 import { topDamageKey, cleanTopDamage } from "../engine/topdamage.js";
+import { gravesKey, cleanGraves, addGrave, graveOf, markDeath } from "../engine/graves.js"; // the party's dead (the graveyard)
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionRise, upgradeNetwork, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -246,11 +248,14 @@ export class LobbyHost {
   beginSession() {
     const session = beginSession(this.clock);
     this.releaseLore("begin");
+    // Every odd Session but the first unlocks a hidden Attribute for everyone (Jason, 2026-12-23; engine/attrunlock.js).
+    const unlocked = {};
+    for (const c of Object.values(this.characters)) { const key = unlockForSession(c, session); if (key) unlocked[c.name] = key; }
     const drops = this.newSession();
     // A session passed: Insight layers the characters' INT has reached open up (Jason, 2026-12-11).
     for (const c of Object.values(this.characters)) passInsightGate(c);
     this.saveClock();
-    return { session, drops };
+    return { session, drops, unlocked };
   }
 
   // Set the session number back (Jason, 2026-12-14: for a session begun by mistake). Only the number changes;
@@ -1034,7 +1039,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey, gravesKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -1085,6 +1090,7 @@ export class LobbyHost {
       if (c.className) c.className = upgradeClassName(c.className); // "Class 3" → "Trace Eraser"
       refreshArmorStats(c); // rebalanced armor: owned pieces get the new numbers
       if (c.skills?.Poise != null) c.skills = upgradeSkills(c.skills); // Poise levels → Composure
+      resilienceIsWil(c); // Resilience is a Willpower Skill now
       if (c.startingSkills?.includes("Poise")) c.startingSkills = c.startingSkills.map(upgradeSkillName);
     }
   }
@@ -1100,6 +1106,15 @@ export class LobbyHost {
   // The campaign's highest damage and who dealt it (engine/topdamage.js; the GM's fight screen writes it).
   get topDamage() { try { return cleanTopDamage(JSON.parse(localStorage.getItem(topDamageKey(this.code)) || "null")); } catch { return null; } }
   set topDamage(v) { try { const t = cleanTopDamage(v); if (t) localStorage.setItem(topDamageKey(this.code), JSON.stringify(t)); else localStorage.removeItem(topDamageKey(this.code)); } catch { /* storage blocked */ } }
+  // The graveyard (engine/graves.js): dead characters whose players have moved on. Everyone dead = these + the dead still here.
+  get graves() { try { return cleanGraves(JSON.parse(localStorage.getItem(gravesKey(this.code)) || "[]")); } catch { return []; } }
+  set graves(list) { try { const l = cleanGraves(list); if (l.length) localStorage.setItem(gravesKey(this.code), JSON.stringify(l)); else localStorage.removeItem(gravesKey(this.code)); } catch { /* storage full or blocked */ } }
+  buryIfDead(c) { if (!c?.deceased) return; markDeath(c, this.clock); this.graves = addGrave(this.graves, graveOf(c, this.clock?.startDate)); }
+  allGraves() {
+    let list = this.graves;
+    for (const c of Object.values(this.characters)) if (c?.deceased) list = addGrave(list, graveOf(c, this.clock?.startDate));
+    return list;
+  }
   get milestones() { return Number(localStorage.getItem(this.milestoneKey)) || 0; }
 
   milestoneComplete(rng = Math.random) {
@@ -1318,7 +1333,7 @@ export class LobbyHost {
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net, lore: this.lore, topDamage: this.topDamage, bmRoom: this.bmRoom };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net, lore: this.lore, topDamage: this.topDamage, graves: this.graves, bmRoom: this.bmRoom };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -1340,6 +1355,7 @@ export class LobbyHost {
     this.clock = { ...campaign.clock, runningSince: null };
     this.lore = campaign.lore;
     this.topDamage = campaign.topDamage;
+    this.graves = campaign.graves || [];
     if (campaign.bmRoom) { this._bmRoom = campaign.bmRoom; this._bmRoomCode = this.code; this.saveBmRoom(); } // once-per-session limits count by its session
     this.rescueInbox();
     this.saveClock(); // also delivers anything due, tells the players and redraws
@@ -1648,6 +1664,7 @@ export class LobbyHost {
     const request = this.loadRequests[playerId];
     if (!request) return;
     this.forgetLoad(playerId);
+    this.buryIfDead(this.characters[playerId]);
     const c = this.setCharacter(playerId, request.character, { keepNetwork: true });
     this.send({ type: "load-done", ok: Boolean(c), text: c ? `The GM accepted ${c.name}.` : "That file couldn't be loaded." }, playerId);
   }
@@ -1663,6 +1680,7 @@ export class LobbyHost {
   // GM tool: let this player make a new character (deletes the current one).
   deleteCharacter(playerId) {
     const before = this.characters[playerId];
+    this.buryIfDead(before);
     delete this.characters[playerId];
     this.forgetBusiness(playerId, before);
     this.save();
@@ -2081,11 +2099,12 @@ export class LobbyHost {
     this.noteNullUnlocks();
     this.noteAttributeAwards();
     this.checkBlackMarket();
+    for (const c of Object.values(this.characters)) if (c?.deceased && !c.diedOn) { markDeath(c, this.clock); this.save(); }
     // Players' devices never receive Network ratings that haven't bled through yet.
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
     // Numbered, so an older one that arrives late is ignored (LobbyGuest).
     this.boot ||= `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    this.send({ type: "lobby", boot: this.boot, seq: (this.seq = (this.seq || 0) + 1), fight: Boolean(this.embedded), players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore, newbie: this.newbie || undefined }, to);
+    this.send({ type: "lobby", boot: this.boot, seq: (this.seq = (this.seq || 0) + 1), fight: Boolean(this.embedded), players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore, graves: this.allGraves(), newbie: this.newbie || undefined }, to);
   }
 }
 
@@ -2251,7 +2270,7 @@ export class LobbyGuest {
   // can't be reached). Kept per room and player; shown until the GM's computer sends the real one.
   get cacheKey() { return `vector.guestLobby.${this.code}.${this.playerId}`; }
   saveCache() {
-    try { localStorage.setItem(this.cacheKey, JSON.stringify({ players: this.players, characters: this.characters, setup: this.setup || null, at: Date.now() })); } catch { /* storage full or blocked */ }
+    try { localStorage.setItem(this.cacheKey, JSON.stringify({ players: this.players, characters: this.characters, setup: this.setup || null, graves: this.graves || [], at: Date.now() })); } catch { /* storage full or blocked */ }
   }
   // Call once the page is ready: true if a saved copy was used (it then fires onLobby).
   restoreCache() {
@@ -2262,6 +2281,7 @@ export class LobbyGuest {
     this.players = Array.isArray(saved.players) ? saved.players : [];
     this.characters = saved.characters && typeof saved.characters === "object" ? saved.characters : {};
     this.setup = saved.setup || null;
+    this.graves = cleanGraves(saved.graves);
     this.handlers.onLobby?.();
     return true;
   }
@@ -2351,6 +2371,7 @@ export class LobbyGuest {
       this.onHeld?.();
       this.pump();
       this.setup = msg.setup || null;
+      this.graves = cleanGraves(msg.graves); // the graveyard's stones
       this.lore = msg.lore || null; // Lore Videos: the setting and what has played
       this.newbie = Boolean(msg.newbie); // the Newbie Room (hallucination testing)
       this.saveCache();
