@@ -80,6 +80,8 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   const list = (items, empty) => (items.length ? `<ul>${items.map((t) => `<li>${t}</li>`).join("")}</ul>` : `<p class="empty">${empty}</p>`);
   const items = (c.items || []).map((i) => `${escapeHtml(i.name)}${i.amount > 1 ? ` ×${i.amount}` : ""}`);
   const abilities = (c.abilities || []).map((a) => `${escapeHtml(a.name)}${a.milestone ? ` <small>(milestone ${a.milestone})</small>` : ""}`);
+  // Long lists: the first ones on side 1, the rest on side 2 above the notes.
+  const SIDE_1 = 14, more = abilities.length > SIDE_1 || items.length > SIDE_1;
   const skillRows = skills.map(([s, l]) => `<div class="skill"><span>${escapeHtml(s)}</span><b>${l}</b></div>`).join("");
   // Blank lines to pencil in new Skills; long lists switch to 3 tighter columns.
   const spareSkills = Array.from({ length: Math.max(0, (skills.length > 20 ? 0 : 14) - skills.length) + (skills.length > 20 ? 0 : 4) }, () => `<div class="skill spare"><span></span><b></b></div>`).join("");
@@ -132,13 +134,13 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .attr-rating span { font-size: 6pt; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #6b6670; }
   .attr-rating b { font-size: 20pt; line-height: 1; min-width: .36in; }
   .grid2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: .12in; min-height: 0; flex: 1; }
-  .marks { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 6px; }
+  .marks { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 4px; }
   .mark-s { width: 15px; height: 15px; border: 2px solid #15121a; border-radius: 50%; position: relative; }
   .mark-c { width: 15px; height: 15px; border: 2px solid #15121a; border-radius: 2px; position: relative; }
   .mark-c::before, .mark-c::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 1.6px; background: #15121a; opacity: .35; }
   .mark-c::before { transform: translate(-50%, -50%) rotate(45deg); } .mark-c::after { transform: translate(-50%, -50%) rotate(-45deg); }
   .lost { background: #15121a; } .lost::before, .lost::after { background: #fff; opacity: 1; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px 10px; }
   .stat { border-bottom: 1px solid #ccc; padding-bottom: 2px; }
   .stat b { display: block; font-size: 12pt; }
   .stat small { display: block; font-size: 6.5pt; color: #6b6670; }
@@ -161,7 +163,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .lists h3 { margin: 0 0 2px; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: #6b6670; }
   .lists ul { margin: 0; padding-left: 14px; }
   .lists.many { font-size: 7pt; line-height: 1.15; } .lists.many ul { columns: 2; column-gap: 12px; padding-left: 10px; }
-  .lists.packed { font-size: 5.5pt; line-height: 1.1; } .lists.packed ul { columns: 3; column-gap: 8px; padding-left: 7px; } .empty { margin: 0; color: #8a8590; font-style: italic; }
+  .lists.more-lists { font-size: 6.5pt; } .lists.more-lists ul { columns: 3; } .head, .foot { flex-shrink: 0; } .empty { margin: 0; color: #8a8590; font-style: italic; }
   .net-card { display: grid; grid-template-columns: 1.7in 1fr; gap: .16in; }
   .sil { border: 1.5px solid #15121a; border-radius: 6px; background: #0e1a12; display: grid; place-items: center; padding: 6px; }
   .sil svg, .sil .portrait { width: 100%; height: auto; }
@@ -270,7 +272,8 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
     <section class="panel"><h2>Advancement &amp; Gear</h2><div class="body">
       <div class="res-grid">${resources}</div>
       ${reverence}
-      <div class="lists${Math.max(abilities.length, items.length) > 30 ? " many packed" : Math.max(abilities.length, items.length) > 10 ? " many" : ""}"><div><h3>Abilities</h3>${list(abilities, "None yet.")}</div><div><h3>Items &amp; awards</h3>${list(items, "None yet.")}</div></div>
+      <div class="lists${Math.max(abilities.length, items.length) > 6 ? " many" : ""}"><div><h3>Abilities</h3>${list(abilities.slice(0, SIDE_1), "None yet.")}</div><div><h3>Items &amp; awards</h3>${list(items.slice(0, SIDE_1), "None yet.")}</div></div>
+      ${more ? `<p class="empty">More on side 2.</p>` : ""}
     </div></section>
 
     <footer class="foot"><span>VECTOR · character sheet · side 1 of 2</span><span>${escapeHtml(name)}</span></footer>
@@ -305,6 +308,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
       }).join("")}
     </div></section>
 
+    ${more ? `<section class="panel" style="flex-shrink:1"><h2>More Abilities &amp; Gear</h2><div class="body"><div class="lists many more-lists">${[["Abilities", abilities], ["Items &amp; awards", items]].filter(([, l]) => l.length > SIDE_1).map(([title, l]) => `<div><h3>${title}</h3>${list(l.slice(SIDE_1), "")}</div>`).join("")}</div></div></section>` : ""}
     <section class="panel" style="flex:1"><h2>Notes</h2><div class="body notes"></div></section>
 
     <footer class="foot"><span>VECTOR · character sheet · side 2 of 2</span><span>${escapeHtml(name)}</span></footer>

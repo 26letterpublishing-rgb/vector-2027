@@ -3153,6 +3153,7 @@ async function startGuest(name) {
     onError: (text) => {
       app.answeredKey = null;
       app.rolledKey = null;
+      setTimeout(() => { app.autoRolledKey = null; app.sig = ""; }, 1500); // Auto-roll tries again too (not at once: the GM may refuse it every time)
       app.purchase = null;
       if (app.lobbyRoom && !app.fightLive) showNotice("Not this time", text, "#ff3fa4");
       else combat.log(text, { kind: "warn" });
