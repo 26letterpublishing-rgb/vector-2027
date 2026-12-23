@@ -7963,3 +7963,7 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 ## Every Jidōhanbaiki ball is unique (Jason, 2026-12-22: "Add them, then push everything live")
 - 186 designs (`ui/ballskins.js`): general Abilities in their Attribute's color, Class ones in colors of their own (they were
   all white), numbered sets (I to V) alike, the icon on every ball. 23 rare ones move* (Vector, Joker, Overwrite...).
+
+## Three types of rolls (Jason, 2026-12-22)
+- "To-Hit and dodge rolls are also considered checks. There are basically three types of rolls. Checks, Damage, and misc rule rolls."
+  So "Only on checks" on the Die Fusion cards is right (To-Hit and Dodge included, never damage) and stays.
