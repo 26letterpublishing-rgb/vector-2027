@@ -7933,3 +7933,10 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - XP from anywhere else (the 6 / 8 Attribute awards, starting XP, the GM) can be spent but doesn't raise the limit.
 - Before their first Milestone XP, and for characters already in a campaign, everyone has the usual two.* Superior
   Reverence's XP and Well Rounded Master's bonus XP count as a Milestone's XP.*
+
+## Ban Hammer balls for passed Abilities (Jason, 2026-12-22: "Yes, build it")
+- "Add a Ban Hammer ball each time one Ability is passed on three times", on top of its INT / Self-Control / Disarm balls,
+  and without needing any of them. One ball per Ability, on its third pass (not again on the sixth).
+- Taking the XP passes on all three. Cards locked with Lock-On don't count; cards swapped away with One Free Reroll do.
+- Counting starts from this update (`c.passed`); with the last three Milestones' options left out, the first ball comes
+  around Milestone 11, about 6 by Milestone 20.

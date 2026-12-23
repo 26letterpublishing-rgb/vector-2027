@@ -16,7 +16,7 @@ import { giveAttributeAwards } from "../engine/attrawards.js";
 import { timeoutSignal, watchStream } from "./watchdog.js";
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, newDiceRun, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities } from "../engine/abilities.js";
+import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -1111,6 +1111,7 @@ export class LobbyHost {
     let out = rerollOptions(c, entry, keep, Math.random, recent);
     if (out && out.options.length < entry.options.length) out = rerollOptions(c, entry, keep, Math.random);
     if (!out) return;
+    notePassed(c, entry.options.filter((id) => !out.options.includes(id))); // swapped away: passed on
     entry.options = out.options;
     if (out.locked.length) entry.locked = out.locked; else delete entry.locked;
     entry.balls = { ...ballsFor(lottery(c), out.options), ...Object.fromEntries(out.kept.map((id) => [id, entry.balls?.[id] || 1])) };

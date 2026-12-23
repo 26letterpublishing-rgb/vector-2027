@@ -212,6 +212,12 @@ export function cleanCharacter(raw) {
         : { name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) };
     }).filter((a) => a.name);
   if (abilities.length) c.abilities = abilities;
+  // How often each Ability was passed on (Ban Hammer's extra balls): known ones only.
+  const passed = {};
+  for (const [id, n] of Object.entries(raw.passed && typeof raw.passed === "object" ? raw.passed : {}).slice(0, 500)) {
+    if (abilityInfo(id).kind && int(n, 0, 999, 0)) passed[id] = int(n, 0, 999, 0);
+  }
+  if (Object.keys(passed).length) c.passed = passed;
   // Installed Cybernetics: known ones only, never past their maximum.
   const cyber = {};
   for (const [id, n] of Object.entries(raw.cybernetics && typeof raw.cybernetics === "object" ? raw.cybernetics : {})) {

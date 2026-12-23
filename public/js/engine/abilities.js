@@ -477,6 +477,16 @@ SKILL_ABILITIES["lock-on"] = {
   text: "At a Milestone, lock any of the offered Abilities (🔒). Each stays in its slot at every Milestone until you take it or unlock it.",
 };
 
+// "Add a Ban Hammer ball each time one Ability is passed on three times" (Jason, 2026-12-22): character.passed counts,
+// per Ability, how often it was offered and left. Taking the XP passes on all of them; a card locked with Lock-On isn't
+// passed on; one swapped away with One Free Reroll is. One ball per Ability, whoever the character is.
+export const PASSES_FOR_BALL = 3;
+export function notePassed(c, ids) {
+  if (!ids.length) return;
+  c.passed = { ...c.passed };
+  for (const id of ids) c.passed[id] = (c.passed[id] || 0) + 1;
+}
+export const passedBalls = (c) => Object.values(c?.passed || {}).filter((n) => n >= PASSES_FOR_BALL).length;
 // Ban Hammer (Jason, 2026-11-29): ban any offered Abilities at a Milestone
 // (any number: Jason). A banned card's slot stays empty this time (Jason),
 // and it stays out of the lottery until nothing else is left.
@@ -487,6 +497,7 @@ SKILL_ABILITIES["ban-hammer"] = {
     { skill: "Self-Control", balls: { 2: 1, 3: 2, 4: 4 } },
     { skill: "Disarm", balls: { 2: 1, 3: 2, 4: 4 } },
   ],
+  ballsFor: (c) => sourceBalls(c, SKILL_ABILITIES["ban-hammer"]) + passedBalls(c),
   text: "At a Milestone, smash any offered Abilities you don't want (🔨), up to 10 bans in all. They leave your lottery until every other Ability has been chosen.",
 };
 
@@ -605,6 +616,8 @@ export function applyMilestoneMarks(c, options, pick, { locks, bans } = {}) {
     c.lockedAbilities = Object.fromEntries(Object.entries(locksFrom(options, locks, pick)).filter(([, id]) => !banned.has(id)));
     if (!Object.keys(c.lockedAbilities).length) delete c.lockedAbilities;
   }
+  const kept = new Set(Object.values(c.lockedAbilities || {}));
+  notePassed(c, options.filter((id) => id !== pick && id !== "xp" && !kept.has(id)));
 }
 
 // The locks a player leaves after a Milestone: the slots they locked
