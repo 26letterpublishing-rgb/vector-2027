@@ -17,7 +17,7 @@
 // Ammo stacks as rounds: { kind: "Item", catalogId: "ammo-pst", name, ammo: "PST", amount: rounds }.
 // Holstered guns: character.worn["hip-left" | "hip-right"] = uid.
 import { parseArmor, ARMOR_SLOTS } from "./armor.js";
-import { hpThreshold } from "./rules.js";
+import { hpThreshold, armorThreshold } from "./rules.js";
 import { extraStabilityPoints } from "./extrastability.js";
 import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
 import { skinArmor } from "./ninja.js";
@@ -1045,8 +1045,8 @@ export function wornArmor(character) {
   const out = {};
   if (character?.mechArmor?.length) out.mech = character.mechArmor;
   for (const [slot, item] of Object.entries(wornItems(character))) if (item.points?.length) out[slot] = item.points;
-  // Natural Square Armor (Cyborg Ninja): 5 Shells at the Stability Threshold, after any worn armor.
-  const skin = character?.attributes ? skinArmor(character, hpThreshold(character) ?? 1) : null;
+  // Natural Square Armor (Cyborg Ninja): 5 Shells at the Stability Threshold (not doubled by Race), after any worn armor.
+  const skin = character?.attributes ? skinArmor(character, armorThreshold(character) ?? 1) : null;
   if (skin) out.skin = skin;
   // A boss's extra Stability (extrastability.js), under all of it.
   const extra = character?.extraStability ? extraStabilityPoints(character, hpThreshold(character) ?? 1) : null;

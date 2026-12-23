@@ -62,6 +62,11 @@ export function hpThreshold(character) {
   const rating = ratingForDice(hth.dice);
   return Math.max(1, rating * (largestDie(hth.dice) / 2) + mod) * race + tankyThreshold(character, rating);
 }
+// The Threshold for armor that uses the character's own (Natural Square Armor): never doubled for a Nordic Flaxen
+// (Jason, 2026-12-23: "Make sure Nordic Flaxen do not double their armor thresholds").
+export function armorThreshold(character) {
+  return hpThreshold(character.race === "Nordic Flaxen" ? { ...character, race: null } : character);
+}
 // Tanky's share of the Threshold: half Resilience, rounded down, x HTH Rating. (Checked by id: rules.js can't
 // import abilities.js, which imports it.)
 export function tankyThreshold(character, rating = ratingForDice(character.attributes.HTH?.dice || [])) {

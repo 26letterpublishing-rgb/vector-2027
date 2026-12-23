@@ -16,7 +16,7 @@ import { giveAttributeAwards } from "../engine/attrawards.js";
 import { timeoutSignal, watchStream } from "./watchdog.js";
 import { keepForPlayer, playerGot, unconfirmed, firstTime, dropFiles, outboxKey } from "./outbox.js"; // messages and cards a phone missed
 import { passInsightGate } from "../engine/insight.js";
-import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
+import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner, spriteOwner, freeSprite, ownSprite } from "../engine/creation.js";
 import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
@@ -166,6 +166,10 @@ export function buildRoomCharacter(playerId, rawChoices, setup, others = [], { b
     if (!colorOwner(others, color)) { choices = { ...choices, color }; owner = null; }
   }
   if (owner) return { error: `${owner} already has that Color ID. Go back and pick another.` };
+  // The same for the character icon (Jason, 2026-12-23). Already home with it: another icon instead of a refusal.
+  if (built) choices = { ...choices, sprite: freeSprite(others, choices.sprite) };
+  const wearer = spriteOwner(others, choices.sprite);
+  if (wearer && !built) return { error: `${wearer} already has that icon. Pick another.` };
   const character = createCharacter({ ...choices, id: `pc-${String(playerId).slice(0, 8)}` });
   // Made on the phone first (held): keep that moment, so the unlock cards it already showed stay shown.
   const made = Date.parse(choices.created || "");
@@ -1581,6 +1585,10 @@ export class LobbyHost {
     character.playerId = playerId;
     if (keepNetwork && before?.network) character.network = before.network;
     if (before?.pendingMilestones) character.pendingMilestones = before.pendingMilestones;
+    // Someone else has their icon: they get a free one (Jason, 2026-12-23: two PCs never share one).
+    const others = Object.entries(this.characters).filter(([pid]) => pid !== playerId).map(([, c]) => c);
+    const own = ownSprite(character), free = freeSprite(others, own);
+    if (free !== own) { character.sprite = free; delete character.trueSprite; }
     refreshOffers(character); // (an open card may offer something this one already has)
     this.characters[playerId] = character;
     this.forgetBusiness(playerId, before);

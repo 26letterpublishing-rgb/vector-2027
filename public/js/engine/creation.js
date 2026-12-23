@@ -11,7 +11,7 @@ import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { giveGhostwalkerEyes, NINJA_CLASS, ninjaPickError, installStartingCybernetics } from "./cybernetics.js";
 import { cleanProfile, newNetwork } from "./network.js";
-import { SPRITES } from "../ui/sprites.js";
+import { SPRITES, PC_SPRITES } from "../ui/sprites.js";
 
 export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Grey"];
 // Jason, 2026-12-01: the race "Greys" is now "Grey". Older saves are renamed when they load.
@@ -63,7 +63,7 @@ export function shapeshift(c, sprite) {
 // The one-line Race starting Ability shown in creation and on the sheet.
 export const RACE_ABILITY = {
   Human: { name: "Head Start", text: "You start with 20 XP to spend." },
-  "Nordic Flaxen": { name: "Sturdy Frame", text: "Your Threshold is doubled, for Stability and Core marks alike." },
+  "Nordic Flaxen": { name: "Sturdy Frame", text: "Your Threshold is doubled, for Stability and Core marks alike. Armor stays the same." },
   "Draco Prime": { name: "Shapeshift", text: "Change your character icon any time, even mid-fight, to look like someone else." },
   Grey: { name: "Engineered Mind", text: "INT, PER, REA and WIL dice cost 2 XP less. Your Core marks soak only half your Threshold." },
 };
@@ -265,6 +265,18 @@ export function colorOwner(characters, color) {
   const want = String(color || "").toLowerCase();
   const c = (characters || []).find((ch) => ch && String(ch.color || "").toLowerCase() === want);
   return c ? c.name || "Another player" : null;
+}
+// Two PCs in a room never share a character icon (Jason, 2026-12-23). The name of whoever has this one, or null. A
+// Draco Prime counts by their own icon, so Shapeshift can still copy someone's look and blocks nobody.
+export function spriteOwner(characters, sprite) {
+  const c = (characters || []).find((ch) => ch && ownSprite(ch) === sprite);
+  return c ? c.name || "Another player" : null;
+}
+// The icon itself when it's free, otherwise a free one at random (every icon taken: the same one).
+export function freeSprite(characters, sprite, rng = Math.random) {
+  if (!spriteOwner(characters, sprite)) return sprite;
+  const free = PC_SPRITES.filter((s) => !spriteOwner(characters, s));
+  return free.length ? free[Math.floor(rng() * free.length)] : sprite;
 }
 export function darkTint(hex) {
   const n = parseInt(hex.slice(1), 16);

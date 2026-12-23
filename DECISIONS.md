@@ -8089,3 +8089,9 @@ Jason went through the 35 questions of the second bug hunt: "If I don't address 
 - **Play clock**: stops when the GM closes Vector, with a note on return (\*a gap under 2 minutes changes nothing). "By midnight" tasks give at least an hour.
 - **Birthdays**: no notes until after session 2 ("The characters wouldn't even know each other session one"); \*"after" = from session 3, or once session 2 was ended. A missed one is told late, up to 2 weeks. Cart Mart's discount is on the day only.
 - **Tutorial**: a character still in their first tour can't be added to a fight; the GM sees why. A replay from the inbox closes when they're put in a fight.
+
+## One icon per PC, Flaxen armor, Grey d12s (Jason, 2026-12-23)
+Jason: "Let's make it so two PCs cannot use the same character token. Make sure Nordic Flaxen do not double their armor thresholds. Make sure if a Grey has Mastery, that their D12's cost 2 less XP as well."
+- **Icons**: in creation a taken icon is dark and says who has it; Create waits for another pick, and the GM's computer checks too (whoever finishes first keeps it). \*A character made while the GM was offline, or loaded from a file, gets a free icon at random if theirs is taken. \*A Draco Prime counts by their own icon: Shapeshift can still copy anyone. \*Two PCs who already share one keep it. NPCs don't count.
+- **Nordic Flaxen**: worn armor always had its own Thresholds. Natural Square Armor (Cyborg Ninja) copied the doubled one; it now uses the undoubled one (`armorThreshold`). \*An NPC's Extra Stability is health, so it stays doubled.
+- **Grey**: d12s for INT, PER, REA and WIL already cost 10 XP; a test now guards it, and Mastery's details say it to a Grey.

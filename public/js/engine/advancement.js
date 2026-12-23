@@ -82,7 +82,7 @@ export function skillPriceDetail(newLevel, attributeRatingA) {
 // review, "fix greys": by 2* (a new d4 2 XP, growing one 4/6/8).
 export const GREY_CHEAP = ["INT", "PER", "REA", "WIL"];
 export const GREY_DISCOUNT = 2;
-const raceDiscount = (character, key) => ((character?.race === "Grey" || character?.race === "Greys") && GREY_CHEAP.includes(key) ? GREY_DISCOUNT : 0);
+export const raceDiscount = (character, key) => ((character?.race === "Grey" || character?.race === "Greys") && GREY_CHEAP.includes(key) ? GREY_DISCOUNT : 0);
 
 // Purchases available for one Attribute right now (affordable or not).
 export function attributeOptions(character, key) {

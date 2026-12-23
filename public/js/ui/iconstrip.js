@@ -7,22 +7,24 @@ import { spriteLabel } from "./sprites.js";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const frame = (s) => `<span class="istrip-sprite" style="background-image:url('assets/sprites/${encodeURIComponent(s)}-256x64.png')"></span>`;
 
-export function iconStripHTML(sprites, selected, color) {
+// taken(sprite): the name of whoever already has it, or null (that icon is dimmed and says whose it is).
+const countText = (i, n, who) => (who ? `${who} already has this one` : `${i + 1} of ${n}`);
+export function iconStripHTML(sprites, selected, color, taken = () => null) {
   const i = Math.max(0, sprites.indexOf(selected));
   return `<div class="istrip" style="--c:${esc(color || "#4ade80")}">
     <div class="istrip-box">
       <div class="istrip-ring" aria-hidden="true"></div>
       <div class="istrip-row" role="listbox" aria-label="Icons" tabindex="0">${sprites.map((s, n) =>
-        `<button type="button" class="istrip-pick" role="option" data-i="${n}" aria-label="${esc(spriteLabel(s))}" aria-selected="${n === i}">${frame(s)}</button>`).join("")}</div>
+        `<button type="button" class="istrip-pick${taken(s) ? " taken" : ""}" role="option" data-i="${n}" aria-label="${esc(spriteLabel(s))}" aria-selected="${n === i}">${frame(s)}</button>`).join("")}</div>
       <button class="istrip-arrow l" data-istrip="-1" type="button" aria-label="Previous icon">&#9664;</button>
       <button class="istrip-arrow r" data-istrip="1" type="button" aria-label="Next icon">&#9654;</button>
     </div>
-    <div class="istrip-label" aria-live="polite"><b>${esc(spriteLabel(sprites[i]))}</b><small>${i + 1} of ${sprites.length}</small></div>
+    <div class="istrip-label" aria-live="polite"><b>${esc(spriteLabel(sprites[i]))}</b><small class="${taken(sprites[i]) ? "taken" : ""}">${esc(countText(i, sprites.length, taken(sprites[i])))}</small></div>
   </div>`;
 }
 
 // onPick(sprite): a new icon reached the ring. onTick(): a quiet sound as each icon passes the ring.
-export function bindIconStrip(root, sprites, { selected, onPick, onTick } = {}) {
+export function bindIconStrip(root, sprites, { selected, onPick, onTick, taken = () => null } = {}) {
   const box = root.querySelector(".istrip");
   if (!box) return;
   const strip = box.querySelector(".istrip-row");
@@ -49,7 +51,9 @@ export function bindIconStrip(root, sprites, { selected, onPick, onTick } = {}) 
     current = i;
     picks[i].classList.add("mid"); picks[i].setAttribute("aria-selected", "true");
     nameEl.textContent = spriteLabel(sprites[i]);
-    countEl.textContent = `${i + 1} of ${sprites.length}`;
+    const who = taken(sprites[i]);
+    countEl.textContent = countText(i, sprites.length, who);
+    countEl.classList.toggle("taken", Boolean(who));
     prev.disabled = i === 0;
     next.disabled = i === picks.length - 1;
     if (!quiet) { onTick?.(); onPick?.(sprites[i]); }

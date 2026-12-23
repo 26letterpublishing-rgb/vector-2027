@@ -4,6 +4,7 @@
 // Class, Race and Ghost Eyes Abilities have only their own full text (Jason's words) and the game words below.
 import { abilityInfo } from "./abilities.js";
 import { attributeDice, skillLevel } from "./rules.js";
+import { DIE_UPGRADE_COST, raceDiscount } from "./advancement.js";
 
 const ALWAYS = "Always on. You don't have to do anything.";
 const AT_MILESTONE = "Works when you choose a Milestone reward, right on the cards.";
@@ -117,7 +118,8 @@ function forYou(info, character) {
   if (!character) return "";
   if (info.kind === "mastery") {
     const n = attributeDice(character, info.attr).filter((d) => d === 10).length;
-    return n ? `You have ${n} ${info.attr} d10${n === 1 ? "" : "s"} you could grow.` : `You have no ${info.attr} d10s to grow right now.`;
+    const off = raceDiscount(character, info.attr), cost = off ? ` As a Grey, you pay ${DIE_UPGRADE_COST[10] - off} XP each instead of ${DIE_UPGRADE_COST[10]}.` : "";
+    return (n ? `You have ${n} ${info.attr} d10${n === 1 ? "" : "s"} you could grow.` : `You have no ${info.attr} d10s to grow right now.`) + cost;
   }
   if (info.kind === "guard-up") { const d = skillLevel(character, "Dodge"); return `Your Dodge is ${d}, so you'd add ${d * 2 + 3}.`; }
   if (info.kind === "poise") { const k = skillLevel(character, "Composure"), n = Math.floor(k / 2); return `Your Composure is ${k}, so you'd have ${n} Poise point${n === 1 ? "" : "s"} each fight.`; }

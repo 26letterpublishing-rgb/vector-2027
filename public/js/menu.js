@@ -1,6 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
+import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner, spriteOwner } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups, holdMessage, confirmBox } from "./ui/playerui.js";
 import { showEndCredits } from "./ui/endcredits.js";
 import { sound } from "./ui/sound.js";
@@ -759,6 +759,11 @@ const colorTaken = (color) => {
   if (!g) return null;
   return colorOwner(Object.entries(g.characters || {}).filter(([pid]) => pid !== g.playerId).map(([, c]) => c), color);
 };
+// Icons the other characters in this room already have (Jason, 2026-12-23: two PCs can't use the same one)
+const spriteTaken = (sprite) => {
+  const g = ui.guest;
+  return g ? spriteOwner(Object.entries(g.characters || {}).filter(([pid]) => pid !== g.playerId).map(([, c]) => c), sprite) : null;
+};
 // ATB colour (the first step without the story, the last with it).
 function colorHTML(w, label) {
   if (colorTaken(w.color) && !w.colorChosen) { const free = ATB_SWATCHES.find((c) => !colorTaken(c)); if (free) w.color = free; }
@@ -850,13 +855,15 @@ function wizardHTML() {
   } else if (id === "color") {
     body = `<h1>Choose your Color ID</h1>${colorHTML(w, choicesOf(w).name)}`;
   } else {
+    // A random starting icon someone has: a free one instead. One the player picked stays, marked as taken.
+    if (!w.spriteChosen && spriteTaken(w.sprite)) { const free = SPRITES.filter((s) => !spriteTaken(s)); if (free.length) w.sprite = pickOne(free); }
     const cw = choicesOf(w);
     const c = buildCharacter({ ...cw, name: cw.name || "Unnamed" });
     const { steps } = startingRatings(cw.skills);
     const effects = steps.map((s) => `<li><b>${escapeHtml(s.skill)}</b> ${s.revealed ? "reveals" : "raises"} ${ATTRIBUTE_NAMES[s.attribute]} (${s.attribute}) ${s.revealed ? "at" : "to"} ${s.rating}</li>`).join("");
     body = `<h1>Choose your icon</h1>
       <p class="fine">Any icon, any race. This is you on the map.</p>
-      ${iconStripHTML(SPRITES, w.sprite, w.color)}
+      ${iconStripHTML(SPRITES, w.sprite, w.color, spriteTaken)}
       <div class="kicker" style="margin-top:6px">your character</div>
       <div class="char-head"><span class="token-preview" style="--c:${escapeHtml(w.color)}">${spriteHTML(w.sprite, 56)}</span><div><h1>${escapeHtml(cw.name)}</h1><small>${escapeHtml(w.race)} · ${escapeHtml(w.className)}</small></div></div>
       ${storyMode() ? `<p class="fine">Your backstory is saved on your <b>Network Profile</b>, where you can change or add to it any time.</p>` : ""}
@@ -909,7 +916,7 @@ function stepError(step = ui.wizard.step, { whole = false } = {}) {
     if (w.storyPage >= storyCount(w, roomSetup()) - 1) return stepError(step, { whole: true }); // the finished story: all of it must fit
     return storyPageError(w, roomSetup());
   }
-  return validateChoices(choicesOf(w));
+  return validateChoices(choicesOf(w)) || (spriteTaken(w.sprite) ? "icon" : null);
 }
 // A step at the top can be tapped (Jason, 2026-11-30: "so they can change
 // their minds"): any earlier step, or a later one already reached when every
@@ -1097,8 +1104,11 @@ function bind() {
     if (label) label.textContent = w.name || "Your character";
   });
   // The icon strip (Jason, 2026-12-14): the icon in the ring is the pick; no redraw, so the strip keeps moving.
-  bindIconStrip(root, SPRITES, { selected: w.sprite, onTick: () => sound.uiTick(), onPick: (s) => {
+  bindIconStrip(root, SPRITES, { selected: w.sprite, taken: spriteTaken, onTick: () => sound.uiTick(), onPick: (s) => {
     w.sprite = s;
+    w.spriteChosen = true;
+    const create = root.querySelector('[data-wiz="create"]');
+    if (create) create.disabled = Boolean(stepError() || ui.sending);
     try { sessionStorage.setItem("vector.wizard", JSON.stringify(w)); } catch { /* storage may be blocked */ }
     const head = root.querySelector(".char-head .token-preview");
     if (head) head.innerHTML = spriteHTML(s, 56);

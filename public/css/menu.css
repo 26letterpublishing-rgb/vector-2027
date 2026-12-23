@@ -706,6 +706,8 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .istrip-sprite { width: 96px; height: 96px; background-repeat: no-repeat; background-size: 400% 100%; background-position: 0 0;
   image-rendering: pixelated; transform: rotate(-90deg); pointer-events: none; }
 .istrip-pick.mid .istrip-sprite { animation: walkInPlace 1s steps(1, end) infinite; }
+.istrip-pick.taken .istrip-sprite { filter: grayscale(1) brightness(.55); animation: none !important; }
+.istrip-label small.taken { color: #fbbf24; }
 .istrip-arrow { position: absolute; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; border: 1px solid #3f7a55;
   background: rgba(3, 12, 7, .85); color: var(--green, #4ade80); font: 20px/1 monospace; cursor: pointer; padding: 0; }
 .istrip-arrow.l { left: 6px; } .istrip-arrow.r { right: 6px; }
