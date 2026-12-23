@@ -36,6 +36,7 @@ import { storyPageHTML, bindStory, storyCount, storyPageError } from "./ui/backs
 import { cleanAnswers, answersError, answerSkills, knewParent, SEXES } from "./engine/backstory.js";
 import { CYBERNETICS, NINJA_CLASS, NINJA_PICKS, NINJA_CHOICES, ninjaPickError, randomNinjaPicks } from "./engine/cybernetics.js";
 import { bmItem } from "./engine/blackmarket.js";
+import { takeDrafts, putDrafts, focusDraft, swap } from "./ui/drafts.js";
 
 const $ = (id) => document.getElementById(id);
 const root = $("menu");
@@ -125,29 +126,26 @@ function render() {
     return;
   }
   const prevKeyed = term && !changed ? Object.fromEntries([...root.querySelectorAll("[data-type-key]")].map((e) => [e.dataset.typeKey, e.textContent])) : {};
-  // A box marked data-keep (the Story Console's editor) keeps its focus,
-  // cursor and scroll through the redraw.
-  const active = document.activeElement;
-  const keep = active?.dataset?.keep ? { key: active.dataset.keep, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop } : null;
-  document.querySelectorAll("body > .qc-dock").forEach((n) => n.remove()); // the GM's Quick Check panel (gmstory.js)
+  // What's being typed keeps its text, focus and cursor through the redraw (ui/drafts.js).
+  const docks = () => [root, ...document.querySelectorAll("body > .qc-dock")];
+  const drafts = changed ? null : takeDrafts(docks());
+  swap(() => document.querySelectorAll("body > .qc-dock").forEach((n) => n.remove())); // the GM's Quick Check panel (gmstory.js)
   document.body.classList.toggle("term", term);
   root.classList.remove("term-clearing");
   if (changed) ui.statusCache = {};
   // The logo on screen now (the title song may have swapped the pixel one for the vector one) carries over a redraw
   const liveLogo = root.querySelector(".term-logo");
   if (liveLogo && !changed) ui.logoCv = liveLogo;
-  root.innerHTML = html;
+  swap(() => { root.innerHTML = html; });
   if (ui.screen === "player") markTerms(root); // Karma, Ghost Eyes: tap to read (Jason, 2026-12-04)
   // The same screen redrawn (an answer picked): no fade-in replay.
   if (!changed) root.querySelectorAll(".fade-in").forEach((el) => el.classList.remove("fade-in"));
   ui.lastScreenKey = screenKey;
   ui.wasTerm = term;
   if (term) drawTerm(changed, prevKeyed);
+  putDrafts([root], drafts || { kept: new Map() });
   bind();
-  if (keep) {
-    const el = root.querySelector(`[data-keep="${keep.key}"]`);
-    if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.start, keep.end); } catch { /* not a text box */ } el.scrollTop = keep.scroll; }
-  }
+  if (drafts) focusDraft(docks(), drafts);
 }
 
 // After a terminal screen is drawn: the status lines, the logo, then the typing.
@@ -855,7 +853,7 @@ function wizardHTML() {
   const error = stepError();
   // The race step (Jason): no plain Next; a bigger, brighter "CHOOSE [RACE]" once a race is picked
   const next = id === "race"
-    ? `<button class="menu-btn primary race-confirm" data-wiz="next" data-type-key="race-next" type="button" ${error ? "disabled" : ""} style="min-width: 22ch; min-height: 2.6em">${w.race && !error ? `CHOOSE ${escapeHtml(w.race.toUpperCase())}` : ""}</button>`
+    ? `<button class="menu-btn primary race-confirm" data-wiz="next" data-type-key="race-next" type="button" ${error ? "disabled" : ""}>${w.race && !error ? `CHOOSE ${escapeHtml(w.race.toUpperCase())}` : ""}</button>`
     : w.step < STEPS.length - 1
     ? `<button class="menu-btn primary" data-wiz="next" type="button" ${error ? "disabled" : ""}>Next</button>`
     : `<button class="menu-btn primary" data-wiz="create" type="button" ${error || ui.sending ? "disabled" : ""}>${ui.sending ? "Creating…" : "Create character"}</button>`;
@@ -1079,6 +1077,7 @@ function bind() {
   const name = $("wName");
   if (name) name.addEventListener("input", () => {
     w.name = name.value;
+    try { sessionStorage.setItem("vector.wizard", JSON.stringify(ui.wizard)); } catch { /* storage may be blocked */ } // a reload keeps it
     const next = root.querySelector('[data-wiz="next"]');
     if (next) next.disabled = Boolean(stepError());
     const label = root.querySelector(".color-preview b");

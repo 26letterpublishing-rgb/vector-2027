@@ -142,8 +142,8 @@ export function sellGear(ref, discard = false) {
   // rocket launcher"); the second waits for the first to close.
   const again = (opts) => setTimeout(() => confirmBox(opts), 250);
   if (discard) {
-    confirmBox({ kicker: "discard", title: `Throw away the ${one}?`, text: "It's gone for good. You get nothing back.", yes: "Discard", no: "Keep it", color: "#ff3fa4",
-      onYes: () => again({ kicker: "are you sure?", title: `Really throw away the ${one}?`, text: "This can't be undone.", yes: "Yes, throw it away", no: "No, keep it", color: "#ff3fa4", onYes: go }) });
+    confirmBox({ kicker: "discard", title: `Throw away the ${one}?`, text: "It's gone for good. You get nothing back.", yes: "Discard", no: "Keep it", color: "#ff3fa4", safe: true,
+      onYes: () => again({ kicker: "are you sure?", title: `Really throw away the ${one}?`, text: "This can't be undone.", yes: "Yes, throw it away", no: "No, keep it", color: "#ff3fa4", safe: true, onYes: go }) });
   } else {
     const value = sellValue(item);
     confirmBox({ kicker: "sell", title: `Sell the ${one}?`, text: `Half its price is ${value} Karma, minus Cart Mart's ${SELL_FEE} Karma fee: you get ${value - SELL_FEE} Karma.`, yes: `Sell for ${value - SELL_FEE} Karma`, no: "Keep it", color: "#4ade80",

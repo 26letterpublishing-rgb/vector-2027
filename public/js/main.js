@@ -3265,6 +3265,7 @@ function showPartyAtHome() {
 function practicePill() {
   let pill = document.getElementById("practiceOpen");
   let name = document.getElementById("homeName");
+  if (roomCode) $("exitSetting").classList.toggle("hidden", atHome()); // between fights there is none to leave
   if (!atHome()) { pill?.remove(); name?.remove(); return; }
   if (!name) {
     name = document.createElement("span");

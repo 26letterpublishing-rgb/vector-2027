@@ -1,5 +1,7 @@
 /* Vector main menu, lobby and character creation. Built around the cover art
    (assets/cover.jpg; the no-title version blurs behind it on wide screens). */
+/* The page itself scrolls (app.css's overflow on both html and body made the body the scroller, so nothing could go back to the top). */
+html:has(body.menu-page) { overflow-x: visible; }
 body.menu-page {
   background: #050907;
   font-size: 13px;

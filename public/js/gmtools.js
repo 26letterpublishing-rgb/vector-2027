@@ -43,6 +43,7 @@ import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstor
 import { defaultDifficulty } from "./engine/story.js";
 import { clockMs, formatPlayTime, cleanStartDate, formatGameDate, gameDate } from "./engine/playclock.js";
 import { TRUE_VALUES_AT, NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_FROM, CLEAR_AT, SESSION_RISE, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
+import { clearDrafts } from "./ui/drafts.js";
 
 const creditChangeText = (d) => (d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "no change");
 // Latest change as a small green up / red down arrow (Jason, 2026-11-28).
@@ -844,7 +845,9 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     const n = Math.max(1, Math.min(9999, Math.floor(Number(root.querySelector('[data-pass="amount"]').value) || 1)));
     const sel = root.querySelector('[data-pass="unit"]');
     const unit = sel.options[sel.selectedIndex].text;
-    pass(n * Number(sel.value), `${n} ${n === 1 ? unit.replace(/s$/, "") : unit}`);
+    const ms = n * Number(sel.value);
+    clearDrafts('[data-pass]');
+    pass(ms, `${n} ${n === 1 ? unit.replace(/s$/, "") : unit}`);
   });
   root.querySelectorAll("[data-pass-quick]").forEach((b) => b.addEventListener("click", () => pass(Number(b.dataset.passQuick), b.dataset.label.trim())));
 
@@ -1095,7 +1098,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
         catch (error) { say(error.message); return; }
       }
       const n = h.message(to, area.value, file);
-      if (n) { area.value = ""; g.attach = null; g.attachKeep = "auto"; }
+      if (n) { clearDrafts('[data-ib]'); g.attach = null; g.attachKeep = "auto"; }
       say(n ? (file ? `${file.kind === "pdf" ? "PDF" : "Picture"} sent. It's in their inbox.` : "Message sent.") : file ? "Nobody to send it to yet." : "Type a message first.");
     });
     // Attachments (Jason, 2026-12-04): pictures and PDFs, pinned or auto-deleted at End Session.
@@ -1125,6 +1128,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
       const form = b.closest("[data-drop-form]");
       const v = (k) => form.querySelector(`[data-drop="${k}"]`).value;
       const error = h.bmSchedule(b.dataset.dropSend, { time: v("time"), place: v("place"), minutes: v("minutes") });
+      if (!error) clearDrafts('[data-drop]');
       say(error || "Drop set. The player hears about it when the minutes are up on the play clock.");
     }));
     root.querySelectorAll("[data-drop-received]").forEach((b) => b.addEventListener("click", () => {
@@ -1220,6 +1224,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   const val = (sel) => root.querySelector(sel)?.value;
   root.querySelector("[data-send-check]")?.addEventListener("click", () => {
     const n = h.sendCheck(val('[data-p="to"]'), { attr: val('[data-p="attr"]'), skill: val('[data-p="skill"]'), dc: Number(val('[data-p="dc"]')), text: val('[data-p="text"]') });
+    if (n) clearDrafts('[data-p]');
     say(n ? `Check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
   });
   // Award (Jason, 2026-12-15): it needs a name. Until the note box has one the Give button is greyed out; pressing it
@@ -1246,10 +1251,13 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     }
     const kind = val('[data-g="kind"]');
     const n = h.give(val('[data-g="to"]'), kind, Number(val('[data-g="amount"]')), val('[data-g="text"]'));
-    say(n ? `${kind} given to ${n} character${n === 1 ? "" : "s"}.` : kind === "Reverence" && h.targets(val('[data-g="to"]')).length ? "Already at 10 Reverence." : "Nobody to give it to.");
+    const full = !n && kind === "Reverence" && h.targets(val('[data-g="to"]')).length;
+    if (n) clearDrafts('[data-g]');
+    say(n ? `${kind} given to ${n} character${n === 1 ? "" : "s"}.` : full ? "Already at 10 Reverence." : "Nobody to give it to.");
   });
   root.querySelector("[data-message]")?.addEventListener("click", () => {
     const n = h.message(val('[data-m="to"]'), val('[data-m="text"]'));
+    if (n) clearDrafts('[data-m]');
     say(n ? "Message sent." : "Type a message first.");
   });
 

@@ -8,7 +8,7 @@ import { hexCenter, hexDistance } from "../engine/hexgrid.js";
 import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, corePenalty, damageAttrMult, npcMultMod } from "../engine/rules.js";
 // "(GM +5)" after a damage multiplier the GM changed on this NPC.
 const gmModText = (c, pf) => { const m = npcMultMod(c, pf); return m == null ? "" : ` (GM ${m > 0 ? "+" : "−"}${fmt(Math.abs(m), 1)})`; };
-import { ammoCount } from "../engine/shop.js";
+import { ammoCount, colorName } from "../engine/shop.js";
 import { bindCalled, calledRowHTML, updateCalled } from "./calledui.js"; // Called Shot
 import { weaponAmp } from "../engine/bmweapons.js"; // Black Market weapons: the Amp line
 import { escapeHtml } from "../ui/history.js";
@@ -409,7 +409,7 @@ export function openFirePrompt(unitId) {
   const pick = { gunUid: (fire.guns.find((g) => g.fireable) || fire.guns[0]).uid, targetId: fire.targets[0], aims: 0, twoHanded: false, reload: false };
   const gunInfo = () => fire.guns.find((g) => g.uid === pick.gunUid);
   const gunsHTML = fire.guns.length > 1
-    ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${g.color} ` : "")}${escapeHtml(g.name)} <small>${g.jammed ? "JAMMED" : `${g.mag}/${g.magazine}`}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
+    ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${colorName(g.color)} ` : "")}${escapeHtml(g.name)} <small>${g.jammed ? "JAMMED" : `${g.mag}/${g.magazine}`}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
   const aimHTML = fire.canAim
     ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>${breathHTML(c)}`
@@ -529,7 +529,7 @@ export function openFirePrompt(unitId) {
     }
     // The title and the carry row follow the chosen gun.
     const title = node.querySelector(".vector-roll-head h2");
-    if (title) title.textContent = `${g.color ? `${g.color} ` : ""}${g.name}`;
+    if (title) title.textContent = `${g.color ? `${colorName(g.color)} ` : ""}${g.name}`;
     const onBack = WEAPONS[g.weapon]?.carry === "back";
     const carryLabel = node.querySelector("[data-draw-note]")?.closest(".fire-row")?.querySelector(".fire-label");
     if (carryLabel) carryLabel.textContent = onBack ? "Back strap" : "Holster";
@@ -688,7 +688,7 @@ export function openSlashPrompt(unitId) {
     kind: "attack",
     key: `attack:${unitId}`,
     kicker: `Melee · ${w.name}`,
-    title: `${blade.color ? `${blade.color} ` : ""}${w.name}`,
+    title: `${blade.color ? `${colorName(blade.color)} ` : ""}${w.name}`,
     timingHTML: "",
     target: option.targets.length === 1 ? `Target: ${combat.unit(option.targets[0]).character.name}` : null,
     lines: [],
@@ -774,7 +774,7 @@ export function openRocketPrompt(unitId, hex) {
     kind: "attack",
     key: `attack:${unitId}`,
     kicker: WEAPONS[launcher.weapon]?.hexLabel || "Fire Rocket",
-    title: `${launcher.color ? `${launcher.color} ` : ""}${launcher.name}`,
+    title: `${launcher.color ? `${colorName(launcher.color)} ` : ""}${launcher.name}`,
     timingHTML: "",
     target: `Target: hex ${hex.col + 1}, ${hex.row + 1}`,
     lines: [],

@@ -8,6 +8,7 @@ import { sound } from "./ui/sound.js";
 import { downloadJSON } from "./ui/printsheet.js";
 import { exportChain, chainFileName } from "./engine/chainfile.js";
 import { switchLine, switchDatalist } from "./ui/switchui.js";
+import { clearDrafts } from "./ui/drafts.js";
 
 const blankStep = () => ({ teaser: "", info: "", text: "", karma: "", answer: "", limit: "", liveIn: "", to: "same" });
 function form(g) {
@@ -145,6 +146,7 @@ export function bindNetTools(root, ui, g, { render, say }) {
     const val = (attr) => root.querySelector(`[${attr}="${pid}"]`)?.value ?? "";
     const value = op === "accept" ? val("data-nw-r-min") : op === "fail" ? val("data-nw-r-fail") : op === "increase" ? Number(val("data-nw-r-more")) : null;
     const error = h.netRequestAnswer(pid, op, value);
+    if (!error) clearDrafts(`[data-nw-r-min="${pid}"],[data-nw-r-fail="${pid}"],[data-nw-r-more="${pid}"]`);
     say(error || { accept: "Accepted.", deny: "Denied: their Karma went back.", fail: "It will fail later (they see it underway).", increase: "Sent: they can pay more or take a refund.", fulfilled: "Fulfilled." }[op]);
   }));
 }

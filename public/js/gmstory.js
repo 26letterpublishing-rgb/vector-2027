@@ -11,6 +11,7 @@ import { keywordName, defaultDifficulty, scriptPieces, checkChip, keywordChip, f
 import { isSwitchOn, switchName } from "./engine/switches.js";
 import { switchDatalist, switchLine, bindSwitchLines, switchBarHTML, switchOffPopup, SWITCH_LIST_ID } from "./ui/switchui.js";
 import { openFileKeyword } from "./gmkeywordfiles.js";
+import { clearDrafts } from "./ui/drafts.js";
 
 const attrOptions = (sel) => [...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
 const skillOptions = (sel) => `<option value="">No Skill</option>${ALL_SKILLS.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
@@ -188,6 +189,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
   root.querySelector("[data-insert-switch]")?.addEventListener("click", () => {
     const name = switchName(val('[data-ins="sw"]'));
     if (!name) return say("Type the switch's name first.");
+    clearDrafts("[data-ins='sw']");
     insert(switchChip(name));
   });
   // Switches (engine/switches.js): the toggle line and the editor's one-line options.
@@ -274,6 +276,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     const k = story().keywords.find((x) => x.id === b.dataset.kwFile);
     if (k) openFile(k);
   }));
+  const closeKw = () => { st.kwEdit = null; st.kwDraft = null; clearDrafts("[data-kw],[data-kw-sw],[data-fx]"); };
   root.querySelector("[data-kw-save]")?.addEventListener("click", () => {
     const name = keywordName(val('[data-kw="keyword"]') || "");
     if (!name) return say("Give the Keyword a name.");
@@ -290,8 +293,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
         for (const f of ["attr", "skill", "dc", "reward", "effects", "onIf", "turns"]) delete old[f];
         Object.assign(old, entry);
       } else s.keywords.push(entry);
-      st.kwEdit = null;
-      st.kwDraft = null;
+      closeKw();
       save();
       return say(`Keyword ${entry.keyword} saved.`);
     }
@@ -317,13 +319,12 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
       for (const f of ["does", "type", "file", "note", "onIf", "turns", "reward"]) delete old[f];
       Object.assign(old, entry);
     } else s.keywords.push(entry);
-    st.kwEdit = null;
-    st.kwDraft = null;
+    closeKw();
     save();
     say(`Keyword ${entry.keyword} saved.`);
   });
-  root.querySelector("[data-kw-cancel]")?.addEventListener("click", () => { st.kwEdit = null; st.kwDraft = null; render(); });
-  root.querySelectorAll("[data-kw-edit]").forEach((b) => b.addEventListener("click", () => { st.kwEdit = b.dataset.kwEdit; st.kwDraft = null; render(); }));
+  root.querySelector("[data-kw-cancel]")?.addEventListener("click", () => { closeKw(); render(); });
+  root.querySelectorAll("[data-kw-edit]").forEach((b) => b.addEventListener("click", () => { closeKw(); st.kwEdit = b.dataset.kwEdit; render(); }));
   root.querySelectorAll("[data-kw-del]").forEach((b) => b.addEventListener("click", () => {
     const k = story().keywords.find((x) => x.id === b.dataset.kwDel);
     if (!k || !confirm(`Delete the Keyword ${k.keyword}?`)) return;

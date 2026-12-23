@@ -85,7 +85,11 @@ body.term .steps > span, body.term .steps button { font-family: inherit; font-si
 
 /* The race step (Jason): CHOOSE RACE in a fixed area until a race is picked, then its description;
    the Next becomes a bigger, brighter "CHOOSE [RACE]" */
-body.term .race-confirm { font-size: 1.05rem; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .45); }
+@media (max-width: 560px) {
+  body.term .wizard-nav:has(.race-confirm) .menu-btn { width: auto; flex: 0 0 auto; }
+  body.term .wizard-nav:has(.race-confirm) .race-confirm.race-confirm { flex: 1 1 0; min-width: 0; white-space: normal; font-size: .85rem; }
+}
+body.term .race-confirm { min-width: 22ch; min-height: 2.6em; font-size: 1.05rem; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .45); }
 
 @media (prefers-reduced-motion: reduce) { .term-glyphs span { animation-duration: .01s; } }
 
