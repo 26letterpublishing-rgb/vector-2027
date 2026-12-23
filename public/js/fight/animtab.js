@@ -26,7 +26,7 @@ import { INSIGHT_LEVELS } from "../engine/insight.js";
 import { attributeRating, exertionMax } from "../engine/rules.js";
 import { showDroneDelivery } from "../ui/cartmart.js";
 import { music } from "../ui/music.js";
-import { showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showReverenceCard, showTutorial } from "../ui/playerui.js";
+import { showAimingCard, showAttributeAwardCard, showAttributeCard, showExertionCard, showInsightCard, showReverenceCard, showTutorial } from "../ui/playerui.js";
 import { resultKind, showResultText } from "../ui/resulttext.js";
 import { playRollReveal } from "../ui/rollreveal.js";
 import { openVendingMachine } from "../ui/vending.js";
@@ -468,6 +468,11 @@ function noTrace(fn) {
   }
 }
 const previewChar = () => animTarget().character;
+// The 6 / 8 Attribute award, with Attributes lit up on a copy.
+function awardPreview(count, xp) {
+  const real = previewChar(), attributes = Object.fromEntries(Object.entries(real.attributes).map(([k, a]) => [k, { ...a, visible: k !== "NUL" }]));
+  showAttributeAwardCard({ ...real, attributes }, { count, xp });
+}
 // Hold / Tackle / Prone / Black Market: the real cards (cards.js), from a made-up character that just met
 // that one condition; the queued card is taken here instead of waiting in the player's queue.
 function unlockPreview(which) {
@@ -534,6 +539,8 @@ const SHOWS = {
   "riff-huge": ["Hit riff (5 billion)", () => music.hit(5e9)],
   "crit-sting": ["Crit sting", () => music.crit()],
   "attr-new": ["New Attribute", () => noTrace(() => showAttributeCard(previewChar(), { key: "PER", unlocked: true, via: "the GM's check" }, "the GM's check"))],
+  "attr-6": ["6 Attributes", () => awardPreview(6, 20)],
+  "attr-8": ["8 Attributes", () => awardPreview(8, 30)],
   "attr-up": ["Attribute UP!", () => {
     const c = previewChar(), key = bestAttribute(c);
     noTrace(() => showAttributeCard(c, { key, unlocked: false, from: Math.max(1, attributeRating(c, key) - 1), via: "12 XP" }, "12 XP"));
@@ -573,6 +580,6 @@ const SHOW_GROUPS = [
   ["Rolls", ["reveal-dc", "reveal-none", "damage-dice", "rt-win", "rt-lose", "rt-crit-win", "rt-crit-lose"]],
   ["End of fight", ["victory", "game-over", "win-banner", "pause-banner"]],
   ["Fight music", ["riff-small", "riff-big", "riff-huge", "crit-sting"]],
-  ["Unlock cards", ["attr-new", "attr-up", "insight", "exertion", "reverence", "aiming", "hold", "tackle", "prone", "blackmarket", "tutorial"]],
+  ["Unlock cards", ["attr-new", "attr-6", "attr-8", "attr-up", "insight", "exertion", "reverence", "aiming", "hold", "tackle", "prone", "blackmarket", "tutorial"]],
   ["Player screens", ["something-new", "something-new-fresh", "vending", "drone"]],
 ];

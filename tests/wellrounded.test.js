@@ -57,6 +57,7 @@ test("the XP is greyed out only at multiples of 5, only with an Ability to take"
 });
 
 function host(c) {
+  c.attrAwards = [6, 8]; // these have all eight Attributes: that XP is had already (engine/attrawards.js)
   const h = new LobbyHost({});
   h.code = `W${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
   h.sent = [];

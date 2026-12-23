@@ -431,3 +431,36 @@ body.reduced .ability-rarity.r-rare span { animation: none; }
 .ability-confirm-body dt::after { content: ": "; }
 .ability-confirm-body dd { display: inline; margin: 0; color: var(--muted); }
 .ability-confirm .confirm-actions { flex: none; }
+
+/* The ball on each Milestone card (Jidōhanbaiki): the ball itself is drawn by ui/ballflight.js over .ability-ball-spot. */
+.ability-ball { position: absolute; top: 22px; right: 8px; z-index: 2; display: flex; align-items: center; gap: 4px; font: 800 13px var(--mono); color: #fff; }
+.ability-ball-spot { width: 32px; height: 32px; }
+.ability-ball b { opacity: 0; transform: scale(2); transition: opacity .2s, transform .35s cubic-bezier(.2, 1.8, .4, 1); }
+.ability-ball.in b { opacity: 1; transform: none; }
+.ability-pick:has(.ability-ball) .ability-pick-icon { margin-top: 26px; }
+.ability-pick:has(.ability-ball) .ability-lock { top: 60px; }
+@media (max-width: 560px) {
+  .ability-ball { top: 5px; right: 8px; }
+  .ability-ball-spot { width: 28px; height: 28px; }
+  .ability-pick:has(.ability-ball) .ability-pick-icon { margin-top: 0; }
+  .ability-pick:has(.ability-ball) .ability-pick-name { padding-right: 62px; }
+  .ability-pick:has(.ability-ball):has(.ability-lock), .ability-pick:has(.ability-ball):has(.ability-ban) { padding-right: 42px; }
+  .ability-pick:has(.ability-ball):has(.ability-lock):has(.ability-ban) { padding-right: 78px; }
+  .ability-pick:has(.ability-ball):has(.ability-lock) .ability-pick-name, .ability-pick:has(.ability-ball):has(.ability-ban) .ability-pick-name { padding-right: 24px; }
+  .ability-pick:has(.ability-ball) .ability-lock, .ability-pick:has(.ability-ball) .ability-ban { top: calc(50% + 18px); }
+}
+/* The Attribute award. */
+.aw-ring { position: relative; width: 236px; height: 236px; margin: 4px auto; }
+.aw-gem { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; display: grid; place-items: center; font: 800 13px var(--mono); color: #071009; background: var(--c); box-shadow: 0 0 18px var(--c); transform: rotate(var(--a)) translateX(94px) rotate(calc(-1 * var(--a))); animation: awLight .3s ease-out var(--at) both; }
+@keyframes awLight { from { filter: grayscale(1) brightness(.25); box-shadow: none; scale: .8; } 60% { scale: 1.25; } }
+.aw-xp { position: absolute; inset: 0; display: grid; place-items: center; font: 900 46px/1 var(--mono); color: #ffcf42; text-shadow: 0 0 24px rgba(255, 207, 66, .7); }
+.attr-award.hit .aw-xp::after { content: "XP"; position: absolute; top: 62%; font-size: 18px; color: #ffe9a8; }
+.attr-award.rolling .aw-ring { animation: awShake .09s linear infinite; }
+@keyframes awShake { 25% { translate: 1px -1px; } 75% { translate: -1px 1px; } }
+.attr-award.hit .aw-xp { animation: awHit .5s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes awHit { from { scale: 3; opacity: 0; } }
+.attr-award.rolling .rays, .attr-award.rolling .burst-title, .attr-award.rolling .tagline, .attr-award.rolling .attr-text, .attr-award.rolling .menu-btn { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .attr-award.rolling .aw-ring { animation: none; } }
+.ball-note { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; font: 12.5px/1.35 var(--mono); color: #c6d3ca; text-wrap: balance; }
+.ball-note b { flex: none; font: 900 28px/1 "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; color: #ffcf42; text-shadow: 0 0 10px rgba(255, 207, 66, .55); }
+.ball-note span { max-width: 66ch; }

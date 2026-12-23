@@ -7908,3 +7908,15 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
   a check sent while a phone was away is sent again; an answer or roll in a fight that never arrived is asked again
   after 6 seconds*; the Black Market and Cart Mart's stock reach a phone that still has changes waiting.
 - Coming (preview first): an XP award at 6 and at 8 Attributes, and the ball machine's flying balls.
+
+## 6 and 8 Attribute awards, and Jidōhanbaiki's flying balls (Jason, 2026-12-22; approved on the preview)
+- "When any character unlocks 6 attributes": a new card gives 20 XP, with a short drumroll into a grander chime; 8 gives
+  30 XP. Null counts. Once each. Characters already past 6 or 8 in a running campaign get them too (new characters start
+  with at most 4). The GM's computer gives the XP; a character file remembers it. Previews are in the Animations tab.
+- Jidōhanbaiki: the balls no longer grow and explode. They fly round the screen and land in the top right corner of their
+  own Ability card, spinning slowly, with "x8" = how many were in the machine when drawn. "Reduce the time ... by about 1
+  second" for back to back Milestones.
+- Small text under the cards, only with Jidōhanbaiki: "x8 = 8 balls in your pool. The higher the number, the more common
+  the pick! Choose an Ability and all its balls are removed." with 玉 (ball) and 運 (luck)* right beside it.
+- Machine tapped away before the balls come out: they're on the cards at once.*
+- Not decided yet: a limit on D8/D10 purchases per Milestone XP reward.

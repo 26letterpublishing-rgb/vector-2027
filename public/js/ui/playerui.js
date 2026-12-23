@@ -13,6 +13,8 @@ import { showGmGift } from "./giftcards.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
+import { showAttributeAward } from "./attraward.js";
+import { unlockedAttributes } from "../engine/attrawards.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
 import { diceColorsOn, colorsForRoll, tintTable, NULL_DIE_TINT } from "./dicecolors.js";
@@ -406,13 +408,19 @@ export function showActionUnlockCard(character, info, onDone = () => {}) {
 export function showMilestoneCard(character, entry, handlers) {
   // Jidōhanbaiki (Ability): the draws drop out of the vending machine first.
   if (ownsAbility(character, "jidohanbaiki") && entry.options?.length) {
-    openVendingMachine({ character, pool: lottery(character).concat(entry.options.filter((id) => !lottery(character).some((e) => e.id === id)).map((id) => ({ id, balls: 1 }))), drawn: entry.options, onDone: () => milestoneCards(character, entry, handlers) });
+    openVendingMachine({ character, pool: lottery(character).concat(entry.options.filter((id) => !lottery(character).some((e) => e.id === id)).map((id) => ({ id, balls: 1 }))), drawn: entry.options, onDone: (flight) => milestoneCards(character, entry, handlers, flight) });
     return;
   }
   milestoneCards(character, entry, handlers);
 }
 
-function milestoneCards(character, { n: entryN, xp = null, options, locked = [], rerolled = false, more = 0 }, { onPick, onLater = () => {}, onReroll = null }) {
+// 6 / 8 Attributes unlocked: the drumroll card with its XP (engine/attrawards.js).
+export function showAttributeAwardCard(character, { count, xp }, onDone = () => {}) {
+  const attributes = unlockedAttributes(character).slice(0, count).map((key) => ({ key, color: ATTRIBUTE_COLORS[key] }));
+  return showAttributeAward({ openModal, count, xp, attributes, play: () => sound.attributeAward(), onDone });
+}
+
+function milestoneCards(character, { n: entryN, xp = null, options, locked = [], rerolled = false, more = 0, balls = null }, { onPick, onLater = () => {}, onReroll = null }, flight = null) {
   const n = xp ?? entryN; // Superior Reverence: worth the party's Milestone
   const reward = milestoneXp(n);
   // Rarity Detector (Jason, 2026-12-02): a rarity word on each card, from its balls in this lottery.
@@ -425,6 +433,10 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
     const inner = word === "Rare" ? [...word].map((ch, i) => `<span style="--i:${i}">${ch}</span>`).join("") : word;
     return `<span class="ability-rarity r-${word.toLowerCase()}">${inner}</span>`;
   };
+  // Jidōhanbaiki (Jason, 2026-12-22): each card's ball, and how many the machine held when it was drawn.
+  const machine = ownsAbility(character, "jidohanbaiki");
+  const inMachine = machine ? lottery(character) : [];
+  const ballsOf = (id) => balls?.[id] ?? inMachine.find((e) => e.id === id)?.balls ?? 1;
   // One Free Reroll (Jason, 2026-12-02): once per award; locked cards (Lock-On) stay.
   const canReroll = Boolean(onReroll) && ownsAbility(character, "one-free-reroll") && !rerolled && options.length > 0;
   // Lock-On (Ability): a 🔒 on each card keeps it in its slot next Milestone.
@@ -461,6 +473,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
             return `<button type="button" class="ability-pick${on ? " locked" : ""}" data-pick="${escapeHtml(id)}" style="--ab:${color};--i:${i}" title="${escapeHtml(a.text)}">
               ${canLock ? `<span class="ability-lock" role="switch" tabindex="0" data-lock="${i}" aria-checked="${on}" aria-label="Lock ${escapeHtml(a.name)} for next Milestone" title="Lock-On: keep this card in its slot">${on ? "🔒" : "🔓"}</span>` : ""}
               ${canBan ? `<span class="ability-ban" role="switch" tabindex="0" data-ban="${escapeHtml(id)}" aria-checked="false" aria-label="Ban ${escapeHtml(a.name)}" title="Ban Hammer: smash this card">🔨</span><span class="ability-banned-stamp" aria-hidden="true">BANNED</span>` : ""}
+              ${machine ? `<span class="ability-ball${flight ? "" : " in"}"><span class="ability-ball-spot"></span><b>x${ballsOf(id)}</b></span>` : ""}
               <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
               <span class="ability-pick-icon">${abilityIcon(a.kind, { color, rainbow: !a.attr, sheen: true })}</span>
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
@@ -468,6 +481,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
               ${(a.rules || [a.text]).filter(Boolean).length ? `<ul class="ability-pick-rules">${(a.rules || [a.text]).filter(Boolean).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
             </button>`;
           }).join("")}</div>
+          ${machine ? `<p class="ball-note"><b lang="ja" aria-hidden="true">玉</b><span>x8 = 8 balls in your pool. The higher the number, the more common the pick! Choose an Ability and all its balls are removed.</span><b lang="ja" aria-hidden="true">運</b></p>` : ""}
           <div class="milestone-or" aria-hidden="true">
             <svg class="or-word" viewBox="0 0 70 40"><text x="35" y="31" text-anchor="middle">OR</text></svg>
             <svg class="or-arrow" viewBox="0 0 110 70"><path class="or-swoosh" d="M2 40 Q 40 -6 84 36 L 94 30 L 98 66 L 66 50 L 76 44 Q 40 12 2 40 Z"/></svg>
@@ -478,7 +492,8 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
         ${canBan && options.length ? `<p class="fine ban-count" data-ban-count></p>` : ""}
         <p class="fine">${options.length ? "Tap a reward to read more. Nothing is chosen until you confirm. " : ""}You can close this and choose later; it waits for you.${more > 0 ? ` ${more} more reward${more === 1 ? "" : "s"} after this one.` : ""}</p>
       </div>
-    </div>`, { onClose: () => { if (!picked) onLater(); } });
+    </div>`, { onClose: () => { flight?.stop(); if (!picked) onLater(); } });
+  flight?.land(layer, [...layer.querySelectorAll(".ability-ball-spot")]);
   const banCount = layer.querySelector("[data-ban-count]");
   // Well Rounded Master (Jason, 2026-12-05): every 5th Milestone the XP is greyed out and comes with the
   // Ability instead. It opens again if every offered card is banned.

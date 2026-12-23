@@ -12,6 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { addAward, ballsFor, recentOffers, rememberReroll, rollOffer } from "../engine/milestoneoffers.js";
+import { giveAttributeAwards } from "../engine/attrawards.js";
 import { timeoutSignal, watchStream } from "./watchdog.js";
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
@@ -632,6 +633,12 @@ export class LobbyHost {
       this.toInbox({ kind: "unlock", from: pid, fromName: c.name, to: "gm", toName: "GM",
         text: `${c.name} unlocked Null. Null can be used to become unseen, take back actions, and even slightly alter reality itself. Each request is up to you: you decide whether to offer a difficulty.` });
     }
+  }
+  // 6 and 8 Attributes unlocked: XP, once each (engine/attrawards.js), however the Attributes were revealed.
+  noteAttributeAwards() {
+    let given = false;
+    for (const c of Object.values(this.characters || {})) if (giveAttributeAwards(c).length) given = true;
+    if (given) this.save();
   }
   toInbox(fields) {
     const entry = inboxEntry(fields);
@@ -1830,6 +1837,7 @@ export class LobbyHost {
     if (!this.code) return;
     this.noteSkullBites();
     this.noteNullUnlocks();
+    this.noteAttributeAwards();
     this.checkBlackMarket();
     // Players' devices never receive Network ratings that haven't bled through yet.
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));

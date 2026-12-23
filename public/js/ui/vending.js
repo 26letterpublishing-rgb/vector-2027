@@ -18,6 +18,7 @@ import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
 import { abilityIcon, abilityIconURL } from "./abilityicons.js";
 import { tintPicture } from "./itemart.js";
 import { sound } from "./sound.js";
+import { ballFlight } from "./ballflight.js";
 
 // Jason: "obnoxious" Japanese TV-commercial text after the draw. Each burst
 // pops in somewhere around the machine: the Japanese big, romaji + English small.
@@ -47,22 +48,6 @@ function hype(layer, t) {
       sound.blip(700 + i * 90);
     }, (i * 230) * t);
   });
-}
-
-// Confetti out of a popping ball (Jason: "When the balls 'explode' can you
-// have confetti come out?"): bits fly out from (x, y) on screen and flutter down.
-const CONFETTI = ["#ffe600", "#ff2a6d", "#18e0ff", "#4ade80", "#ffffff", "#c15dff", "#ff8a00"];
-function confettiBurst(layer, x, y, ballColor, count = 46) {
-  for (let i = 0; i < count; i += 1) {
-    const bit = document.createElement("i");
-    bit.className = "vm-confetti";
-    const angle = Math.random() * Math.PI * 2;
-    const speed = 90 + Math.random() * 170;
-    const color = i % 4 === 0 ? ballColor : CONFETTI[i % CONFETTI.length];
-    bit.style.cssText = `left:${x}px;top:${y}px;--dx:${(Math.cos(angle) * speed).toFixed(0)}px;--dy:${(Math.sin(angle) * speed - 60).toFixed(0)}px;--fall:${(120 + Math.random() * 160).toFixed(0)}px;--spin:${Math.round(Math.random() * 1080 - 540)}deg;--c:${color};--w:${(5 + Math.random() * 6).toFixed(1)}px;--t:${(1 + Math.random() * 0.8).toFixed(2)}s`;
-    layer.append(bit);
-    setTimeout(() => bit.remove(), 2000);
-  }
 }
 
 const MAX_SHOWN = 160; // a huge lottery is shown in proportion
@@ -189,7 +174,7 @@ function staticBox(world, w, h, d, x, y, z) {
   world.addBody(b);
 }
 
-export function openVendingMachine({ character, pool = [], drawn = null, onDone = () => {} }) {
+export function openVendingMachine({ character, pool = [], drawn = null, onDone = (flight) => flight?.stop() }) {
   const preview = !drawn;
   const total = pool.reduce((s, e) => s + e.balls, 0);
   const scale = total > MAX_SHOWN ? MAX_SHOWN / total : 1;
@@ -293,7 +278,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
   stage.addEventListener("pointermove", (e) => { if (drag) turn = Math.max(-0.9, Math.min(0.9, drag.turn + (e.clientX - drag.x) / 200)); });
   stage.addEventListener("pointerup", () => { drag = null; });
 
-  let shake = 0, popAt = 0, frame = 0, last = performance.now();
+  let shake = 0, frame = 0, last = performance.now();
   const start = last;
   const drops = [];
   const loop = (now) => {
@@ -309,25 +294,35 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       machine.rotation.z = (Math.random() - 0.5) * 0.02 * shake;
     } else { machine.position.x = 0; machine.rotation.z = 0; }
     for (const f of flaps) f.pivot.rotation.x += ((f.open ? -1.2 : 0) - f.pivot.rotation.x) * 0.2;
-    if (popAt) {
-      const k = Math.min(1, (now - popAt) / 500);
-      for (const d of drops) {
-        d.mesh.scale.setScalar(1 + k * 1.4);
-        d.mesh.material.emissive = new THREE.Color(ballColor(d.id));
-        d.mesh.material.emissiveIntensity = k * 2;
-        d.mesh.material.transparent = true;
-        d.mesh.material.opacity = 1 - k;
-      }
-    }
     renderer.render(scene, camera);
     frame = requestAnimationFrame(loop);
   };
   frame = requestAnimationFrame(loop);
 
-  let finished = false;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let finished = false, flight = null;
+  // The drawn balls fly out over the page (ui/ballflight.js); onDone(flight) lands them on the Milestone cards.
+  // Skipped before they came out: they're on their cards at once.
+  const launch = (landed) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const at = (id) => {
+      const d = drops.find((x) => x.id === id);
+      if (!d) return { x: rect.left + rect.width / 2, y: rect.top + rect.height * 0.8 };
+      const p = new THREE.Vector3();
+      d.mesh.getWorldPosition(p);
+      p.project(camera);
+      return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
+    };
+    try {
+      flight = ballFlight({ skin: ballSkin, color: ballColor, reduced, landed, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) },
+        balls: drawn.slice(0, 3).map((id) => ({ id, d: 40, ...at(id) })) });
+      for (const d of drops) d.mesh.visible = false;
+    } catch (err) { console.error("the balls couldn't fly", err); } // the cards still show the numbers
+  };
   const close = () => {
     if (finished) return;
     finished = true;
+    if (drawn?.length && !flight) launch(true);
     layer.classList.add("closing");
     setTimeout(() => {
       cancelAnimationFrame(frame);
@@ -335,7 +330,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       renderer.dispose();
       sphere.dispose();
       layer.remove();
-      onDone();
+      onDone(flight);
     }, 220);
   };
   if (preview) {
@@ -345,7 +340,6 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
   }
 
   // Milestone: rattle, then the drawn balls roll out of the chutes.
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const t = reduced ? 0.4 : 1;
   layer.querySelector(".vm-note").addEventListener("click", close);
   layer.addEventListener("click", (e) => { if (e.target === layer) close(); });
@@ -378,20 +372,11 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       hype(layer, t);
     }
   }, 1250 * t);
+  // The balls leave the tray and fly to their cards (Jason, 2026-12-22).
   setTimeout(() => {
-    popAt = performance.now();
-    layer.classList.add("pop");
-    sound.raiseChime();
-    // Confetti bursts out of each ball, where it sits on screen.
-    const rect = renderer.domElement.getBoundingClientRect();
-    for (const d of drops) {
-      const p = new THREE.Vector3();
-      d.mesh.getWorldPosition(p);
-      p.project(camera);
-      confettiBurst(layer, rect.left + ((p.x + 1) / 2) * rect.width, rect.top + ((1 - p.y) / 2) * rect.height, ballColor(d.id));
-    }
+    if (finished) return;
+    launch(false);
+    close();
   }, 3000 * t);
-  // A little longer, so the confetti can fall.
-  setTimeout(close, 4300 * t);
   return { close };
 }

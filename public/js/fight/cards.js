@@ -1,6 +1,7 @@
 // Insight cards, tutorials, Milestone and unlock cards (players only).
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
+import { ATTRIBUTE_AWARDS } from "../engine/attrawards.js";
 import { somethingNewButtonOn } from "../ui/autoroll.js";
 import { showPersonalMilestone } from "../ui/giftcards.js";
 import { CONFIG, PRONE_RULES, TACKLE_RULES } from "../engine/config.js";
@@ -8,7 +9,7 @@ import { startingRatings } from "../engine/creation.js";
 import { INSIGHT_LEVELS, insightTier } from "../engine/insight.js";
 import { attributeRating, canAim, coreMarksLost, exertionMax, skillLevel } from "../engine/rules.js";
 import { escapeHtml } from "../ui/history.js";
-import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnlockCard, showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showMilestoneCard, showNotice, showReverenceCard, showTutorial } from "../ui/playerui.js";
+import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnlockCard, showAimingCard, showAttributeAwardCard, showAttributeCard, showExertionCard, showInsightCard, showMilestoneCard, showNotice, showReverenceCard, showTutorial } from "../ui/playerui.js";
 import { isPromptOpen } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { music } from "../ui/music.js";
@@ -362,6 +363,17 @@ export function checkMilestones(c) {
 const PERSONAL_KEY = "vector.personalMilestones";
 function personalSeen() { try { return JSON.parse(localStorage.getItem(PERSONAL_KEY) || "[]"); } catch { return []; } }
 function markPersonalSeen(key) { try { localStorage.setItem(PERSONAL_KEY, JSON.stringify([...personalSeen(), key].slice(-200))); } catch { /* storage may be blocked */ } }
+
+// 6 / 8 Attributes unlocked: the XP is on the sheet already (the GM's computer gave it); its card, once.
+export function checkAttributeAwards(c) {
+  for (const a of ATTRIBUTE_AWARDS) {
+    if (!c?.attrAwards?.includes(a.count) || readSeen(c, `attrAward${a.count}`)) continue;
+    const id = `${c.id}:award${a.count}`;
+    if ((app.attrQueued ||= new Set()).has(id)) continue;
+    app.attrQueued.add(id);
+    queueCard((done) => { writeSeen(c, `attrAward${a.count}`, "1"); showAttributeAwardCard(lobbyClient?.character || c, a, done); });
+  }
+}
 
 // REVERENCE UNLOCKED: once per character, after the GM's first award.
 export function checkReverence(c) {

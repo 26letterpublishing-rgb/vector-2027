@@ -466,7 +466,7 @@ export function earlyDecisionPhases(character) {
 SKILL_ABILITIES.jidohanbaiki = {
   title: "Jidōhanbaiki", attr: "INT", requires: {},
   sources: [{ rating: "INT", balls: { 6: 1, 8: 2, 10: 4, 12: 8 } }, { skill: "Gambling", balls: { 3: 1, 4: 2, 5: 4 } }],
-  text: "Tap this Ability on your Abilities tab to look inside the machine: every ball in your lottery, by color and icon. At a Milestone, your three draws drop out of its chutes.",
+  text: "This machine holds every Ability you could be offered. The more balls an Ability has, the better its odds. At each Milestone, three balls fly out and land on your reward cards, and each card shows how many balls that Ability had (x8 means 8 balls). Tap this on your Abilities tab to look inside.",
 };
 // Lock-On (Jason, 2026-11-29): lock offered Abilities at a Milestone; each
 // stays in its slot at every Milestone until it's taken or unlocked (up to
@@ -737,7 +737,7 @@ const CARD_RULES = {
   "rarity-detector": ["Milestone cards show how rare each Ability is for you"],
   "one-free-reroll": ["Once per Milestone, reroll the Abilities you're offered", "Locked cards stay"],
   "well-rounded": ["At every 5th Milestone, you get the XP and an Ability"],
-  jidohanbaiki: ["Tap this on your Abilities tab to see every ball in your draw", "At a Milestone, your Abilities drop out of the machine"],
+  jidohanbaiki: ["Tap this on your Abilities tab to see every ball in your draw", "At a Milestone, three balls fly onto your reward cards", "Each card shows how many balls that Ability had: more balls, better odds"],
   "custom-strikes": ["Design your own Punch and Katana attacks", "A slower wind-up hits more often, a slower swing hits harder", "Save up to 3 moves"],
   "killing-edge-1": ["Your Punches and melee weapon hits get a ×1.25 damage multiplier"],
   "killing-edge-2": ["Another ×1.25 damage multiplier on your melee hits"],

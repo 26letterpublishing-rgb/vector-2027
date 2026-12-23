@@ -101,7 +101,7 @@ import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, d
 import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
 import { topDamageKey, withHit } from "./engine/topdamage.js";
 import { syncDeathSaves, deathEvent } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
-import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
+import { checkAttributeAwards, checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 keepAwake(); // the screen stays on, everywhere in Vector
 
 
@@ -2953,6 +2953,7 @@ async function startGuest(name) {
       loreCheck(); // before the home screen queues any award cards
       if (!app.fightLive) showPartyAtHome();
       celebratePurchase();
+      if (!app.fightLive) checkAttributeAwards(lobbyClient.character);
       cartMartRefresh();
       renderInbox(); // the Lore Videos line, now that the GM has answered
     },

@@ -9,6 +9,7 @@
 // Browsers only allow sound after the first tap or click, so the audio
 // engine starts on the first interaction.
 
+import { awardSound } from "./attraward.js";
 import { audioPrefs } from "./audioprefs.js";
 
 const CUSTOM_NAMES = ["swoop", "bash"];
@@ -490,6 +491,28 @@ class SoundBoard {
     for (const f of [523.25, 659.25, 783.99, 1046.5]) this.scheduleTone(f, chordAt, 0.85, 0.032, "square");
     this.scheduleTone(130.81, chordAt, 0.9, 0.09, "triangle");    // C3 under it
     [2093, 2637, 3136, 4186].forEach((f, i) => this.scheduleTone(f, chordAt + 0.12 + i * 0.06, 0.12, 0.022, "square"));
+  }
+
+  // 6 / 8 Attributes: a drumroll into a big chime (ui/attraward.js). Kept from clipping on its way out.
+  attributeAward() {
+    if (!this.ready()) return;
+    const level = this.ctx.createGain(), limit = this.ctx.createDynamicsCompressor();
+    level.gain.value = 0.9;
+    level.connect(limit).connect(this.master);
+    awardSound(this.ctx, level);
+  }
+  // Jidōhanbaiki's balls flying to the Milestone cards: three soft rising swishes.
+  ballsFly() {
+    if (!this.ready()) return;
+    for (let i = 0; i < 3; i += 1) {
+      const t = this.ctx.currentTime + 0.01 + i * 0.18, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.frequency.setValueAtTime(260 + i * 90, t);
+      o.frequency.exponentialRampToValueAtTime(1100 + i * 160, t + 0.7);
+      g.gain.setValueAtTime(0.05, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+      o.connect(g).connect(this.master);
+      o.start(t); o.stop(t + 0.72);
+    }
   }
 
   // An Attribute went up (not new): a short happy two-note chime.
