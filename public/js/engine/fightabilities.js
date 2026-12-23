@@ -125,6 +125,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     unit.atb = CONFIG.atbThreshold * 0.9;
     combat.log(`${name}: Wildcard! The Decision meter jumps to 90%.`, { kind: "action", unitId });
   } else if (id === "ce:change-of-plans") {
+    combat.dropGrenade(unit); // a live grenade in hand lands at their feet, as when they're interrupted*
     combat.toDecision(unit, CONFIG.atbThreshold);
     unit.planSwitch = true; // the next action has no Preparation (combat.js choose)
     combat.log(`${name}: Change of Plans! The new action has no Preparation time.`, { kind: "action", unitId });
@@ -151,6 +152,9 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
       if (u.defeated || combat.isEnemy(unit, u)) continue;
       for (const g of combat.guns(u)) {
         if (g.weapon.magazine && g.item.mag !== g.weapon.magazine) { g.item.mag = g.weapon.magazine; n += 1; }
+        else if (!g.item.jammed) continue;
+        // Like any reload: no jam, the Last Word counts from here, the LeMat's grapeshot is back.
+        delete g.item.jammed; g.item.fired = 0; if (g.weapon.grape) delete g.item.grape;
       }
     }
     combat.log(`${name}: Bulk Order! A Cart Mart drone drops ammo: ${n} gun${n === 1 ? "" : "s"} reloaded.`, { kind: "action", unitId });

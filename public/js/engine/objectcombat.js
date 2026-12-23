@@ -15,6 +15,7 @@ import { skillLevel, actionTiming, gunTiming, computeDamage, attributeRating, co
 import { damageSum } from "./dice.js";
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { ownsAbility } from "./abilities.js";
+import * as BM from "./bmweapons.js"; // Black Market weapons
 
 // Throw Object (Jason, 2026-12-21): stand on a Chair, Crate or Propane Tank and throw it at a nearby hex.
 // Everyone on that hex takes the damage and can't Dodge (no To-Hit roll). A Chair or Crate is gone after it's
@@ -197,6 +198,8 @@ export const objectMethods = {
       const g = w.g;
       if (g.mag <= 0) return finishMiss("the gun is empty");
       if (g.item.jammed || g.item.broken) return finishMiss(`the ${g.weapon.name} won't fire`);
+      const fake = BM.bmCounterfeit(this, attacker, g);
+      if (fake) return finishMiss(fake);
       if (!g.drawn) this.drawGun(attacker, g.uid);
       g.item.mag = Math.max(0, g.mag - (g.weapon.roundsPerShot || 1));
       profile = this.gunProfile(attacker.character, g.weapon, { distance, high, shooterProne: Boolean(attacker.prone) });

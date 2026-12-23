@@ -20,4 +20,12 @@ export function restoreFight(combat, saved) {
   b.heights = a.heights ||= {};
   b.walls = a.walls = Array.isArray(a.walls) ? a.walls : [];
   b.objectHeights = a.objectHeights ||= {};
+  // A Mech's armor is one list, shared by the Mech, its item and its pilot; JSON made three copies of it.
+  const units = combat.state.units;
+  for (const m of combat.state.mechs || []) {
+    const item = m.itemUid && units.flatMap((u) => u.character.items || []).find((i) => i.uid === m.itemUid);
+    if (item?.points) item.points = m.points;
+    const pilot = units.find((u) => u.mechId === m.id);
+    if (pilot?.character.mechArmor) pilot.character.mechArmor = m.points;
+  }
 }

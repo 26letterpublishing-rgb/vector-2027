@@ -330,10 +330,13 @@ function partyEntries(ui) {
   return Object.entries(h.characters).map(([pid, c]) => ({ pid, c, online: h.players.some((p) => p.id === pid && p.online) }));
 }
 
+// Who fights: everyone until the GM picks; a dead character only if they're ticked by hand.
+const chosenIn = (g, pid, c) => (g.enc.pcs && pid in g.enc.pcs ? Boolean(g.enc.pcs[pid]) : !c?.deceased);
+
 // Names and colors already in this fight (the Quick NPC card avoids them).
 function encounterTaken(ui) {
   const g = gmState(ui);
-  const party = partyEntries(ui).filter(({ pid }) => (g.enc.pcs ? g.enc.pcs[pid] : true)).map(({ c }) => c);
+  const party = partyEntries(ui).filter(({ pid, c }) => chosenIn(g, pid, c)).map(({ c }) => c);
   const npcs = [...g.npcs.filter((t) => g.enc.npcs[t.id]).map((t) => ({ t, n: g.enc.npcs[t.id] })), ...(g.enc.quick || []).map((q) => ({ t: q.template, n: q.count }))];
   return {
     usedNames: [...party.map((c) => c.name), ...npcs.flatMap(({ t, n }) => (n > 1 ? Array.from({ length: n }, (_, i) => `${t.name} ${i + 1}`) : [t.name]))],
@@ -345,7 +348,7 @@ const quickCtx = (ui) => ({ milestones: ui.host.milestones || 0, where: "enc", .
 function encounterHTML(ui) {
   const g = gmState(ui);
   const party = partyEntries(ui);
-  const chosenPc = (pid) => (g.enc.pcs ? Boolean(g.enc.pcs[pid]) : true);
+  const chosenPc = (pid) => chosenIn(g, pid, ui.host.characters[pid]);
   const pcCount = party.filter((e) => chosenPc(e.pid)).length;
   g.enc.quick ||= [];
   const loaded = g.enc.loaded || null;
@@ -361,7 +364,7 @@ function encounterHTML(ui) {
   const pcs = party.length
     ? party.map(({ pid, c, online }) => `<label class="enc-pick ${chosenPc(pid) ? "on" : ""}" style="--c:${escapeHtml(c.color || "#14b8a6")}">
         <input type="checkbox" data-enc-pc="${pid}" ${chosenPc(pid) ? "checked" : ""}>
-        ${spriteHTML(c.sprite, 36)}<span><b>${escapeHtml(c.name)}</b><small><span class="dot ${online ? "on" : ""}"></span>${online ? "player online" : "player offline: the GM can play them"}</small></span></label>`).join("")
+        ${spriteHTML(c.sprite, 36)}<span><b>${escapeHtml(c.name)}</b><small><span class="dot ${online ? "on" : ""}"></span>${c.deceased ? "DECEASED" : online ? "player online" : "player offline: the GM can play them"}</small></span></label>`).join("")
     : `<div class="empty">No characters yet. Players make one after joining. You can still run a fight with NPCs only.</div>`;
   const npcs = g.npcs.map((t) => {
     const n = g.enc.npcs[t.id] || 0;
@@ -424,7 +427,7 @@ export const canStartEncounter = (pcCount, npcCount) => pcCount + npcCount >= 2 
 // What the GM picked, ready for buildEncounter().
 export function encounterChoice(ui) {
   const g = gmState(ui);
-  const pcs = partyEntries(ui).filter(({ pid }) => (g.enc.pcs ? g.enc.pcs[pid] : true)).map(({ pid, c }) => ({ character: c, playerId: pid }));
+  const pcs = partyEntries(ui).filter(({ pid, c }) => chosenIn(g, pid, c)).map(({ pid, c }) => ({ character: c, playerId: pid }));
   const npcs = g.npcs.filter((t) => g.enc.npcs[t.id]).map((t) => ({ template: t, count: g.enc.npcs[t.id] }));
   for (const q of g.enc.quick || []) if (q.count > 0) npcs.push({ template: q.template, count: q.count });
   return { pcs, npcs, mode: g.enc.mode, arena: g.enc.arena, floor: floorOf(g.enc.floor).key, loaded: g.enc.loaded || null };
@@ -896,7 +899,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
 
   // Encounter
   root.querySelectorAll("[data-enc-pc]").forEach((b) => b.addEventListener("change", () => {
-    g.enc.pcs ||= Object.fromEntries(Object.keys(h.characters).map((pid) => [pid, true]));
+    g.enc.pcs ||= {};
     g.enc.pcs[b.dataset.encPc] = b.checked;
     keepScroll();
   }));
@@ -1243,7 +1246,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     }
     const kind = val('[data-g="kind"]');
     const n = h.give(val('[data-g="to"]'), kind, Number(val('[data-g="amount"]')), val('[data-g="text"]'));
-    say(n ? `${kind} given to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to give it to.");
+    say(n ? `${kind} given to ${n} character${n === 1 ? "" : "s"}.` : kind === "Reverence" && h.targets(val('[data-g="to"]')).length ? "Already at 10 Reverence." : "Nobody to give it to.");
   });
   root.querySelector("[data-message]")?.addEventListener("click", () => {
     const n = h.message(val('[data-m="to"]'), val('[data-m="text"]'));

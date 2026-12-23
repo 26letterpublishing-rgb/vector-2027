@@ -17,9 +17,9 @@ test("a different banner each time, never the same twice in a row", () => {
   assert.ok(gibberish().length > 10);
 });
 
-test("the in-game date starts on Jan 1, 2082 and moves with the play clock", () => {
-  assert.equal(newClock().startDate, "2082-01-01");
-  assert.equal(formatGameDate(gameDate(DEFAULT_START_DATE, 0)), "Thu, Jan 1, 2082");
+test("the in-game date starts on Jan 1, 2081 and moves with the play clock", () => {
+  assert.equal(newClock().startDate, "2081-01-01");
+  assert.equal(formatGameDate(gameDate(DEFAULT_START_DATE, 0)), "Wed, Jan 1, 2081");
   assert.equal(formatGameDate(gameDate("2082-01-01", 36 * 3600000)), "Fri, Jan 2, 2082");
   assert.equal(cleanStartDate("2082-02-30"), DEFAULT_START_DATE, "not a real date");
   assert.equal(cleanStartDate("2090-06-15"), "2090-06-15");

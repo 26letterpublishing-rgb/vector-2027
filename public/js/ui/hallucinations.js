@@ -299,6 +299,9 @@ function installInput() {
 
 // ------------------------------------------------------------ the fight ---
 const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false, ones: false, onesReady: false, onesRolling: false, patheticOk: false };
+// The ones above that wait for their own moment, by number. They're kept in clock.armed, so a reload (every fight's end
+// is one) puts them back in line instead of losing them; the GM already heard about those (clock.told).
+const ARMED = { 22: "crits", 23: "ones", 24: "bsod", 25: "pathetic", 26: "huge", 31: "del", 37: "burger", 55: "settings", 60: "mirror", 72: "battery", 73: "jelly" };
 // #37: the character tabs are open and have finished sliding over the Turn Puck: it becomes a cheeseburger behind them.
 let sheetOpenAt = 0; // (a timer, not the slide's own "finished": that can stall while the page isn't redrawing)
 function checkBurger() {
@@ -938,7 +941,7 @@ const H = [
   // #72 (Jason, 2026-12-16; approved on public/low-battery-preview.html): once a fight or a practice ends, a black
   // screen with a blinking white low battery (3 s), black (8.2 s), bright red (3.35 s), then it glitches back to normal.
   // *It waits for the end-of-fight cards to close; *picked during a fight, that fight counts.
-  { n: 72, name: "The battery dies after a fight", fight: "any", run() { armed.battery = true; armed.sawFight = false; } },
+  { n: 72, name: "The battery dies after a fight", fight: "any", run() { armed.battery = true; armed.sawFight = Boolean(clock?.sawFight); } },
   { n: 52, name: "Black screen, then a face", fight: "any", run() {
     return leavable((signal) => showJumpscare({ signal })).catch((e) => console.warn("hallucination 52", e));
   } },
@@ -1347,7 +1350,9 @@ function play(h, { forced = false } = {}) {
   // One that runs on its own time (a Promise): active until it's over.
   if (typeof result?.then === "function") hold(result);
   // (A question mark that came back after being ignored was already reported; so was a game.)
-  if (!forced && !again && !clock?.ignored?.[h.id]) tellGM(h);
+  const told = !forced && clock?.told?.includes(h.id);
+  if (told) clock.told = clock.told.filter((id) => id !== h.id);
+  if (!forced && !again && !told && !clock?.ignored?.[h.id]) tellGM(h);
   return true;
 }
 // The GM's quiet Inbox line (a real room only).
@@ -1481,8 +1486,12 @@ function tickClock() {
   const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
   if (key !== clockKey) { clockKey = key; clock = loadClock(key);
     for (const id of clock.hidden.filter((x) => locked(byId(x)))) { clock.hidden = clock.hidden.filter((x) => x !== id); if (!clock.queue?.includes(id)) (clock.queue ||= []).push(id); }
-    for (const id of clock.hidden) hide(byId(id)); }
+    for (const id of clock.hidden) hide(byId(id));
+    for (const id of (clock.armed || []).filter(byId)) if (!clock.queue.includes(id)) { clock.queue.push(id); (clock.told ||= []).push(id); }
+    clock.armed = []; }
   const before = JSON.stringify(clock);
+  const waiting = H.filter((h) => ARMED[h.n] && armed[ARMED[h.n]] && !clock.queue.includes(h.id)).map((h) => h.id);
+  if (JSON.stringify(waiting) !== JSON.stringify(clock.armed || [])) { clock.armed = waiting; saveClock(); }
   const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), penalty: ghostPenalty(c, attributeRating(c, "NUL")), pick: () => pickNext() });
   picking = [];
   if (clock.queue.includes("cosmos")) {
@@ -1674,9 +1683,9 @@ export function startHallucinations() {
     // #72: a fight (or practice) seen, then over.
     if (armed.battery) {
       const fighting = (inFight() && !combat.state.victory) || Boolean(document.querySelector(".practice-layer"));
-      if (fighting) armed.sawFight = true;
+      if (fighting) { armed.sawFight = true; if (clock && !clock.sawFight) { clock.sawFight = true; saveClock(); } } // (a fight's end reloads the page)
       else if (armed.sawFight && !slotTaken() && !playerNeeded() && !app.cardOpen && !app.cardQueue?.length && showing()) {
-        armed.battery = false; armed.sawFight = false;
+        armed.battery = false; armed.sawFight = false; if (clock?.sawFight) { delete clock.sawFight; saveClock(); }
         hold(leavable((signal) => showLowBattery({ noFlash: noFlashOn(), signal })).catch((e) => console.warn("hallucination 72", e)));
       }
     }

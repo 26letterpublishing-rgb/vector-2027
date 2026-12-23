@@ -1295,6 +1295,7 @@ export class LobbyHost {
     this.characters = campaign.party;
     for (const c of Object.values(this.characters || {})) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); applyRaceStart(c); }
     this.loadRequests = {};
+    this.checks = []; // checks still waiting belong to the campaign that was here
     this.save();
     this.keep(this.milestoneKey, String(campaign.milestones));
     this.weaponStock = campaign.weaponStock;
@@ -1851,9 +1852,11 @@ export class LobbyHost {
     const n = Math.max(1, Math.min(999999, Math.floor(Number(amount) || 1)));
     const note = String(text).slice(0, 80);
     const list = this.targets(to);
+    let given = 0;
     for (const pid of list) {
       const c = this.characters[pid];
       let amount = n, text = note, extra = {};
+      if (kind !== "Reverence") given += 1;
       if (kind === "XP") c.xp = (c.xp || 0) + n;
       else if (kind === "Karma") { c.karma = (c.karma || 0) + n; extra = { total: c.karma }; }
       else if (kind === "Yomi") giveYomi(c, n);
@@ -1866,6 +1869,7 @@ export class LobbyHost {
         if (amount < n) text = `Reverence is capped at ${REVERENCE_MAX}; you now have ${c.reverence}.`;
         extra = { total: c.reverence, capped: amount < n };
         if (!amount) continue; // already full: nothing to celebrate
+        given += 1;
       } else if (kind === "Milestone") {
         for (let i = 0; i < Math.min(n, GIFT_MILESTONE_MAX); i += 1) this.ownMilestone(c);
         this.streamEvent("cards", pid, { what: "gift", kind });
@@ -1882,7 +1886,7 @@ export class LobbyHost {
     this.save();
     this.broadcast();
     this.onChange();
-    return list.length;
+    return given;
   }
 
   // file (optional, Jason 2026-12-04): a picture or PDF already uploaded (uploadFile): { id, name, kind, keep }.

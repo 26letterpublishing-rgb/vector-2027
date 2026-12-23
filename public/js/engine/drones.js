@@ -20,6 +20,8 @@ import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Cr
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, headingDegrees } from "./hexgrid.js";
 import { CONFIG } from "./config.js";
 import { autoCheck } from "./autocheck.js";
+import * as BM from "./bmweapons.js"; // Black Market weapons
+import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket
 
 const EPS = 1e-9;
 const spec = (base, attribute, skill) => ({ base, attribute, skill });
@@ -247,6 +249,11 @@ export const droneMethods = {
     this.emit({ type: "drones-setting", unitId: unit.id, setting });
   },
 
+  // Someone who joins mid-fight: what they came with.
+  dronesJoin(unit) {
+    const c = unit.character;
+    if (isShepherd(c) || c.drones) (this.state.dronesStart ||= {})[unit.id] ??= droneRecord(c);
+  },
   // ---- the clock: Offense shots (hooks in advance / nextEventDelay) ----
   nextDroneDelay() {
     let best = Infinity;
@@ -259,8 +266,19 @@ export const droneMethods = {
   },
   tickDrones() {
     if (this.state.status !== "running") return;
+    // While the Shepherd is down or gone their Drones' timers stand still (no burst of missed shots when they're back).
+    for (const [id, f] of Object.entries(this.state.drones || {})) {
+      const owner = this.unit(id), dt = this.state.time - (f.tickAt ?? this.state.time);
+      f.tickAt = this.state.time;
+      if (!(dt > 0) || !(owner?.defeated || owner?.left)) continue;
+      if (f.nextWaveAt != null) f.nextWaveAt += dt;
+      for (const d of f.flock) if (d.nextShot != null) d.nextShot += dt;
+    }
     // Incoming Drones: their own timer, not the Shepherd's turns.
+    // (Time can also pass with no tick at all, e.g. once everyone is down: a timer long overdue starts over.)
     for (const { owner, f } of this.activeFlocks()) {
+      if (f.nextWaveAt != null && f.nextWaveAt < this.state.time - 1) f.nextWaveAt = this.state.time + droneWaveSeconds(owner.character);
+      for (const d of f.flock) if (d.nextShot != null && d.nextShot < this.state.time - 1) d.nextShot = this.state.time + droneShotSeconds(owner.character);
       f.nextWaveAt ??= this.state.time + droneWaveSeconds(owner.character);
       for (let guard = 0; guard < 20 && f.nextWaveAt <= this.state.time + EPS && f.flock.some((d) => d.status === "waiting"); guard += 1) {
         this.droneWave(owner);
@@ -422,11 +440,11 @@ export const droneMethods = {
   // Hook at the top of choose: no shots while the EMP lasts.
   empRefuses(unit, choice) {
     const left = this.empLeft(unit);
-    return left > 0 && ["fire", "rocket", "breach", "minigun", "mech-rockets", "ds-shoot"].includes(choice?.id) ? { ok: false, error: `EMP: your guns can't fire for ${fmt(left)}s more.` } : null;
+    return left > 0 && ["fire", "rocket", "breach", "minigun", "mech-rockets", "ds-shoot"].includes(choice?.id) || (left > 0 && choice?.id === "hit-object" && this.objectWeapon(unit).mode === "gun") ? { ok: false, error: `EMP: your guns can't fire for ${fmt(left)}s more.` } : null;
   },
   // Hook in beginResolution: a shot chosen before the EMP doesn't go off.
   empBlocks(unit) {
-    return this.empLeft(unit) > 0 && ["fire", "rocket", "minigun", "mech-rockets", "ds-shoot"].includes(unit.action?.id) ? "the EMP has knocked out their guns" : null;
+    return this.empLeft(unit) > 0 && ["fire", "rocket", "minigun", "mech-rockets", "ds-shoot"].includes(unit.action?.id) || (this.empLeft(unit) > 0 && unit.action?.id === "hit-object" && unit.action.mode === "gun") ? "the EMP has knocked out their guns" : null;
   },
 
   // ---- the actions (hooks in availableActions, previewTiming, choose, beginResolution, progress) ----
@@ -697,10 +715,14 @@ export const droneMethods = {
     const g = this.gun(attacker, a.gunUid);
     if (!g || g.mag <= 0) return finishMiss("the gun is empty");
     if (g.item.jammed || g.item.broken) return finishMiss(`the ${g.weapon.name} won't fire`);
+    const fake = BM.bmCounterfeit(this, attacker, g);
+    if (fake) return finishMiss(fake);
     if (!g.drawn) this.drawGun(attacker, g.uid);
     g.item.mag = Math.max(0, g.mag - (g.weapon.roundsPerShot || 1));
     const distance = owner.pos && attacker.pos ? hexDistance(this.hexOf(attacker), this.hexOf(owner)) : 1;
-    const profile = this.gunProfile(attacker.character, g.weapon, { distance, shooterProne: Boolean(attacker.prone) });
+    // The same shot as at a person: the weapon's Amp, Amp rounds and Aftermarket buffs.
+    let profile = BM.bmPlainShot(attacker, g, this.gunProfile(attacker.character, g.weapon, { distance, shooterProne: Boolean(attacker.prone) }));
+    if (g.item.aftermarket) profile = AF.withAftermarket(profile, g.item.aftermarket);
     this.emit({ type: "drone-shot-at", attackerId: attacker.id, ownerId: owner.id, n: d.n, weapon: g.weapon.id, from: { ...attacker.pos } });
     this.state.pending = {
       type: "resolution", attackerId: attacker.id, targetId: null, droneTarget: { ownerId: owner.id, n: d.n }, batchId,

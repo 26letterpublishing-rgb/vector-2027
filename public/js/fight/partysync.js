@@ -26,10 +26,10 @@ export function copyVitals(rc, c) {
   if (rc.exertion && c.exertion) rc.exertion.current = c.exertion.current;
 }
 let timer = null;
-export function syncVitals() {
+export function syncVitals({ reset = false } = {}) {
   clearTimeout(timer);
   timer = null;
-  if (!ENCOUNTER || guest || combat.state.status === "setup") return;
+  if (!ENCOUNTER || guest || (combat.state.status === "setup" && !reset)) return;
   const roster = readRoster(), before = JSON.stringify(roster);
   for (const unitId of Object.keys(ENCOUNTER.seats || {})) {
     const rc = rosterFor(roster, unitId);
@@ -53,7 +53,8 @@ export function partyEvent(event) {
   }
   // Spent Reverence is written at once (the GM Menu's next save would give it back); the rest a moment later.
   if (event.type === "reverence") { syncVitals(); return; }
-  if (VITAL.has(event.type) && !timer) timer = setTimeout(syncVitals, 250);
+  if (event.type === "reset") { syncVitals({ reset: true }); return; } // HP and Exertion are back to how the fight began
+  if (VITAL.has(event.type) && !timer) timer = setTimeout(() => syncVitals(), 250);
 }
 
 // The GM Menu's Heal, Restore to 1 HP and Permanently Kill during a fight: the fighter on the map changes.

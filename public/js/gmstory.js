@@ -7,7 +7,7 @@
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { escapeHtml } from "./ui/history.js";
 import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
-import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, STORY_LIMITS, EFFECT_KINDS, EFFECT_NAMES, EFFECT_SLOTS, AMOUNT_KINDS, NO_EFFECT, cleanEffects, activeEffects, effectText, storyFile, storyFileName, readStoryFile, mergeStory, moveSentMarks, renameKeywordChips, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
+import { keywordName, defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, STORY_LIMITS, EFFECT_KINDS, EFFECT_NAMES, EFFECT_SLOTS, AMOUNT_KINDS, NO_EFFECT, cleanEffects, activeEffects, effectText, storyFile, storyFileName, readStoryFile, mergeStory, moveSentMarks, renameKeywordChips, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
 import { isSwitchOn, switchName } from "./engine/switches.js";
 import { switchDatalist, switchLine, bindSwitchLines, switchBarHTML, switchOffPopup, SWITCH_LIST_ID } from "./ui/switchui.js";
 import { openFileKeyword } from "./gmkeywordfiles.js";
@@ -275,7 +275,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     if (k) openFile(k);
   }));
   root.querySelector("[data-kw-save]")?.addEventListener("click", () => {
-    const name = String(val('[data-kw="keyword"]') || "").trim().replace(/::/g, "");
+    const name = keywordName(val('[data-kw="keyword"]') || "");
     if (!name) return say("Give the Keyword a name.");
     if (val('[data-kw="does"]') === "file") {
       const s = story();

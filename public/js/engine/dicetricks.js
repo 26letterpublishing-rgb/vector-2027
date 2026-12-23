@@ -309,7 +309,7 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
     entry.rewarded = true;
     applyKeywordEffects(h, kw, entry.playerId, `${entry.name} passed ${kw.keyword} (Inverted Outcome)`);
   }
-  h.send({ type: "dt-note", title: "Inverted Outcome", text: `${c.name} turned your ${title} into a ${word} (${flipped}, needed ${entry.dc}).` }, entry.playerId);
+  h.send({ type: "dt-note", title: "Inverted Outcome", text: `${c.name} turned your ${title} into a ${word}${entry.secret ? "" : ` (${flipped}, needed ${entry.dc})`}.` }, entry.playerId);
   h.send({ type: "dt-note", title: "Inverted Outcome", text: `${entry.name}'s ${title} is now a ${word}. 1 Reverence spent.` }, pid);
   h.save?.();
   h.broadcast?.();

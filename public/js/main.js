@@ -403,6 +403,12 @@ function setUpGmMenu() {
       const rc = roster[playerId];
       if (!c || !rc || !sameCharacter(rc, c)) continue;
       for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
+      // Before the fight starts, or taken out of it: the GM Menu's Heal, Restore and Permanently Kill change the roster, so they come from there.
+      if (combat.state.status === "setup" || combat.unit(unitId).left) {
+        if (rc.hp) c.hp = { ...rc.hp };
+        if (c.exertion && rc.exertion) c.exertion.current = rc.exertion.current;
+        if (rc.deceased) c.deceased = true;
+      }
       syncRevGlitch(c, rc); // #68 armed in the room reaches the fighter (once)
       mirrorShop(playerId, rc);
     }
@@ -445,6 +451,7 @@ function confirmStop() {
 }
 
 function returnToLobby() {
+  if (app.fightDone) return; // already on its way (a second tap would take the ammo twice)
   if (combat.state.status === "running" && !combat.state.victory && !confirm("Leave this fight and go back to the lobby? Everyone returns with you.")) return;
   try { courierLandAll(combat); } catch { /* Hot Delivery drops still in the air land now (fight/courier.js writes the roster) */ }
   try {
@@ -470,6 +477,7 @@ function returnToLobby() {
         if (mine && item.points) mine.points = item.points.map((p) => ({ ...p }));
         // Rounds fired stay fired.
         if (mine && item.weapon) mine.mag = item.mag;
+        if (mine && item.mech) mine.rockets = item.rockets; // Mech Rockets fired stay fired
         if (mine && item.weapon) syncWeaponItem(mine, item); // Black Market weapons: modes, Amp rounds, a fake that broke
       }
       // Ammo loaded in the fight comes out of the roster's boxes.
@@ -507,11 +515,17 @@ export function mirrorShop(playerId, rosterChar) {
   const fightPoints = new Map((c.items || []).filter((i) => i.uid && i.points).map((i) => [i.uid, i.points]));
   const fightMags = new Map((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag]));
   const fightGuns = new Map((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i])); // Black Market weapons
+  const fightRockets = new Map((c.items || []).filter((i) => i.uid && i.mech).map((i) => [i.uid, i.rockets]));
   c.items = rosterChar.items ? JSON.parse(JSON.stringify(rosterChar.items)) : undefined;
   for (const item of c.items || []) {
     if (fightPoints.has(item.uid)) item.points = fightPoints.get(item.uid);
+    if (fightRockets.has(item.uid)) item.rockets = fightRockets.get(item.uid);
     if (fightMags.has(item.uid)) item.mag = fightMags.get(item.uid);
-    if (fightGuns.has(item.uid)) syncWeaponItem(item, fightGuns.get(item.uid));
+    if (fightGuns.has(item.uid)) {
+      const was = fightGuns.get(item.uid);
+      syncWeaponItem(item, was);
+      for (const k of ["jammed", "fired", "grape", "thrown"]) if (was[k] !== undefined) item[k] = was[k]; else delete item[k];
+    }
     // Ammo already loaded this fight isn't in the box any more.
     if (item.ammo && !item.uid) item.amount = Math.max(0, item.amount - (c.ammoSpent?.[item.ammo] || 0));
   }
@@ -519,6 +533,8 @@ export function mirrorShop(playerId, rosterChar) {
   c.orders = rosterChar.orders ? JSON.parse(JSON.stringify(rosterChar.orders)) : undefined;
   // What's worn and holstered (it can change mid-fight).
   c.worn = rosterChar.worn ? { ...rosterChar.worn } : undefined;
+  // (a thrown Spear is on the map, not in a holster)
+  for (const [slot, uid] of Object.entries(c.worn || {})) if (c.items?.find((i) => i.uid === uid)?.thrown) delete c.worn[slot];
   // Cart Mart Prime.
   for (const key of ["itemsBought", "prime", "primeGoodbye", "primeFeedback", "coupon"]) {
     if (rosterChar[key] === undefined) delete c[key];
@@ -676,9 +692,10 @@ function handleIntent(seat, { action, args = {} }) {
   } else if (action === "submitRoll") {
     const spec = combat.rollSpec();
     const results = args.results;
-    const top = spec ? Math.max(...spec.sides) : 0;
+    const high = (a) => [...a].sort((x, y) => y - x);
+    const fair = () => { const sides = high(spec.sides); return high(results).every((v, i) => v <= sides[i]); }; // no die shows more than it has
     if (!spec || spec.roller !== seat) error = "That roll isn't yours.";
-    else if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1 && v <= top)) error = "Those dice don't match the roll.";
+    else if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1) || !fair()) error = "Those dice don't match the roll.";
     else error = answer(combat.submitRoll(results, { trick: cleanTrick(args.trick) })); // (a dice trick: engine/dicetricks.js)
   } else if (action === "answerPoise") {
     error = !["poise-dodge", "poise-hit", "poise-tackle"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
@@ -744,6 +761,12 @@ function showSpeedSwitch(on) {
 
 export function maybeStartRoll() {
   const p = combat.state.pending;
+  // The roll they were typing real dice for is gone (Reset Combat, a GM's change): the window closes with it.
+  if (app.rolling && app.manualKey && app.manualKey !== (p?.type === "resolution" ? rollKey(p) : "")) {
+    if (isPromptOpen()) closePrompt();
+    app.rolling = false; app.physicalRoll = null; app.rolledKey = null;
+  }
+  if (!app.rolling) app.manualKey = null;
   if (app.rolling || app.revealHold || combat.state.paused || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
   const spec = combat.rollSpec();
   if (!spec) return;
@@ -772,6 +795,7 @@ export function maybeStartRoll() {
   // for any dice that explode from them).
   if (app.physicalRoll === rollKey(p)) {
     app.physicalRoll = null;
+    app.manualKey = rollKey(p);
     const finishPhysical = finish;
     const key = rollKey(p);
     // (Set before submitting: the next throw can start as soon as it's submitted.)
@@ -978,6 +1002,8 @@ map.enableDrag({
 
 // A player's character joins the fight: their seat, and the fight remembers who they are (so their results are saved).
 function seatPlayer(unitId, playerId) {
+  // One seat each: the body of the character they had before isn't theirs any more.
+  for (const seats of [host.seats, ENCOUNTER?.seats || {}]) for (const [id, who] of Object.entries(seats)) if (who === playerId && id !== unitId) delete seats[id];
   host.seats[unitId] = playerId;
   if (!ENCOUNTER) return;
   (ENCOUNTER.seats ||= {})[unitId] = playerId;
@@ -990,7 +1016,11 @@ function onHexTap(hex) {
     const add = app.adding;
     const r = combat.join(add.build(), hex);
     if (!r.ok) { combat.log(r.error, { kind: "warn" }); return; }
-    if (add.playerId && host) { seatPlayer(r.unitId, add.playerId); host.save?.(); host.lastSync = 0; }
+    if (add.playerId && host) {
+      seatPlayer(r.unitId, add.playerId);
+      const roster = ENCOUNTER ? readRoster() : null, rc = roster && rosterFor(roster, r.unitId);
+      if (rc) { rc.worn = { ...(combat.unit(r.unitId).character.worn || {}) }; writeRoster(roster); } // what they holstered on the way in
+      host.save?.(); host.lastSync = 0; }
     app.adding = add.next?.() || null; app.sig = ""; renderGmBar();
     return;
   }
@@ -1270,13 +1300,15 @@ function hitObjectAimText(unitId) {
 // it (encounters), anyone who left, and the GM's NPC library.
 function joinCandidates() {
   const units = combat.state.units;
-  const inFight = (id) => units.some((u) => u.id === id && !u.left);
   const list = [];
-  for (const u of units) if (u.left) list.push({ label: u.character.name, kind: u.character.team === "pc" ? "PC" : "NPC", build: () => u.character, playerId: host?.seats?.[u.id] || null });
+  for (const u of units) if (u.left) list.push({ label: u.character.name, kind: u.character.team === "pc" ? "PC" : "NPC", build: () => u.character, playerId: !ENCOUNTER || rosterFor(readRoster(), u.id) ? host?.seats?.[u.id] || null : null });
   if (ENCOUNTER) {
     for (const [playerId, c] of Object.entries(readRoster())) {
-      if (inFight(c.id) || units.some((u) => u.id === c.id)) continue;
-      list.push({ label: c.name, kind: "PC", playerId, build: () => buildEncounter({ pcs: [{ character: readRoster()[playerId] || c, playerId }], npcs: [] }).fighters[0] });
+      if (units.some((u) => (u.id === c.id || u.id.startsWith(`${c.id}~`)) && sameCharacter(c, u.character))) continue;
+      // A new character made after the last one died has the same id: it joins under its own.
+      let id = c.id;
+      for (let k = 2; units.some((u) => u.id === id); k += 1) id = `${c.id}~${k}`;
+      list.push({ label: c.name, kind: "PC", playerId, build: () => ({ ...buildEncounter({ pcs: [{ character: readRoster()[playerId] || c, playerId }], npcs: [] }).fighters[0], id }) });
     }
   }
   // OP Johnson is a joke for Explore Features only (Jason, 2026-12-21), never in an encounter or practice.
@@ -2470,15 +2502,28 @@ for (const [id, name] of [["gmRandomSong", "randomSong"], ["gmMusicPhones", "mus
 }
 
 // View pills: "gm view", then one per PC ("john doe", "jane doe").
-for (const id of PC_IDS) {
+function addPcPill(id, name) {
   const pill = document.createElement("button");
   pill.className = "pill pc-pill";
   pill.type = "button";
   pill.setAttribute("role", "tab");
   pill.dataset.view = id;
-  pill.textContent = setup[id].name.toLowerCase();
+  pill.textContent = name.toLowerCase();
   pill.addEventListener("click", () => setView(id));
   $("viewGm").parentElement.appendChild(pill);
+}
+for (const id of PC_IDS) addPcPill(id, setup[id].name);
+// Whoever joins mid-fight gets one too (the GM plays them while their phone is away); someone taken out loses theirs.
+function syncPcPills() {
+  if (guest || PRACTICE) return;
+  const pcs = combat.state.units.filter((u) => u.character.team === "pc" && !u.left), sig = pcs.map((u) => u.id).join("|");
+  if (app.pillSig === sig) return;
+  app.pillSig = sig;
+  const have = [...document.querySelectorAll(".pc-pill")];
+  for (const pill of have) if (!pcs.some((u) => u.id === pill.dataset.view)) pill.remove();
+  for (const u of pcs) if (!have.some((pill) => pill.dataset.view === u.id)) addPcPill(u.id, u.character.name);
+  if (app.view && app.view !== "gm" && !pcs.some((u) => u.id === app.view)) setView("gm");
+  else document.querySelectorAll(".pc-pill").forEach((pill) => pill.classList.toggle("on", pill.dataset.view === app.view));
 }
 function setView(view) {
   app.view = view;
@@ -2778,6 +2823,7 @@ function frame(now) {
   if (!app.rolling && !guest && !damageShow.active) combat.advance(dt, app.clockScale);
   host?.tick(now);
   if (!damageShow.active) {
+    syncPcPills();
     maybeStartRoll();
     syncPrompts();
   }
@@ -3328,7 +3374,7 @@ const ANSWER_LOST_MS = 6000;
 function retryLostAnswer() {
   const key = pendingKey(combat.state.pending), now = Date.now();
   const lost = (at) => at && now - at > ANSWER_LOST_MS && (app.lastSyncAt || 0) > at + ANSWER_LOST_MS - 500 && !combat.state.paused;
-  if (app.answeredKey && app.answeredKey === key && lost(app.answeredAt)) { app.answeredKey = null; app.sig = ""; }
+  if (app.answeredKey && app.answeredKey === key && lost(app.answeredAt)) { app.answeredKey = null; app.autoRolledKey = null; app.sig = ""; }
   if (app.rolledKey && app.rolledKey === key && !app.rolling && lost(app.rolledAt)) { app.rolledKey = null; app.rolledAt = 0; app.sig = ""; }
 }
 function watchGmUpdates() {

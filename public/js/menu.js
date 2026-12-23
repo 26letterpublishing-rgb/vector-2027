@@ -894,6 +894,7 @@ function stepError(step = ui.wizard.step, { whole = false } = {}) {
       if (knewParent(w.answers) && w.answers.lostAge === null && !w.lostNever) return "lost";
       return answersError(cleanAnswers(w.answers), roomSetup(), w.race);
     }
+    if (w.storyPage >= storyCount(w, roomSetup()) - 1) return stepError(step, { whole: true }); // the finished story: all of it must fit
     return storyPageError(w, roomSetup());
   }
   return validateChoices(choicesOf(w));
@@ -1098,7 +1099,7 @@ function bind() {
   });
   $("wColor")?.addEventListener("change", () => render());
   root.querySelectorAll("[data-sex]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); setSex(w, b.dataset.sex); render(); }));
-  root.querySelectorAll("[data-race]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.race = b.dataset.race; render(); }));
+  root.querySelectorAll("[data-race]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.race = b.dataset.race; if (w.storyPage && answersError(cleanAnswers(w.answers), roomSetup(), w.race)) w.storyPage = 0; render(); })); // (an answer the new Race can't have: the story starts over at its first question)
   root.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.className = b.dataset.class; render(); }));
   root.querySelectorAll("[data-cy]").forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; sound.answerPick(); toggleCyber(w, b.dataset.cy); render(); }));
   root.querySelectorAll("[data-skill]").forEach((b) => b.addEventListener("click", () => {

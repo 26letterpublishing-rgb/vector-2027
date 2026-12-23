@@ -159,7 +159,9 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .res { border-bottom: 1px solid #ccc; } .res b { display: block; font-size: 13pt; }
   .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; font-size: 9pt; }
   .lists h3 { margin: 0 0 2px; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: #6b6670; }
-  .lists ul { margin: 0; padding-left: 14px; } .empty { margin: 0; color: #8a8590; font-style: italic; }
+  .lists ul { margin: 0; padding-left: 14px; }
+  .lists.many { font-size: 7pt; line-height: 1.15; } .lists.many ul { columns: 2; column-gap: 12px; padding-left: 10px; }
+  .lists.packed { font-size: 5.5pt; line-height: 1.1; } .lists.packed ul { columns: 3; column-gap: 8px; padding-left: 7px; } .empty { margin: 0; color: #8a8590; font-style: italic; }
   .net-card { display: grid; grid-template-columns: 1.7in 1fr; gap: .16in; }
   .sil { border: 1.5px solid #15121a; border-radius: 6px; background: #0e1a12; display: grid; place-items: center; padding: 6px; }
   .sil svg, .sil .portrait { width: 100%; height: auto; }
@@ -268,7 +270,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
     <section class="panel"><h2>Advancement &amp; Gear</h2><div class="body">
       <div class="res-grid">${resources}</div>
       ${reverence}
-      <div class="lists"><div><h3>Abilities</h3>${list(abilities, "None yet.")}</div><div><h3>Items &amp; awards</h3>${list(items, "None yet.")}</div></div>
+      <div class="lists${Math.max(abilities.length, items.length) > 30 ? " many packed" : Math.max(abilities.length, items.length) > 10 ? " many" : ""}"><div><h3>Abilities</h3>${list(abilities, "None yet.")}</div><div><h3>Items &amp; awards</h3>${list(items, "None yet.")}</div></div>
     </div></section>
 
     <footer class="foot"><span>VECTOR · character sheet · side 1 of 2</span><span>${escapeHtml(name)}</span></footer>
@@ -290,7 +292,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
           ${ID_FIELDS.map((f) => `<div class="field"><span>${f.label}</span><b>${blank(p[f.key])}</b></div>`).join("")}
         </div>
         <div class="score"><span>Vector Score</span><b>${net.vectorScore}%</b><span class="credit">Credit Score <b>${net.creditScore}</b>${net.creditChange > 0 ? `<i class="up">▲${net.creditChange}</i>` : net.creditChange < 0 ? `<i class="down">▼${-net.creditChange}</i>` : ""}</span></div>
-        <div class="fine-note">${leaked ? "Network data leaked:" : "Network ratings not leaked yet."}</div>
+        <div class="fine-note">${leaked ? "Network data leaked:" : ""}</div>
         ${leaked ? `<div class="net-rows">${NETWORK_STATS.map(rating).join("")}${net.elimination ? `<div class="net-row"><span>Elimination</span><div class="net-bar"><i style="width:${net.elimination * 10}%"></i></div><b>${net.elimination}</b></div>` : ""}</div>` : ""}
       </div>
     </div></section>

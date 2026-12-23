@@ -16,10 +16,10 @@ export function newClock() {
   return { totalMs: 0, runningSince: null, session: 0, heldByFight: false, startDate: DEFAULT_START_DATE };
 }
 
-// ---- The in-game date (Jason, 2026-11-30): campaigns start on Jan 1, 2082
+// ---- The in-game date (Jason, 2026-11-30): campaigns start on Jan 1, 2081
 // (the GM can change it in Settings); the play clock counts from there, so
 // passing time and resting move the date too.
-export const DEFAULT_START_DATE = "2082-01-01";
+export const DEFAULT_START_DATE = "2081-01-01";
 export function cleanStartDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
   if (!m) return DEFAULT_START_DATE;

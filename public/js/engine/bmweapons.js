@@ -280,6 +280,15 @@ function blowDoors(cb, attacker, target, reach) {
   if (n) { cb.log(`The Thunderclap's shockwave blows ${n === 1 ? "a door" : `${n} doors`} open!`, { kind: "warn", unitId: attacker.id }); cb.emit({ type: "door", unitId: attacker.id }); }
 }
 
+// A shot at a Drone, after the rounds left the magazine (g.mag is before): the weapon's own Amp and Amp rounds.
+export function bmPlainShot(attacker, g, profile) {
+  const used = Math.max(0, g.mag - (g.item.mag ?? g.mag));
+  const loaded = Math.max(0, Math.min(g.item.ampRounds || 0, g.mag));
+  const ampRound = used > 0 && loaded > 0;
+  if (ampRound) g.item.ampRounds = Math.max(0, loaded - used);
+  return { ...profile, ...shotAmp(attacker.character, g.weapon, ampRound) };
+}
+
 // ---------- Fire at Hex (Sunrise, Hydra Grenade, Hornet Swarm) ----------
 export function bmRocketPlanError(cb, unit, g) {
   const w = g.weapon;
