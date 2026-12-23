@@ -835,7 +835,7 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
 Session ${s.session} · ${s.milestones} Milestone${s.milestones === 1 ? "" : "s"} · ${s.party} character${s.party === 1 ? "" : "s"}
 
 The campaign goes back to how it was then. Anything since is lost (a snapshot of right now is taken first, so you can undo this).`)) return;
-    await takeSnapshot(h, "timed");
+    await takeSnapshot(h, "timed", s.id);
     if (await restoreSnapshot(s.id)) location.reload();
     else say("Couldn't restore that snapshot.");
   }));

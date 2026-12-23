@@ -316,7 +316,7 @@ const WATCH_CODE = (new URLSearchParams(location.search).get("watch") || "").toU
 const roomCode = WATCH_CODE || (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
 export let guest = null;
 export const host = roomCode ? null : new HostRoom({
-  combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); if (gmMenuReady) toGmMenu({ type: "players", players: host.players }); },
+  combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); if (gmMenuReady) toGmMenu({ type: "players", players: host.players }); gmCameBack(); },
   onOther: (playerId, message) => {
     if (!ENCOUNTER) return;
     // A held change from a phone (net/held.js): Cart Mart and equipment are handled here, once, then confirmed.
@@ -361,6 +361,13 @@ if (ENCOUNTER && !roomCode) answerAsGm(() => ENCOUNTER.code);
 // lobby messages are handled even while it's hidden. The fight keeps running.
 var gmMenuFrame = null; // var: the room callbacks above may ask before this line runs
 var gmMenuReady = false;
+// This computer's own connection dropped and came back mid-fight: the GM Menu sends the checks and messages that never left.
+var gmWasLive = false;
+function gmCameBack() {
+  const live = host?.status === "live";
+  if (live && !gmWasLive && gmMenuReady) for (const p of host.players || []) if (p.online !== false) toGmMenu({ type: "hello", from: p.id });
+  gmWasLive = live;
+}
 var gmMenuQueue = [];
 // Exertion spent on a check while the fight page is open (before or after the fight): this page's fighter pays too, or its
 // next save would give the points back. Once per check (a phone may send its result again).

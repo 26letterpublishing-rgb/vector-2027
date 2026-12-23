@@ -9,7 +9,7 @@
   const KEY = "vector.freshStart";
   // One per room, character or player: vector.NAME.CODE...
   const PER_ROOM = ["bdays", "blackmarket", "bmroom", "cart", "charMade", "checks", "clock", "got", "outbox", "ghostChapter", "ghostClock", "guestLobby", "held",
-    "heldSeen", "inbox", "lastBackup", "leak", "lore", "loreVideos", "messages", "milestones", "netroom", "newbieRoom", "nullSeen",
+    "heldSeen", "inbox", "lastBackup", "leak", "loads", "lore", "loreVideos", "messages", "milestones", "netroom", "newbieRoom", "nullSeen",
     "roster", "secretDc", "topDamage", "tutorials", "weaponStock"];
   const SINGLE = ["vector.join", "vector.personalMilestones", "vector.cmPersonalized", "vector.tutorials"];
   const PER_TAB = ["vector.wizard", "vector.join", "vector.practice", "vector.encounter", "vector.encounterHost", "vector.fightSave", "vector.duelHost",

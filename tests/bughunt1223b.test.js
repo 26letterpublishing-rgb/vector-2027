@@ -202,3 +202,61 @@ test("full browser storage: the room goes on and the GM is told once", () => {
   try { h.save(); h.save(); } finally { globalThis.localStorage.setItem = set; }
   assert.equal(h.inbox.filter((e) => /storage is full/.test(e.text)).length, 1);
 });
+
+// ---------- round four ----------
+test("a check that couldn't be sent waits, and goes out when the GM is back", () => {
+  const h = host();
+  h.fromPlayer("p1", { type: "load-character", character: characterFile(pc({ name: "Old" })) });
+  const back = [];
+  h.resendChecks = (pid) => back.push(pid);
+  h.receive({ type: "players", players: h.players });
+  assert.deepEqual(back, []);
+  h.cameBack = true;
+  h.receive({ type: "players", players: h.players });
+  h.receive({ type: "players", players: h.players });
+  assert.deepEqual(back, ["p1"]);
+});
+
+test("a Load request survives the GM's reload", () => {
+  const h = host();
+  h.loadRequests = { p1: { character: pc({ name: "Old" }), at: Date.now() } };
+  const again = host(h.characters);
+  again.code = h.code;
+  assert.equal(again.loadRequests.p1.character.name, "Old");
+  again.declineLoad("p1");
+  h._loads = null;
+  assert.deepEqual(h.loadRequests, {});
+});
+
+test("a task that goes live by itself reaches the phones", () => {
+  const h = host();
+  h.netTick();
+  h.characters.p1.netTasks = [{ id: "t", teaser: "Soon", text: "x", karma: 5, status: "open", liveAt: h.clockNow + 1000, endsAt: h.clockNow + 9e6 }];
+  h.netTick();
+  h.sent.length = 0;
+  h.netTick();
+  assert.equal(h.sent.some((m) => m.type === "lobby"), false);
+  h.clock.totalMs = (h.clock.totalMs || 0) + 2000;
+  h.netTick();
+  assert.ok(h.sent.some((m) => m.type === "lobby"));
+});
+
+test("a phone ignores a late, older update, and lets a character go", () => {
+  const g = new LobbyGuest({ code: "HBGG", playerId: "p1", name: "T", handlers: {} });
+  const at = (seq, name, boot = "a") => g.receive({ type: "lobby", boot, seq, players: [], characters: { p1: { name } } });
+  at(2, "new"); at(1, "old");
+  assert.equal(g.character.name, "new");
+  at(1, "reloaded", "b");
+  assert.equal(g.character.name, "reloaded");
+  g.held = [{ heldId: "h1" }];
+  g.heldAck({ id: "h1", character: null, gone: true });
+  assert.equal(g.character, null);
+});
+
+test("a check that reveals Willpower gives its Exertion", () => {
+  const c = pc(), h = host({ p1: c });
+  c.attributes.WIL = { ...c.attributes.WIL, visible: false, dice: [4, 4, 4, 4, 4, 4] };
+  c.exertion = { current: 0, max: 0 };
+  h.sendCheck("p1", { attr: "WIL" });
+  assert.ok(c.exertion.max > 0 && c.exertion.current === c.exertion.max);
+});

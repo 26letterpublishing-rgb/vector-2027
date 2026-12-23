@@ -58,8 +58,8 @@ export async function listSnapshots(code) {
   return (all || []).filter((s) => s.code === code).sort((a, b) => b.at - a.at);
 }
 
-// host: the GM's LobbyHost. reason: "timed" | "milestone" | "end".
-export async function takeSnapshot(host, reason = "timed") {
+// host: the GM's LobbyHost. reason: "timed" | "milestone" | "end". keep: a snapshot not to drop (the one about to be restored).
+export async function takeSnapshot(host, reason = "timed", keep = null) {
   if (!host?.code) return null;
   const snap = {
     id: `${host.code}-${Date.now()}`,
@@ -73,7 +73,7 @@ export async function takeSnapshot(host, reason = "timed") {
   };
   try {
     await tx("readwrite", (s) => s.put(snap));
-    const drop = snapshotsToDrop(await listSnapshots(host.code), snap.session);
+    const drop = snapshotsToDrop(await listSnapshots(host.code), snap.session).filter((id) => id !== keep);
     if (drop.length) await tx("readwrite", (s) => { for (const id of drop) s.delete(id); });
     return snap;
   } catch { return null; } // private browsing or storage blocked: the normal saves still run

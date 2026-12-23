@@ -20,7 +20,7 @@ import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter,
 import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
-import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
+import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax, growExertion } from "../engine/rules.js";
 import { buy, addBigDice } from "../engine/advancement.js";
 import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
 const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
@@ -40,6 +40,8 @@ const bdayKey = (code) => `vector.bdays.${code}`; // birthday notes already sent
 export const birthdayNote = (name) => `Today is ${name}'s birthday.`;
 const netKey = (code) => `vector.netroom.${code}`;
 const checksKey = (code) => `vector.checks.${code}`; // checks sent out, and the last results
+const loadsKey = (code) => `vector.loads.${code}`; // saved characters waiting for the GM's yes
+const RETRY_MS = [3000, 8000, 20000, 45000]; // *a check or message that couldn't be sent
 const CHECKS_KEPT = 30, CHECK_WAITS = 12 * 3600e3; // *a check nobody rolled is forgotten after 12 hours
 const loreRoomKey = (code) => `vector.lore.${code}`; // Lore Videos
 import { NET_RULES, cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
@@ -179,7 +181,6 @@ export class LobbyHost {
     this.token = null;
     this.players = [];
     this.characters = {};   // playerId -> character
-    this.loadRequests = {}; // playerId -> { character, at }: a player's saved file waiting for the GM
     this.status = "off";    // off | connecting | live | closed | replaced (GM'd from another tab)
     this.unloading = false;
     addEventListener("pagehide", () => { this.unloading = true; });
@@ -770,7 +771,10 @@ export class LobbyHost {
     const before = this.netSignature(now);
     const events = networkTick(this.net, this.characters, now, { online: this.onlineIds, rng });
     for (const e of events) this.netEvent(e);
-    if (events.length || this.netSignature(now) !== before) { this.saveNet(); this.save(); this.broadcast(); this.onChange(); }
+    // Compared with what the players were last sent, so a task that goes live by itself shows up then.
+    const after = this.netSignature(now), stale = this._netSig != null && this._netSig !== after;
+    this._netSig = after;
+    if (events.length || after !== before || stale) { this.saveNet(); this.save(); this.broadcast(); this.onChange(); }
   }
   netSignature(now) {
     return JSON.stringify([Object.values(this.characters).map((c) => [playerTasksView(c, now, this.net.chains), c.netRequest?.status, (c.netTasks || []).length]), this.net.queue.length]);
@@ -1003,7 +1007,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -1038,7 +1042,7 @@ export class LobbyHost {
   // The script, inbox, Network and so on are kept in memory: another tab saved a newer one (key), or this tab takes the
   // room back after stepping aside (no key: all of them). Read them fresh, or this tab's next save undoes the other's.
   forgetCopies(key = null) {
-    const copies = { [storyKey(this.code)]: "_story", [inboxKey(this.code)]: "_inbox", [netKey(this.code)]: "_net", [checksKey(this.code)]: "_checks", [bdayKey(this.code)]: "_bdays", [`vector.bmroom.${this.code}`]: "_bmRoom" };
+    const copies = { [storyKey(this.code)]: "_story", [inboxKey(this.code)]: "_inbox", [netKey(this.code)]: "_net", [checksKey(this.code)]: "_checks", [loadsKey(this.code)]: "_loads", [bdayKey(this.code)]: "_bdays", [`vector.bmroom.${this.code}`]: "_bmRoom" };
     for (const [k, field] of Object.entries(copies)) if (key == null || k === key) this[field] = null;
   }
   loadRoster() {
@@ -1250,7 +1254,7 @@ export class LobbyHost {
     this.source = source;
     this.dog ||= watchStream(() => { if (this.token && !this.closed && this.status !== "replaced" && this.source) this.connect(); });
     this.dog.fresh();
-    source.onopen = () => { this.status = "live"; this.onChange(); };
+    source.onopen = () => { this.status = "live"; this.cameBack = true; this.onChange(); };
     source.onerror = () => {
       if (source.readyState !== EventSource.CLOSED || this.unloading) return;
       // A reload also closes the stream; if this page is still here a second
@@ -1294,6 +1298,7 @@ export class LobbyHost {
   loadCampaign(campaign) {
     this.characters = campaign.party;
     for (const c of Object.values(this.characters || {})) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); applyRaceStart(c); }
+    for (const pid of Object.keys(this.loadRequests)) this.send({ type: "load-done", ok: false, text: "The GM opened another campaign. Ask again if you still want to load it." }, pid);
     this.loadRequests = {};
     this.checks = []; // checks still waiting belong to the campaign that was here
     this.save();
@@ -1321,7 +1326,11 @@ export class LobbyHost {
       this.onChange();
       return;
     }
-    if (msg.type === "players") { this.players = msg.players; this.broadcast(); this.onChange(); }
+    if (msg.type === "players") {
+      this.players = msg.players; this.broadcast(); this.onChange();
+      // This computer was the one that dropped out: what it sent meanwhile never left it.
+      if (this.cameBack) { this.cameBack = false; for (const p of this.players || []) if (p.online !== false) this.resendChecks(p.id); }
+    }
     else if (msg.type === "hello") { if (msg.watch) { this.sendStream(msg.from); this.broadcast(msg.from); } else { this.broadcast(msg.from); this.sendSignal(msg.from); this.resendChecks(msg.from); } } // a stream overlay shows the party between fights
     else if (msg.type === "from-player") this.fromPlayer(msg.from, msg.message || {});
   }
@@ -1335,7 +1344,7 @@ export class LobbyHost {
       const { heldId, ...rest } = message;
       if (firstArrival(this.code, id)) this.fromPlayer(playerId, rest);
       const c = this.characters[playerId];
-      this.send({ type: "held-ack", id, character: c ? this.playerView(c) : null }, playerId);
+      this.send({ type: "held-ack", id, character: c ? this.playerView(c) : null, gone: !c }, playerId);
       return;
     }
     if (message.type === "got") return playerGot(this.code, playerId, String(message.mid || ""));
@@ -1527,7 +1536,7 @@ export class LobbyHost {
       // (never trusted), then it waits for the GM to accept or decline.
       const character = cleanCharacter(message.character);
       if (!character) return this.send({ type: "load-done", ok: false, text: "That file isn't a Vector character." }, playerId);
-      this.loadRequests[playerId] = { character, at: Date.now() };
+      this.loadRequests = { ...this.loadRequests, [playerId]: { character, at: Date.now() } };
       this.onChange();
       return;
     }
@@ -1575,10 +1584,28 @@ export class LobbyHost {
     if (this.inbox.some(old)) this.inbox = this.inbox.filter((e) => !old(e));
   }
 
+  // Kept with the room: a reload of the GM's page used to lose them while the phone went on waiting.
+  get loadRequests() {
+    if (!this.code) return {};
+    if (!this._loads || this._loadsCode !== this.code) {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(loadsKey(this.code)) || "{}") || {}; } catch { /* damaged: none */ }
+      this._loads = Object.fromEntries(Object.entries(saved).filter(([, r]) => r?.character && Date.now() - (r.at || 0) < CHECK_WAITS));
+      this._loadsCode = this.code;
+    }
+    return this._loads;
+  }
+  set loadRequests(requests) {
+    this._loads = requests;
+    this._loadsCode = this.code;
+    try { if (Object.keys(requests).length) localStorage.setItem(loadsKey(this.code), JSON.stringify(requests)); else localStorage.removeItem(loadsKey(this.code)); } catch { /* storage full or blocked */ }
+  }
+  forgetLoad(playerId) { const { [playerId]: gone, ...rest } = this.loadRequests; this.loadRequests = rest; }
+
   acceptLoad(playerId) {
     const request = this.loadRequests[playerId];
     if (!request) return;
-    delete this.loadRequests[playerId];
+    this.forgetLoad(playerId);
     const c = this.setCharacter(playerId, request.character, { keepNetwork: true });
     this.send({ type: "load-done", ok: Boolean(c), text: c ? `The GM accepted ${c.name}.` : "That file couldn't be loaded." }, playerId);
   }
@@ -1586,7 +1613,7 @@ export class LobbyHost {
   declineLoad(playerId) {
     const request = this.loadRequests[playerId];
     if (!request) return;
-    delete this.loadRequests[playerId];
+    this.forgetLoad(playerId);
     this.send({ type: "load-done", ok: false, text: `The GM declined loading ${request.character.name}.` }, playerId);
     this.onChange();
   }
@@ -1649,6 +1676,9 @@ export class LobbyHost {
     this.inTheFight(playerId, "kill");
     c.deceased = true;
     for (const t of c.netTasks || []) if (["open", "claimed", "waiting"].includes(t.status)) { this.chainLost(playerId, t, "gone"); t.status = "expired"; t.goneAt = this.clockNow + NET_RULES.fadeMs; } // (reported once: not again when they make a new character)
+    // Its finished task isn't waiting for a yes any more.
+    const done = (e) => e.request?.action === "net-task" && e.request.status === "pending" && e.from === playerId;
+    if (this.inbox.some(done)) this.inbox = this.inbox.filter((e) => !done(e));
     this.save(); this.broadcast(); this.onChange();
   }
 
@@ -1686,8 +1716,9 @@ export class LobbyHost {
   set checks(list) { this._checks = list; this._checksCode = this.code; this.saveChecks(); }
   saveChecks() {
     // Every one still waiting stays, however many; of the finished ones, the newest.
-    const done = this._checks.filter((k) => k.status !== "waiting").slice(0, CHECKS_KEPT);
-    this._checks = this._checks.filter((k) => k.status === "waiting" || done.includes(k));
+    const all = this.checks;
+    const done = all.filter((k) => k.status !== "waiting").slice(0, CHECKS_KEPT);
+    this._checks = all.filter((k) => k.status === "waiting" || done.includes(k));
     try { localStorage.setItem(checksKey(this.code), JSON.stringify(this._checks)); } catch { /* storage full or blocked */ }
   }
   sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null, self = false, insight = null, secondOf = null }) {
@@ -1697,7 +1728,11 @@ export class LobbyHost {
     const outgoing = [];
     for (const pid of list) {
       const c = this.characters[pid];
-      if (!c.attributes[attr].visible) c.attributes[attr].visible = true;
+      if (!c.attributes[attr].visible) {
+        const had = exertionMax(c);
+        c.attributes[attr].visible = true;
+        growExertion(c, had); // Willpower gives Exertion as soon as it's known
+      }
       // The exact dice go with the check (Jason, 2026-11-29: a check on a
       // hidden Attribute could reach the phone before the reveal did, so it
       // rolled other dice and the GM threw the result away).
@@ -1961,7 +1996,18 @@ export class LobbyHost {
 
   send(message, to) {
     message = keepForPlayer(this.code, to, message);
-    return post(`/api/room/${this.code}/to-players`, { token: this.token, to, message }).catch(() => {});
+    return post(`/api/room/${this.code}/to-players`, { token: this.token, to, message }).catch(() => this.sendAgain(message, to));
+  }
+  // It couldn't be sent: a check, message or card tries again (the phone shows each one once). Never a character: an old
+  // copy could arrive after a newer one.
+  sendAgain(message, to, n = 0) {
+    if (!(message.mid || message.type === "check") || n >= RETRY_MS.length) return;
+    const code = this.code;
+    const t = setTimeout(() => {
+      if (this.code !== code || (message.type === "check" && !this.checks.some((k) => k.id === message.check?.id && k.status === "waiting"))) return;
+      post(`/api/room/${code}/to-players`, { token: this.token, to, message }).catch(() => this.sendAgain(message, to, n + 1));
+    }, RETRY_MS[n]);
+    t.unref?.();
   }
 
   broadcast(to) {
@@ -1972,7 +2018,9 @@ export class LobbyHost {
     this.checkBlackMarket();
     // Players' devices never receive Network ratings that haven't bled through yet.
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
-    this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore, newbie: this.newbie || undefined }, to);
+    // Numbered, so an older one that arrives late is ignored (LobbyGuest).
+    this.boot ||= `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    this.send({ type: "lobby", boot: this.boot, seq: (this.seq = (this.seq || 0) + 1), players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore, newbie: this.newbie || undefined }, to);
   }
 }
 
@@ -2122,6 +2170,11 @@ export class LobbyGuest {
       this.characters[this.playerId] = msg.character;
       this.saveCache();
       this.handlers.onLobby?.();
+    } else if (!this.held.length && msg.gone && this.character) {
+      // "Start over" done while the GM was away: the old character goes from this phone too.
+      delete this.characters[this.playerId];
+      this.saveCache();
+      this.handlers.onLobby?.();
     }
     this.onHeld?.();
     this.pump();
@@ -2209,6 +2262,11 @@ export class LobbyGuest {
     if (msg.type === "shop-error") { this.buying = false; return this.handlers.onShopError?.(msg.text); }
     if (msg.type === "gm") { this.gmOnline = msg.online; this.handlers.onStatus?.(); this.onHeld?.(); this.pump(); }
     else if (msg.type === "lobby") {
+      if (msg.boot) {
+        this.lastSeq ||= {};
+        if (msg.seq < (this.lastSeq[msg.boot] || 0)) return; // an older one, overtaken on the way
+        this.lastSeq[msg.boot] = msg.seq;
+      }
       this.gmOnline = true;
       this.gotLobby = true;
       this.players = msg.players || [];
