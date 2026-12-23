@@ -354,6 +354,16 @@ SKILL_ABILITIES.vector = {
   text: "Multiply all your damage by your Vector Score (a Score of 60 is ×1.6).",
 };
 export const vectorMult = (c) => (ownsAbility(c, "vector") ? 1 + Math.max(0, Number(c?.network?.vectorScore) || 0) / 100 : 1);
+// Vector Score balls (Jason, 2026-12-22): Abilities about being unpredictable get more balls as the score rises, on top of
+// their usual ones: "1, 4, 8, 16" at 45, 60, 75 and 100%. "Vector stops at 4." They never open an Ability by themselves
+// (Joker still needs its Gambling or Null); only Unpredictable has a second way in (`orScore` in classabilities.js).
+export const SCORE_BALLS = [[100, 16], [75, 8], [60, 4], [45, 1]];
+export const SCORE_ABILITIES = {
+  "ce:unpredictable": 16, "ce:agent-of-chaos": 16, "ce:hard-to-read": 16, "ce:too-weird-to-doubt": 16, "ce:second-guess": 16,
+  "ce:wildcard": 16, "ce:change-of-plans": 16, "ce:black-swan": 16, "bc:off-the-books": 16, "ge:unwritten": 16, joker: 16, vector: 4,
+}; // id -> the most balls its score can add
+const vectorScoreOf = (c) => Number(c?.network?.vectorScore) || 0;
+export const scoreBalls = (id, c) => (SCORE_ABILITIES[id] ? Math.min(SCORE_ABILITIES[id], (SCORE_BALLS.find(([at]) => vectorScoreOf(c) >= at) || [0, 0])[1]) : 0);
 // Anticipation (Jason, 2026-11-29; first called "Fast thinker"): the Decision
 // meter starts filling during Recovery (II: already during Execution). The
 // turn still begins only once Recovery is over and Decision is full.
@@ -965,7 +975,7 @@ export const ownedFromPool = (character, pool) => (character?.abilities || []).f
 // Any tier: its chain (`needs`) and Attribute Ratings (`rating`).
 export const heritageOpen = (character, e) => (e.tier !== "mid" || ownedFromPool(character, e.pool) >= MID_OPENS[e.pool])
   && [].concat(e.needs || []).every((id) => ownsAbility(character, id))
-  && Object.entries(e.rating || {}).every(([a, r]) => attributeRating(character, a) >= r)
+  && (Object.entries(e.rating || {}).every(([a, r]) => attributeRating(character, a) >= r) || Boolean(e.orScore && vectorScoreOf(character) >= e.orScore))
   && Object.entries(e.skills || {}).every(([k, r]) => skillLevel(character, k) >= r)
   && (!e.ownClass || ownedFromPool(character, e.pool) >= e.ownClass)
   && (!e.cyber || e.cyber.some((id) => cyberCount(character, id) > 0)); // Cyborg Ninja: a Cybernetic installed first
@@ -1043,6 +1053,7 @@ function fullLottery(character) {
     const balls = ghostBalls(e, character);
     if (balls > 0 && !ownsAbility(character, e.id) && ghostOpen(character, e)) list.push({ id: e.id, balls });
   }
+  for (const e of list) e.balls += scoreBalls(e.id, character);
   return list;
 }
 

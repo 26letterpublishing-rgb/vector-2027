@@ -7967,3 +7967,11 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 ## Three types of rolls (Jason, 2026-12-22)
 - "To-Hit and dodge rolls are also considered checks. There are basically three types of rolls. Checks, Damage, and misc rule rolls."
   So "Only on checks" on the Die Fusion cards is right (To-Hit and Dodge included, never damage) and stays.
+
+## Vector Score balls (Jason, 2026-12-22: "I agree. Vector stops at 4. Boost these abilities' balls")
+- The Vector Score adds balls to 12 Abilities, on top of their usual ones: 1 at 45%, 4 at 60%, 8 at 75%, 16 at 100%.
+  Chaos Engineer: Unpredictable, Agent of Chaos, Hard to Read, Too Weird to Doubt, Second Guess, Wildcard, Change of
+  Plans, Black Swan. Others: Joker, Off the Books, Unwritten, and Vector (4 at most).
+- What an Ability needs is unchanged: Joker still needs Gambling 6 or Null 12, Vector waits for Milestone 10. One
+  exception: Unpredictable opens at Reaction 8 or a 60% score.
+- Not Pointless Errand: it raises the score, so it would feed itself.

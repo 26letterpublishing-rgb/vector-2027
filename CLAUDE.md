@@ -80,6 +80,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - Mastery! (2026-12-22) only unlocks buying d12s (`attributeOptions`, Rating up to 20; `bigDice.used12`). Lists of an Attribute's Abilities use `attributeKeys(c)`: Null has them too.
 - Fresh start (2026-12-22): `js/freshstart.js` clears old characters once per browser. A new per-room or per-character save key goes in its `PER_ROOM` list.
 - Ban Hammer balls for passes (2026-12-22): `character.passed`, counted by `applyMilestoneMarks` and `rerollMilestone` (`notePassed` in engine/abilities.js).
+- Vector Score balls (2026-12-22): `SCORE_ABILITIES` in engine/abilities.js, added at the end of `fullLottery`; `orScore` on a Class Ability = the score opens it too.
 - Jidōhanbaiki's ball designs (2026-12-22): `ui/ballskins.js`; a new Ability needs a line in `DESIGNS` (a test fails without it), `FX` makes a rare one move.
 - Jidōhanbaiki's balls (2026-12-22): `ui/ballflight.js` (one canvas over the page; `openVendingMachine` hands it to `onDone(flight)`, the Milestone card calls `flight.land` and stops it when it closes).
 - One hallucination at a time (2026-12-21): `ui/ghostslot.js` (`hold(promise)`, `slotTaken()`). A new one returns a promise from `run()` that lasts until all of it, waits included, is over; armed ones check `slotTaken()` at their trigger and `hold()` what they play. Only #9 may overlap.
