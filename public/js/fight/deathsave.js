@@ -101,9 +101,10 @@ async function playScene(unitId) {
       if (!spec) throw DROPPED;
       const c = combat.unit(unitId).character;
       await live(scene.prompt({ title: `${c.name}\nRoll to live`, text: `Roll Willpower (${diceLabel(spec.sides)}${best(spec.sides)}) + Resist Death ${spec.resistDeath} × 2. You need ${spec.difficulty} or more.` }));
+      let dice = null;
       const run = await live(scene.roll(roller, {
-        makeRun: () => diceRun(c, "WIL", spec.sides), difficulty: spec.difficulty,
-        total: (values) => deathSaveTotal(c, values), reroll: () => deathReroll(combat.unit(unitId)),
+        makeRun: () => (dice = diceRun(c, "WIL", spec.sides)), difficulty: spec.difficulty,
+        total: (values) => deathSaveTotal(c, values, dice.sevens()), reroll: () => deathReroll(combat.unit(unitId)),
         subtitle: `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2`,
       }));
       me.sent = true;
@@ -151,7 +152,7 @@ function openRoll(unit) {
       run.take(results);
       if (run.dice()) { throwDice(); return; } // Dice Explosions!
       const finish = () => { roller.stop(); throwing = null; combat.rollDeathSave(unit.id, run.throws()); app.sig = ""; };
-      const total = deathSaveTotal(c, run.values()), again = total < spec.difficulty ? deathReroll(unit) : null;
+      const total = deathSaveTotal(c, run.values(), run.sevens()), again = total < spec.difficulty ? deathReroll(unit) : null;
       if (!again) { finish(); return; }
       showRollConfirm({
         host: $("diceRollActions"), total, label: "Death save", reverence: again.have, cost: again.cost, kismet: again.kismet,

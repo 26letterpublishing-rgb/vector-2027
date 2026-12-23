@@ -13,7 +13,7 @@
 // Unit state (per fight, reset in combat.js freshCombatFields):
 //   unit.unobserved      Unobserved is banked: the next Dodge gets +Null
 //   unit.signalJamUntil  combat time this unit's Signal Jam ends
-import { addThrow, newDiceRun, ownsAbility } from "./abilities.js";
+import { addThrow, newDiceRun, ownsAbility, checkBonus } from "./abilities.js";
 import { attributeRating, rollingDice, corePenalty } from "./rules.js";
 import { checkTotal } from "./dice.js";
 import { hexDistance, sameHex } from "./hexgrid.js";
@@ -41,7 +41,7 @@ export function rollOverwrite(combat, unit) {
   const sides = rollingDice(c, "NUL"), run = newDiceRun(sides, sides.map(() => "NUL"));
   for (let guard = 0; run.pending && guard < 40; guard += 1) addThrow(run, c, run.pending.sides.map((s) => 1 + Math.floor(combat.rng() * s)));
   const results = run.values;
-  const r = checkTotal({ results, corePenalty: corePenalty(c) });
+  const r = checkTotal({ results, corePenalty: corePenalty(c), modifier: checkBonus(c, results, { inFight: true, sevens: run.sevens }) });
   unit.overwriteAmp = Math.round((1 + OVERWRITE_PER_POINT * r.total) * 100) / 100;
   return { total: r.total, results, amp: unit.overwriteAmp };
 }
@@ -104,7 +104,8 @@ export function useTrick(combat, unit, option, targetId) {
     unit.signalJamUntil = combat.state.time + FT_RULES.signalJamSeconds;
     combat.log(`${name}: Signal Jam! For ${FT_RULES.signalJamSeconds}s enemy Lock-On, scopes and Aim stop working.`, { kind: "action", unitId });
   } else if (option.id === "ds:wireless-takeover") {
-    const r = quickOpposed(combat.rng, unit.character, ["INT", "Technology"], picked.character, ["INT", "Technology"]);
+    const r = quickOpposed(combat.rng, unit.character, ["INT", "Technology"], picked.character, ["INT", "Technology"], combat);
+    combat.snowball(unit, r.critical); combat.snowball(picked, r.criticalDefense);
     combat.log(`${name}: Wireless Takeover on ${picked.character.name}'s Mech! INT + Technology ${r.mine} vs ${r.theirs}: ${r.success ? "the Mech is theirs" : "the pilot keeps control"}.`, { kind: "action", unitId });
     if (r.success) combat.stagger(picked, unit, FT_RULES.takeoverSeconds);
   } else return { ok: false, error: `${option.label} works on its own.` };

@@ -14,6 +14,7 @@ import { escapeHtml } from "../ui/history.js";
 import { openPrompt } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { ENCOUNTER, app, combat, readRoster, writeRoster } from "../main.js";
+import { rosterFor } from "./partysync.js";
 
 const iconOf = (item) => (item?.blackMarket ? `<img src="${bmArtURL(item.name, 3)}" alt="">` : ITEM_PICTURES.has(item?.catalogId) ? `<img src="assets/items/${item.catalogId}.png" alt="">` : `<span><img class="generic-item-art" src="assets/cartmart/generic-item.png" alt=""></span>`);
 
@@ -99,7 +100,7 @@ export function fightUseToRoster(event) {
   const pid = seats[event.unitId];
   if (!pid) return null;
   const roster = readRoster();
-  const rc = roster[pid];
+  const rc = rosterFor(roster, event.unitId);
   if (!rc) return pid;
   const c = combat.unit(event.unitId)?.character;
   if (event.type === "item-used") {

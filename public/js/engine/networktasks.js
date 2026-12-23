@@ -329,6 +329,7 @@ export function finishTask(c, id, answer = "", now = Infinity) {
   if (t.answer === "number" && !/^-?\d+(\.\d+)?$/.test(a)) return "Enter a number.";
   if (t.answer === "text" && !a) return "Enter your answer.";
   t.status = "waiting";
+  if (Number.isFinite(t.endsAt) && Number.isFinite(now)) t.timeLeft = Math.max(0, t.endsAt - now); // the clock stops while the GM decides
   if (t.answer) t.given = a;
   return "";
 }
@@ -347,11 +348,14 @@ export function approveTask(net, characters, pid, id, now, rng = Math.random) {
   if (t.chain) chainNext(net, t.chain.id, pid, now);
   return { task: t, drop };
 }
-// The GM says no: it goes back to "claimed" (they can try again while there's time).
-export function rejectTask(c, id) {
+// The GM says no: it goes back to "claimed" with the time it had when they tapped Done (Jason, 2026-12-23: "Give back
+// the time they had").
+export function rejectTask(c, id, now = NaN) {
   const t = (c?.netTasks || []).find((x) => x.id === id && x.status === "waiting");
   if (!t) return false;
   t.status = "claimed";
+  if (t.timeLeft != null && Number.isFinite(now)) t.endsAt = now + t.timeLeft;
+  delete t.timeLeft;
   delete t.given;
   return true;
 }
@@ -444,7 +448,7 @@ export function cleanNetRoom(raw) {
 export function playerTasksView(c, now, chains = null) {
   const foresight = ownsPerk(c, "sh:outcome-foresight") || ownsPerk(c, "ce:outcome-foresight");
   const tasks = (c.netTasks || []).filter((t) => live(t, now)).map((t) => {
-    const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}), ...(t.requester ? { requester: t.requester, corporate: Boolean(t.corporate) } : {}) };
+    const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.status === "waiting" ? null : t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}), ...(t.requester ? { requester: t.requester, corporate: Boolean(t.corporate) } : {}) };
     if (t.status === "claimed" || t.status === "waiting") { view.text = t.text; if (t.claimedAt != null) view.claimedAt = t.claimedAt; }
     const steps = foresight && t.chain ? chains?.[t.chain.id]?.steps : null;
     if (steps) { const next = steps.slice(t.chain.step + 1, t.chain.step + 3).map((s) => String(s.teaser || "")).filter(Boolean); if (next.length) view.next = next; }

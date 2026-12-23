@@ -139,6 +139,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     const mine = unit.pos, theirs = other.pos;
     if (unit.action?.id === "move") combat.stopMove(unit.id);
     if (other.action?.id === "move") combat.stopMove(other.id);
+    for (const u of [unit, other]) if (u.detaining || u.detainedBy) combat.endDetain(u, `${u.character.name} was never there`);
     unit.pos = { ...theirs };
     other.pos = { ...mine };
     combat.layoutHex(combat.hexOf(unit));
@@ -171,11 +172,13 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     if (option.target && !picked) return { ok: false, error: "Pick who." };
     const them = picked?.character;
     if (id === "sh:mark") {
-      const r = quickOpposed(combat.rng, unit.character, ["INT", "Psychology"], them, ["CHA", "Deceive"]);
+      const r = quickOpposed(combat.rng, unit.character, ["INT", "Psychology"], them, ["CHA", "Deceive"], combat);
+      combat.snowball(unit, r.critical); combat.snowball(picked, r.criticalDefense);
       if (r.success) picked.mark = { by: unit.id, mult: r.critical ? SH_RULES.markCritical : SH_RULES.mark };
       combat.log(`${name}: Mark on ${them.name}! INT + Psychology ${r.mine} vs CHA + Deceive ${r.theirs}: ${r.success ? `the party's next hit on them deals ×${picked.mark.mult}${r.critical ? " (critical)" : ""}` : "nothing"}.`, { kind: "action", unitId });
     } else if (id === "sh:call-out") {
-      const r = quickOpposed(combat.rng, unit.character, ["CHA", "Psychology"], them, ["WIL", "Composure"]);
+      const r = quickOpposed(combat.rng, unit.character, ["CHA", "Psychology"], them, ["WIL", "Composure"], combat);
+      combat.snowball(unit, r.critical); combat.snowball(picked, r.criticalDefense);
       let text = r.success ? "" : "they keep their nerve";
       if (r.success) {
         // Nerve Read: 1 Poise first (a critical: all of it).

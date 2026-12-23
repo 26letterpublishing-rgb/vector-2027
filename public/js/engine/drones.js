@@ -19,6 +19,7 @@ import { sendStrike, STRIKE_SECONDS } from "./strikes.js";
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, headingDegrees } from "./hexgrid.js";
 import { CONFIG } from "./config.js";
+import { autoCheck } from "./autocheck.js";
 
 const EPS = 1e-9;
 const spec = (base, attribute, skill) => ({ base, attribute, skill });
@@ -295,13 +296,14 @@ export const droneMethods = {
       defText = `Mech ${need}`;
     } else {
       const fake = { type: "resolution", attackerId: owner.id, targetId: T.id, targetPhase: phase, profile: { kind: "gun" }, defense: {} };
-      const def = checkTotal({ results: roll(rollingDice(T.character, "REA")), skill: skillLevel(T.character, "Dodge"), modifier: this.dodgeModifier(fake), corePenalty: corePenalty(T.character), discardHighest: this.dropsHighDie(T, phase) });
+      const def = autoCheck(this.rng, T.character, "REA", "Dodge", { modifier: this.dodgeModifier(fake), discardHighest: this.dropsHighDie(T, phase) });
       outcome = resolveOpposed(
         { total: atk.total, isPC: owner.character.team === "pc", attributeRating: 0, skillLevel: 0, dice: atk.remaining, cha: 0 },
         { total: def.total, isPC: T.character.team === "pc", attributeRating: attributeRating(T.character, "REA"), skillLevel: skillLevel(T.character, "Dodge"), dice: def.remaining, cha: attributeRating(T.character, "CHA") },
         () => this.rng() < 0.5,
       );
       defText = `Dodge ${def.total}`;
+      this.snowball(T, outcome.criticalFailure);
     }
     const hit = outcome.winner === "attacker";
     const name = `${owner.character.name}'s Drone`;
@@ -310,7 +312,7 @@ export const droneMethods = {
       const results = [...roll(DRONE_RULES.damageDice), ...(computers ? [computers] : [])];
       const raw = damageSum(results);
       const gun = has(owner, "ds:gun-drone");
-      const damage = computeDamage({ raw, strRating: gun ? attributeRating(owner.character, "INT") : 1, attr: "INT", critical: outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(owner, T, phase) });
+      const damage = computeDamage({ raw, strRating: gun ? attributeRating(owner.character, "INT") : 1, attr: "INT", critical: outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(owner, T, phase), joker: has(owner, "joker") });
       this.log(`${name} shoots ${T.character.name}: To-Hit ${atk.total} vs ${defText} → ${outcome.critical ? "CRITICAL HIT" : "hit"}.`, { kind: "action", unitId: owner.id });
       const r = this.dealDamage(owner, T, damage, { results, raw, pf: { kind: "drone", damageAttr: "INT" }, critical: outcome.critical, targetPhase: phase, label: gun ? "Gun Drone" : "Drone", quiet: true });
       amount = r.applied ? damage.applied : 0;
@@ -384,6 +386,7 @@ export const droneMethods = {
     );
     p.defense = { exertion: 0, results: def.remaining, check: def, fixed: true };
     p.outcome = outcome;
+    this.snowball(attacker, outcome.critical);
     const whose = `${owner.character.name}'s Drone`;
     if (outcome.winner !== "attacker") {
       this.log(`${A.name} To-Hit ${check.total} vs ${whose} Defense ${def.total}: it dodges.`, { kind: "miss", unitId: attacker.id });
@@ -391,10 +394,11 @@ export const droneMethods = {
       this.afterAttack(attacker);
       return true;
     }
-    const results = roll(pf.damageDice || []);
+    // The same damage as against a person: Carnage, Critical Cascade, Killing Edge... and Vector, Double or Nothing, Critical Mass.
+    const results = roll(this.damageDicePlan(p).dice);
     const raw = damageSum(results);
-    const damage = computeDamage({ raw, core: corePenalty(A), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: outcome.critical, targetPhase: null, halve: Boolean(pf.burst) && !pf.mech, joker: ownsAbility(A, "joker") });
-    const result = this.hitDrone(owner, d, CT.withChaos(this, damage, attacker).applied); // Vector; Chaos Engineer: Double or Nothing, Critical Mass
+    const damage = CT.withChaos(this, this.attackDamage(A, { ...p, targetId: null, targetPhase: null }, raw), attacker);
+    const result = this.hitDrone(owner, d, damage.applied);
     const said = { shield: "its Shield breaks", destroyed: "the Drone is destroyed!", bounce: `it bounces off the Shell (${DRONE_RULES.shell}+ needed)` }[result];
     this.log(`${A.name} To-Hit ${check.total} vs ${whose} Defense ${def.total}: ${outcome.critical ? "CRITICAL HIT" : "hit"} for ${damage.applied}: ${said}.`, { kind: result === "destroyed" ? "crit" : "hit", unitId: attacker.id });
     this.emit({ type: "drone-hit", ownerId, n, attackerId: attacker.id, result, amount: damage.applied, critical: Boolean(outcome.critical), shield: Boolean(p.droneTarget.shield) });

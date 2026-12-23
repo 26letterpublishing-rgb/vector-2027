@@ -489,6 +489,7 @@ function startEmbedded() {
   ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
   ui.host.onMilestone = () => takeSnapshot(ui.host, "milestone").then(() => { gmState(ui).snaps = null; });
   ui.host.onItemUse = showItemUse;
+  ui.host.fightHp = (...args) => window.parent.vectorFightHp?.(...args) || null; // Heal, Restore, Kill: the fighter on the map
   if (!ui.host.attachEmbedded()) { document.body.innerHTML = "<p style='padding:20px'>No room to show.</p>"; return; }
   // Open on the Party tab (the Encounter tab is the way back to the fight).
   if ((sessionStorage.getItem("vector.gmTab") || "party") === "encounter") sessionStorage.setItem("vector.gmTab", "party");
@@ -569,7 +570,7 @@ function startEncounter(choice) {
   const pcs = encounter.fighters.filter((f) => f.team === "pc").length;
   if (!canStartEncounter(pcs, encounter.fighters.length - pcs)) return;
   const h = ui.host;
-  sessionStorage.setItem("vector.encounter", JSON.stringify({ code: h.code, token: h.token, ...encounter }));
+  sessionStorage.setItem("vector.encounter", JSON.stringify({ code: h.code, token: h.token, fight: Date.now(), ...encounter }));
   h.announceEncounter().finally(() => { location.href = "duel.html?encounter=1"; });
 }
 

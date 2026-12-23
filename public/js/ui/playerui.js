@@ -11,7 +11,7 @@ import { audioPrefs } from "./audioprefs.js";
 import { showNetResult } from "./netachievement.js";
 import { showGmGift } from "./giftcards.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, coreInfo, exertionMax, rollingDice } from "../engine/rules.js";
-import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { showAttributeAward } from "./attraward.js";
 import { unlockedAttributes } from "../engine/attrawards.js";
@@ -775,10 +775,11 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const own = Array.isArray(check.pool) && check.pool.length ? check.pool : rollingDice(c, check.attr);
     // Exertion outside a fight (Jason, 2026-12-23), as in one: a d12 per point, and any spend ignores the Core penalty.
     let pool = own, exertion = 0;
-    const core = () => (exertion ? 0 : corePenalty(c));
+    const core = () => (exertion ? Math.min(0, corePenalty(c)) : corePenalty(c)); // (never Hurt Me More's bonus)
     const skillLv = check.skill ? skillForRolls(c, check.skill) : 0;
-    const bonus = (values) => checkBonus(c, values, { skill: Boolean(check.skill), inFight: inFight() }); // Lucky 7's, Agent of Chaos
-    const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: core(), modifier: bonus(values) }).total;
+    const bonus = (values, sevens) => checkBonus(c, values, { inFight: inFight(), sevens }); // Lucky 7's (each 7 thrown), Agent of Chaos
+    const total = (values, sevens) => checkTotal({ results: values, skill: skillLv, corePenalty: core(), modifier: bonus(values, sevens) }).total;
+    const runTotal = (r) => total(r.values, r.sevens);
     const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
     // Keep-two is only mentioned once a pool has 3 or more dice (Jason, 2026-12-04: not until it matters)
     let many = pool.length >= 3;
@@ -797,15 +798,15 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const paid = () => { const e = getCharacter()?.exertion; if (e && exertion) e.current = Math.max(0, (e.current || 0) - exertion); return exertion; };
     let revealed = false; // the roll reveal already showed SUCCESS!/FAILURE
     const fuses = hasAbility(c, "fusion", check.attr);
-    const peek = (results) => addThrow(JSON.parse(JSON.stringify(run)), c, results).values;
+    const peek = (results) => addThrow(JSON.parse(JSON.stringify(run)), c, results);
     // Dice tricks used on this check (engine/dicetricks.js); the GM's computer counts them.
     const tricksUsed = [];
     let inverted = false;
     // The extra die (hallucination #76, engine/extradie.js): one that isn't theirs joins once their dice have settled.
     const extraDie = () => { const e = getCharacter()?.extraDie; return e?.sides && !inFight() && !extraUsed.has(e.id) && !slotTaken() ? e : null; }; // (never while another hallucination is active)
     const submit = () => {
-      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted, extra: Boolean(run.extra), exertion: paid() });
-      const t = inverted ? invertTotal(total(run.values), check.dc) ?? total(run.values) : total(run.values);
+      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted, extra: Boolean(run.extra), exertion: paid(), inFight: inFight() });
+      const t = inverted ? invertTotal(runTotal(run), check.dc) ?? runTotal(run) : runTotal(run);
       const verdict = verdictText(t, check.dc, check.secret) || "Sent to the GM";
       // Insight (Black Market): no result card; the roll reveal said it (Jason, 2026-12-06).
       if (check.quiet) { if (!revealed) flashResult(t, check.dc); return; }
@@ -839,20 +840,20 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
         table: diceColorsOn() ? tintTable(tableDice(run)) : tableDice(run),
         fusePartners: fusePartners(run, c),
         subtitle: run.throws.length ? `Dice Explosion! ${poolText(sides)} sprouted` : describe,
-        onResolved: (results) => { $("diceRollTitle").textContent = reveal && !visitor ? title : `${title} ${total(peek(results))}`; },
+        onResolved: (results) => { $("diceRollTitle").textContent = reveal && !visitor ? title : `${title} ${runTotal(peek(results))}`; },
         onSettled: async (results) => {
           // The roll reveal (Jason, 2026-12-04), on the last throw (not while Dice Explosions! are still coming)
           const after = addThrow(JSON.parse(JSON.stringify(run)), c, results);
           let extra = null; // what the extra die rolled
           if (visitor && !after.pending) {
-            const shown = (values) => `${title} ${total(values)}`;
+            const shown = (values, v = 0) => `${title} ${total(values, after.sevens + (v === 7 ? 1 : 0))}`;
             await new Promise((done) => { setTimeout(done, 600); }); // their own total first
             impLaugh();
             [extra] = await new Promise((done) => {
               r.rollPool({
                 keepDice: true, fusion: false, sides: [visitor.sides], colors: [NULL_DIE_TINT], title: shown(after.values), subtitle: describe,
                 table: diceColorsOn() ? tintTable(tableDice(after)) : tableDice(after),
-                onResolved: ([v]) => { $("diceRollTitle").textContent = shown([...after.values, v]); }, onSettled: done,
+                onResolved: ([v]) => { $("diceRollTitle").textContent = shown([...after.values, v], v); }, onSettled: done,
               });
             });
             addExtraDie(after, visitor.sides, extra);
@@ -870,11 +871,11 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
             submit();
           };
           if (reveal && !after.pending) {
-            const ct = checkTotal({ results: after.values, skill: skillLv, corePenalty: core(), modifier: bonus(after.values) });
+            const ct = checkTotal({ results: after.values, skill: skillLv, corePenalty: core(), modifier: bonus(after.values, after.sevens) });
             await playRollReveal({
               host: $("diceRollShell"), difficulty: check.dc || null, hideDifficulty: Boolean(check.secret), kept: ct.kept,
               skill: check.skill ? { name: check.skill, value: skillLv } : null,
-              mods: core() ? [["Core", -core()]] : [],
+              mods: [["Core", -core()], ["Lucky 7's", luckySevens(c, after.sevens)], ["Agent of Chaos", bonus(after.values, 0)]].filter(([, v]) => v),
               total: ct.total, kind: resultKind(ct.total, check.dc),
             });
             revealed = true;
@@ -883,10 +884,10 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
           // Inverted Outcome (the final result is a critical).
           const me = getCharacter();
           const tSession = me?.bmRoom?.session ?? null;
-          const tricks = checkTrickOptions(me, { first: !run.throws.length, final: !after.pending, kind: after.pending ? null : resultKind(total(after.values), check.dc), session: tSession });
+          const tricks = checkTrickOptions(me, { first: !run.throws.length, final: !after.pending, kind: after.pending ? null : resultKind(runTotal(after), check.dc), session: tSession });
           if (!canReroll() && !tricks.length) { keep(); return; }
           const confirmRow = () => showRollConfirm({
-            host: $("diceRollActions"), total: total(after.values), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(),
+            host: $("diceRollActions"), total: runTotal(after), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(),
             onConfirm: () => keep(),
             onReroll: () => { spend(); rollForMe(); }, // (the extra die comes back after a reroll)
             tricks,
@@ -918,13 +919,13 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       // How to roll: dice, rules, modifiers and their sum (Jason, 2026-11-30).
       guide: {
         dice: `${poolText(own)} ${check.attr}${exertion ? ` + ${exertion}d12 Exertion` : ""}`,
-        rules: [many ? "Keep your two highest dice." : "Add your dice together.", ...(hasAbility(c, "explode", check.attr) ? [`Dice Explosions! (${check.attr}): ${abilityInfo(`explode:${check.attr}`).text}`] : []), ...(fuses ? [`Die Fusion (${check.attr}): ${abilityInfo(`fusion:${check.attr}`).text}`] : [])],
-        mods: [...(check.skill ? [[check.skill, skillLv]] : []), ...(core() ? [["Core penalty", -core()]] : [])],
-        sum: skillLv - core(),
+        rules: [many ? "Keep your two highest dice." : "Add your dice together.", ...(ownsAbility(c, "ce:lucky-sevens") ? ["Lucky 7's: add +2 for each 7 you roll (a 7 that fused counts too)."] : []), ...(hasAbility(c, "explode", check.attr) ? [`Dice Explosions! (${check.attr}): ${abilityInfo(`explode:${check.attr}`).text}`] : []), ...(fuses ? [`Die Fusion (${check.attr}): ${abilityInfo(`fusion:${check.attr}`).text}`] : [])],
+        mods: [...(check.skill ? [[check.skill, skillLv]] : []), ...(core() ? [["Core penalty", -core()]] : []), ...(bonus([], 0) ? [["Agent of Chaos", bonus([], 0)]] : [])],
+        sum: skillLv - core() + bonus([], 0),
       },
       reverence: canReroll() ? reverenceOf(getCharacter()) : null, cost, onReroll: spend,
       onSubmit: (t) => {
-        lobby.sendCheckResult(check.id, null, null, t, { exertion: paid() });
+        lobby.sendCheckResult(check.id, null, null, t, { exertion: paid(), inFight: inFight() });
         const verdict = verdictText(t, check.dc, check.secret) || "Sent to the GM";
         if (check.quiet) { flashResult(t, check.dc); return; }
         showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
@@ -936,7 +937,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       const sides = run.pending.sides;
       openPhysicalDice({
         key: `check:${check.id}:${run.throws.length}`, title: throwTitle(), subtitle: run.throws.length ? `Dice Explosion! Roll ${poolText(sides)}` : describe, sides, colors: checkColors(),
-        preview: (results) => `${title} ${total(peek(results))}`,
+        preview: (results) => `${title} ${runTotal(peek(results))}`,
         describe: (results) => results.map((v, i) => `d${sides[i]} = ${v}`).join(" · "),
         reverence: canReroll() ? reverenceOf(getCharacter()) : null,
         cost,

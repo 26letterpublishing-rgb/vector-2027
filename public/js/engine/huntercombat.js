@@ -11,8 +11,7 @@
 //   *Call Out's "Poise can ignore it": a target with Poise left spends 1 to ignore the Stagger (as NPCs always do).
 //   *Predictive Model: pick the enemy any time in the fight, as long as they haven't attacked you yet.
 import { ownsAbility } from "./abilities.js";
-import { skillLevel, rollingDice } from "./rules.js";
-import { checkTotal } from "./dice.js";
+import { autoCheck } from "./autocheck.js";
 
 export const SH_RULES = { habitsMax: 5, mark: 2, markCritical: 2.5, callOut: 2, callOutCritical: 4 };
 
@@ -52,10 +51,13 @@ export function openingCritical(attacker, outcome) {
   return true;
 }
 
-// Mark: the multiplier for a hit on this target. Spent by the hit.
-export function takeMark(target) {
+// Mark: the multiplier for a hit on this target. Spent by the hit. Only the Marker's own side (allied NPCs too; in a
+// free-for-all just the Marker) gets it or uses it up (Jason, 2026-12-23: "Party only").
+export function takeMark(target, attacker, combat) {
   const m = target?.mark;
   if (!m) return 1;
+  const marker = combat?.unit(m.by);
+  if (marker && attacker !== marker && combat.isEnemy(marker, attacker)) return 1;
   target.mark = null;
   return m.mult;
 }
@@ -68,9 +70,10 @@ export function killWindow(combat, attacker, target, targetPhase) {
 }
 
 // A quick opposed roll: one side's Attribute + Skill vs the other's.
-export function quickOpposed(rng, a, [aAttr, aSkill], b, [bAttr, bSkill]) {
-  const roll = (c, attr, skill) => checkTotal({ results: rollingDice(c, attr).map((s) => 1 + Math.floor(rng() * s)), skill: skillLevel(c, skill) });
+// combat (optional): each side's Stims count too.
+export function quickOpposed(rng, a, [aAttr, aSkill], b, [bAttr, bSkill], combat = null) {
+  const roll = (c, attr, skill) => autoCheck(rng, c, attr, skill, { modifier: combat ? combat.stimRollMod(combat.unit(c.id), null) : 0 });
   const mine = roll(a, aAttr, aSkill), theirs = roll(b, bAttr, bSkill);
   const success = mine.total > theirs.total;
-  return { mine: mine.total, theirs: theirs.total, success, critical: success && mine.total >= 2 * Math.max(1, theirs.total), a: `${aAttr} + ${aSkill}`, b: `${bAttr} + ${bSkill}` };
+  return { mine: mine.total, theirs: theirs.total, success, criticalDefense: !success && theirs.total >= 2 * Math.max(1, mine.total), critical: success && mine.total >= 2 * Math.max(1, theirs.total), a: `${aAttr} + ${aSkill}`, b: `${bAttr} + ${bSkill}` };
 }

@@ -228,6 +228,15 @@ export function mechTiming(character, phases, { kept = 1, prep = 0, prepCause = 
 }
 
 // Phase durations for an action, in combat seconds, with the reasons.
+// The Black Courier's faster Moves, on any phases of a Move action (a Sprint's run-up and Rocket Feet's extra seconds too).
+export function courierCut(character, timing) {
+  const owns = (id) => (character?.abilities || []).some((a) => (a.id || a.name) === id);
+  const cut = (phase, factor, why) => { const t = timing[phase]; if (!t) return; const s = t.seconds * factor; t.reduction += t.seconds - s; t.seconds = s; t.causes = [...t.causes, why]; };
+  if (owns("bc:express-shipping")) { cut("preparation", 0.5, "Express Shipping"); cut("recovery", 0.5, "Express Shipping"); }
+  if (owns("bc:getaway-driver")) for (const phase of ["preparation", "execution", "recovery"]) cut(phase, 0.75, "Getaway Driver");
+  return timing;
+}
+
 export function actionTiming(character, actionId, extra = {}) {
   const action = ACTIONS[actionId];
   const timing = {};
@@ -253,10 +262,7 @@ export function actionTiming(character, actionId, extra = {}) {
   // Black Courier (Jason, 2026-12-05): Getaway Driver, Move actions take 25% less time; Express Shipping, their
   // Preparation and Recovery take half. Move, Sprint and Rocket Feet count as Move actions*.
   if (actionId === "move" || actionId === "sprint" || actionId === "rocket-feet") {
-    const owns = (id) => (character?.abilities || []).some((a) => (a.id || a.name) === id);
-    const cut = (phase, factor, why) => { const t = timing[phase]; if (!t) return; const s = t.seconds * factor; t.reduction += t.seconds - s; t.seconds = s; t.causes = [...t.causes, why]; };
-    if (owns("bc:express-shipping")) { cut("preparation", 0.5, "Express Shipping"); cut("recovery", 0.5, "Express Shipping"); }
-    if (owns("bc:getaway-driver")) for (const phase of ["preparation", "execution", "recovery"]) cut(phase, 0.75, "Getaway Driver");
+    courierCut(character, timing);
   }
   const total = ["preparation", "execution", "recovery"].reduce((sum, phase) => sum + (timing[phase]?.seconds || 0), 0);
   return { ...timing, total };

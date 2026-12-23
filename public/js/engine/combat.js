@@ -15,14 +15,14 @@ import { PRACTICE_RULES, isDummy, refillDummy, practiceSnapshot, practiceRefill 
 import { fmtDamage } from "./bignum.js";
 import { MINI_RULES, GUARD_RULES, COUNTER_RULES, CARRY_RULES, LOOT_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
-  actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
+  actionTiming, courierCut, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, coreThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier, npcMultFor,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming, damageAmp,
   fightSide,
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
@@ -44,6 +44,7 @@ import * as Courier from "./couriertricks.js"; // Black Courier: Hot Delivery dr
 import * as BM from "./bmweapons.js";
 import * as SH from "./huntercombat.js"; // Signal Hunter fight Abilities (engine/huntercombat.js)
 import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture, cameras, crates (engine/mapobjects.js)
+import { noteGear, moveEntry, undoGear } from "./fightgear.js"; // what Reset Combat gives back, what the party keeps
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket weapon buffs
 import * as ST from "./strikes.js"; // Special Delivery and the Kamikaze Drone: 5 s on their way to a marked hex
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
@@ -964,7 +965,14 @@ export class Combat {
   unit(id) { return this.state.units.find((u) => u.id === id); }
   isEnemy(a, b) { return a.id !== b.id && (this.freeForAll || fightSide(a.character) !== fightSide(b.character)); }
   others(id) { return this.state.units.filter((u) => u.id !== id); }
-  hexOf(unit) { return unit.pos ? hexAt(this.board, unit.pos) : null; }
+  hexOf(unit) {
+    if (!unit?.pos) return null;
+    const hex = hexAt(this.board, unit.pos);
+    if (inBoard(this.board, hex)) return hex;
+    // Walking along the edge crosses corners of hexes that aren't there: the nearest one that is.
+    const d = (h) => { const c = hexCenter(this.board, h); return Math.hypot(c.x - unit.pos.x, c.y - unit.pos.y); };
+    return neighbors(this.board, hex).filter((h) => inBoard(this.board, h)).sort((a, b) => d(a) - d(b))[0] || hex;
+  }
 
   log(text, { detail = [], kind = "info", unitId = null } = {}) {
     const entry = { id: ++this.state.seq, t: this.state.time, text, detail, kind, unitId };
@@ -983,6 +991,18 @@ export class Combat {
     if (previous && !sameHex(previous, hex)) this.layoutHex(previous);
     this.emit({ type: "placed", unitId });
     return true;
+  }
+
+  // What the start of a fight gives someone (Begin Combat, or joining in the middle of it).
+  startPerks(unit) {
+    const c = unit.character;
+    if (repairKit(c)) this.log(`${c.name}'s armor is whole again (Repair Kit).`, { kind: "action", unitId: unit.id });
+    // Adrenaline (Ability): +2 Exertion at the start of the fight, up to the maximum.
+    if (ownsAbility(c, "adrenaline") && c.exertion.current < c.exertion.max) {
+      const before = c.exertion.current;
+      c.exertion.current = Math.min(c.exertion.max, before + ADRENALINE_EXERTION);
+      this.log(`${c.name}: Adrenaline! +${c.exertion.current - before} Exertion (${c.exertion.current}/${c.exertion.max}).`, { kind: "action", unitId: unit.id });
+    }
   }
 
   canBegin() {
@@ -1004,6 +1024,8 @@ export class Combat {
     s.loose = [];
     s.mines = []; // Black Market weapons: Widowmaker Mines
     s.freeze = null; // Counterattack's time freeze
+    this.gearLog = []; // engine/fightgear.js
+    for (const unit of s.units) delete unit.left;
     // Cyborg Ninja: Blade Deflect starts at +8, Natural Square Armor is whole again.
     for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); refillExtra(unit.character); }
     // A Spear thrown last fight is back with its owner.
@@ -1021,13 +1043,7 @@ export class Combat {
         c.exertion.max = exertionMax(c);
         c.exertion.current = Math.max(0, Math.min(c.exertion.current ?? c.exertion.max, c.exertion.max));
       } else restoreFighter(c);
-      if (repairKit(c)) this.log(`${c.name}'s armor is whole again (Repair Kit).`, { kind: "action", unitId: unit.id });
-      // Adrenaline (Ability): +2 Exertion at the start of the fight, up to the maximum.
-      if (ownsAbility(c, "adrenaline") && c.exertion.current < c.exertion.max) {
-        const before = c.exertion.current;
-        c.exertion.current = Math.min(c.exertion.max, before + ADRENALINE_EXERTION);
-        this.log(`${c.name}: Adrenaline! +${c.exertion.current - before} Exertion (${c.exertion.current}/${c.exertion.max}).`, { kind: "action", unitId: unit.id });
-      }
+      this.startPerks(unit);
       // Guns already owned start the fight holstered (free hips only).
       autoHolster(c);
       delete c.stimThreshold; // Patchwork lasts one fight
@@ -1035,6 +1051,7 @@ export class Combat {
       // First Off the Line (mini Ability): the Decision meter starts at 30%.
       if (ownsAbility(c, "first-off-the-line")) unit.atb = CONFIG.atbThreshold * (MINI_RULES.firstOffPercent / 100);
       // Remember the start, so Reset Combat (a rematch) can put it back.
+      unit.startGear = gearSnapshot(c);
       unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0 };
       if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       // …and the ammo: every magazine and every spare round (Jason, 2026-11-28:
@@ -1079,8 +1096,11 @@ export class Combat {
         c.exertion.current = Math.max(0, Math.min(c.exertion.current ?? c.exertion.max, c.exertion.max));
       } else restoreFighter(c);
       for (const i of c.items || []) delete i.thrown;
+      // What a fight's start gives: once per fight (not again for someone who left and came back).
+      if (!unit.startVitals) this.startPerks(unit);
       autoHolster(c);
       delete c.stimThreshold;
+      unit.startGear = gearSnapshot(c);
       unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0 };
       if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       unit.startAmmo = {
@@ -1110,19 +1130,34 @@ export class Combat {
       return { ok: true };
     }
     const hex = unit.pos ? this.hexOf(unit) : null;
+    // Nobody stays held, carried or attacked by someone who isn't there.
+    if (unit.detaining || unit.detainedBy) this.endDetain(unit, `${unit.character.name} is gone`);
+    if (unit.carrying) this.dropBody(unit, `${unit.character.name} is gone`);
+    if (unit.carriedBy) { const by = this.unit(unit.carriedBy); if (by) by.carrying = null; unit.carriedBy = null; }
+    this.dropGrenade(unit);
     // Out of the Mech they were piloting (it stays on the map, empty).
     const mech = unit.mechId && (s.mechs || []).find((m) => m.id === unit.mechId);
     if (mech) mech.pilotId = null;
     Object.assign(unit, { left: true, defeated: true, pos: null, action: null, hold: null, ready: false, awaitingResolution: false, finishedExecution: false, mechId: null });
     s.queue = s.queue.filter((id) => id !== unitId);
     // Attacks they were making, or rolls waiting on them, are dropped.
-    const involves = (x) => x && JSON.stringify(x).includes(`"${unitId}"`);
+    const involves = (x) => x && !x.blast && !x.strike && (x.attackerId === unitId || x.targetId === unitId || x.unitId === unitId || x.droneTarget?.ownerId === unitId || (x.invert?.ask || []).includes(unitId));
+    const cut = [...s.resolutions.filter(involves), ...(involves(s.pending) && !s.pending.blast ? [s.pending] : [])];
     s.resolutions = s.resolutions.filter((r) => !involves(r));
-    if (involves(s.pending)) s.pending = null;
+    if (involves(s.pending) && !s.pending.blast) s.pending = null;
+    if (s.pending?.blast && (s.pending.attackerId === unitId || s.pending.targetId === unitId)) { cut.push(s.pending); s.pending = null; }
+    s.deathChoices = (s.deathChoices || []).filter((id) => id !== unitId);
+    delete unit.deathSave;
+    // Whoever was attacking them goes on to their Recovery (or the next target of a volley).
+    for (const id of new Set(cut.map((r) => r.attackerId))) {
+      const u = this.unit(id);
+      if (u && u !== unit && !u.defeated && u.awaitingResolution) this.afterAttack(u, { advance: false });
+    }
+    for (const u of s.units) if (u.firstAid?.targetId === unitId) delete u.firstAid;
     if (hex) this.layoutHex(hex);
     this.log(`${unit.character.name} leaves the fight.`, { kind: "system" });
     this.emit({ type: "left", unitId });
-    if (s.status === "running") this.updateVictory();
+    if (s.status === "running") { this.updateVictory(); this.moveFinishedToRecovery(); this.startNextPending(); }
     return { ok: true };
   }
 
@@ -1202,6 +1237,12 @@ export class Combat {
     s.status = "setup";
     s.paused = false;
     s.time = 0;
+    // Grenades thrown, items used, weapons looted or taken: all back (engine/fightgear.js).
+    const gear = this.gearLog || [];
+    this.gearLog = [];
+    undoGear((id) => this.unit(id)?.character || null, gear);
+    this.emit({ type: "gear-reset", log: gear });
+    for (const unit of s.units) delete unit.left; // someone the GM took out is back for the rematch
     s.openedDoors = {}; // a rematch: every door the GM placed is closed again
     s.queue = [];
     s.resolutions = [];
@@ -1235,6 +1276,7 @@ export class Combat {
         unit.character.exertion.current = start.exertion;
       } else restoreFighter(unit.character);
       this.restoreAmmo(unit);
+      restoreGear(unit.character, unit.startGear);
       delete unit.character.mechArmor;
       delete unit.character.stimThreshold;
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
@@ -1467,6 +1509,7 @@ export class Combat {
   // Knock a character down (Tackle). `interrupt`: their action is cancelled too.
   knockProne(unit, { interrupt = false } = {}) {
     if (!unit || unit.defeated) return;
+    if (unit.action?.id === "move" && !interrupt && !this.inMech(unit)) this.stopMove(unit.id); // nobody keeps walking on the ground
     if (unit.carrying) this.dropBody(unit, `${unit.character.name} falls`);
     unit.prone = true;
     if (interrupt && !unit.awaitingResolution && !unit.finishedExecution) {
@@ -1574,8 +1617,12 @@ export class Combat {
         unit.atb = CONFIG.atbThreshold;
         this.state.queue.push(unit.id);
         this.log(`${unit.character.name}: Decision 100%.`, { kind: "ready", unitId: unit.id });
-        this.turnExertion(unit);
-        if (hasBladeDeflect(unit.character)) unit.deflect = Math.min(NINJA_RULES.deflectMax, (unit.deflect ?? NINJA_RULES.deflectMax) + 1);
+        // Once a turn: filling again after a Hold or Stop Moving gives nothing more.
+        if (!unit.turnPaid) {
+          this.turnExertion(unit);
+          if (hasBladeDeflect(unit.character)) unit.deflect = Math.min(NINJA_RULES.deflectMax, (unit.deflect ?? NINJA_RULES.deflectMax) + 1);
+          unit.turnPaid = true;
+        }
       } else if (unit.phase === "preparation") {
         // Fire Gun / Fire Rocket / Katana with Draw: in hand once Preparation ends.
         if (["fire", "rocket", "slash", "breach"].includes(unit.action.id) && unit.action.draw) this.drawGun(unit, unit.action.gunUid);
@@ -1651,15 +1698,15 @@ export class Combat {
         }
         if (a?.id === "reload" || ((a?.id === "fire" || a?.id === "rocket") && a.reload)) this.reloadGun(unit, a.gunUid);
         // Kip-Up / Hit the Deck (mini Abilities): like a Move, act right after.
-        if ((a?.id === "stand" && ownsAbility(unit.character, "kip-up")) || (a?.id === "prone" && ownsAbility(unit.character, "hit-the-deck"))) { this.toDecision(unit, CONFIG.atbThreshold); continue; }
+        if ((a?.id === "stand" && ownsAbility(unit.character, "kip-up")) || (a?.id === "prone" && ownsAbility(unit.character, "hit-the-deck"))) { this.toDecision(unit, CONFIG.atbThreshold, { sameTurn: true }); continue; }
         if (a?.coast) this.layoutHex(this.hexOf(unit)); // Sprint coast over: settle into the hex
         // Rocket Feet: a Move with a Recovery; afterwards they may act at once, like any Move.
-        if (a?.rocketFeet) { this.toDecision(unit, CONFIG.atbThreshold); continue; }
+        if (a?.rocketFeet) { this.toDecision(unit, CONFIG.atbThreshold, { sameTurn: true }); continue; }
         // Anticipation: the Decision meter carries what it filled meanwhile.
         const early = Math.min(CONFIG.atbThreshold, unit.preFill || 0);
         if (early > 0) this.log(`${unit.character.name}: Anticipation! Decision already at ${Math.round((early / CONFIG.atbThreshold) * 100)}%.`, { kind: "ready", unitId: unit.id });
         this.toDecision(unit, early);
-        if (unit.ready) this.turnExertion(unit); // the meter filled during their last action
+        if (unit.ready) { this.turnExertion(unit); unit.turnPaid = true; } // the meter filled during their last action
       }
     }
     this.startNextPending();
@@ -1689,8 +1736,11 @@ export class Combat {
     this.emit({ type: "phase", unitId: unit.id, phase });
   }
 
-  toDecision(unit, atb) {
+  // sameTurn: their turn isn't over (a Move, Kip-Up...), so what a new turn gives waits.
+  toDecision(unit, atb, { sameTurn = false } = {}) {
+    if (!sameTurn) unit.turnPaid = false;
     if (this.state.practice && !isDummy(unit)) practiceRefill(unit.character, unit.practiceStart); // nothing is spent in practice
+    if (this.state.practice) for (const u of this.state.units) if (isDummy(u)) u.prone = false; // a tackled dummy is stood up again
     unit.phase = "decision";
     unit.action = null;
     unit.elapsed = 0;
@@ -1935,12 +1985,13 @@ export class Combat {
     if (this.inMech(unit)) timing.execution.causes = [`${rocketFeet ? "Rocket Feet" : "Mech"} Move Speed ${speed}`];
     if (rocketFeet) {
       const rf = MECH_RULES.rocketFeet;
-      const prep = { ...timing.preparation, seconds: timing.preparation.seconds + rf.prepSeconds, causes: [...(timing.preparation.causes || []), `Rocket Feet +${rf.prepSeconds}s`] };
-      const recovery = { seconds: rf.recoverySeconds, base: rf.recoverySeconds, reduction: 0, causes: [`Rocket Feet +${rf.recoverySeconds}s`] };
+      const extra = courierCut(unit.character, { preparation: { seconds: rf.prepSeconds, base: rf.prepSeconds, reduction: 0, causes: [] }, recovery: { seconds: rf.recoverySeconds, base: rf.recoverySeconds, reduction: 0, causes: [`Rocket Feet +${rf.recoverySeconds}s`] } });
+      const prep = { ...timing.preparation, seconds: timing.preparation.seconds + extra.preparation.seconds, causes: [...(timing.preparation.causes || []), `Rocket Feet +${rf.prepSeconds}s`] };
+      const recovery = extra.recovery;
       return { ...timing, preparation: prep, recovery, total: prep.seconds + timing.execution.seconds + recovery.seconds };
     }
     if (!sprint) return timing;
-    const prep = { seconds: SPRINT.prepSeconds, base: SPRINT.prepSeconds, reduction: 0, causes: ["Sprint run-up"] };
+    const prep = courierCut(unit.character, { preparation: { seconds: SPRINT.prepSeconds, base: SPRINT.prepSeconds, reduction: 0, causes: ["Sprint run-up"] } }).preparation;
     const execution = { ...timing.execution, causes: [...(timing.execution.causes || []), `Sprint ×${SPRINT.speed}`] };
     return { ...timing, preparation: prep, execution, total: prep.seconds + execution.seconds + (timing.recovery?.seconds || 0) };
   }
@@ -2022,7 +2073,7 @@ export class Combat {
     if (g.weapon.deploy && unit.deployedUid !== g.uid) return { ok: false, error: `Set the ${g.weapon.name} up first (Deploy).` };
     if (g.weapon.needSTR && attributeRating(unit.character, "STR") < g.weapon.needSTR) return { ok: false, error: `The ${g.weapon.name} needs STR ${g.weapon.needSTR}.` };
     if (g.item.jammed) return { ok: false, error: `The ${g.weapon.name} is jammed. Reload to clear it.` };
-    if (g.mag < (g.weapon.roundsPerShot || 1)) return { ok: false, error: `The ${g.weapon.name} needs ${g.weapon.roundsPerShot} rounds a shot. Reload first.` };
+    if (g.mag < (g.weapon.roundsPerShot || 1)) return { ok: false, error: g.weapon.roundsPerShot > 1 ? `The ${g.weapon.name} needs ${g.weapon.roundsPerShot} rounds a shot. Reload first.` : `The ${g.weapon.name} is empty. Reload first.` };
     if (g.mag <= 0) return { ok: false, error: `The ${g.weapon.name} is empty. Reload first.` };
     if (!this.canFire(unit, g)) return { ok: false, error: "Your hands are full." };
     const targetId = choice.targetId || fire.targets[0];
@@ -2244,6 +2295,7 @@ export class Combat {
     const rec = (this.state.rockets || []).find((r) => r.id === p.grenadeRec);
     const need = pf.targetNumber;
     const margin = check.total - need;
+    this.snowball(attacker, check.total >= need * 2);
     let hex = { ...p.targetHex };
     let steps = p.returned ? 0 : margin >= 0 ? 0 : -margin >= GRENADE_RULES.driftFarMiss ? 2 : 1; // Return to Sender: exactly on the thrower
     // Impact Grenade: a critical fail lands it on your own hex.
@@ -2697,7 +2749,9 @@ export class Combat {
         if (rec) { rec.held = unit.id; rec.hex = { ...this.hexOf(unit) }; rec.landAt = null; }
       } else {
         // Pulling the pin starts the fuse (an Impact Grenade has none).
-        useGrenade(unit.character, g.id);
+        { const one = (unit.character.items || []).find((i) => i.grenade === g.id && !i.uid && i.amount > 0);
+          useGrenade(unit.character, g.id);
+          if (one) noteGear(this, { kind: "grenade", unitId, grenade: g.id, item: { ...one, amount: 1 } }); }
         rec = { id: ++s.seq, grenade: g.id, attackerId: unit.id, hex: { ...this.hexOf(unit) }, held: unit.id, landAt: null, explodeAt: g.impact ? Infinity : s.time + GRENADE_RULES.fuse, critical: false, profile: plan.profile };
         (s.rockets ||= []).push(rec);
       }
@@ -2895,7 +2949,7 @@ export class Combat {
         detail: [rocketFeet
           ? `ROCKET FEET: PREP ${fmt(timing.preparation.seconds)}s · MOVE SPD ${spd} · TRAVEL ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s`
           : sprint
-            ? `SPRINT: PREP ${fmt(SPRINT.prepSeconds)}s run-up · MOVE SPD ${spd} ×${SPRINT.speed} · TRAVEL ${fmt(timing.execution.seconds)}s · Dodge +${SPRINT.dodge} while running`
+            ? `SPRINT: PREP ${fmt(timing.preparation.seconds)}s run-up · MOVE SPD ${spd} ×${SPRINT.speed} · TRAVEL ${fmt(timing.execution.seconds)}s · Dodge +${SPRINT.dodge} while running`
             : `MOVE SPD ${spd} · ${CONFIG.secondsPerMoveSpeed}s per ${spd} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
       });
     } else if (choice.id === "first-aid") {
@@ -2923,7 +2977,7 @@ export class Combat {
     // that Move covered. Any action uses up (or loses) the momentum.
     if ((unit.action.id === "punch" || unit.action.id === "slash") && unit.momentum > 0 && ownsAbility(unit.character, "momentum")) {
       const hexes = Math.min(unit.momentum, moveSpeed(unit.character));
-      unit.action.momentumHexes = hexes;
+      unit.action.momentumHexes = Math.max(hexes, unit.action.momentumHexes || 0); // (never less than a Rocket Hammer's own boost)
       this.log(`${unit.character.name}: Momentum Attack! ${hexes} hex${hexes === 1 ? "" : "es"} of run-up → ×${fmt(1 + hexes * MOMENTUM_PER_HEX, 2)} damage.`, { kind: "action", unitId });
     }
     unit.momentum = 0;
@@ -2962,7 +3016,7 @@ export class Combat {
     if (!unit || unit.action?.id !== "move" || !["preparation", "execution"].includes(unit.phase)) return false;
     this.log(`${unit.character.name} stops moving.`, { kind: "move", unitId });
     this.recordMomentum(unit);
-    this.toDecision(unit, CONFIG.atbThreshold * (CONFIG.stopMoveDecisionPercent / 100));
+    this.toDecision(unit, CONFIG.atbThreshold * (CONFIG.stopMoveDecisionPercent / 100), { sameTurn: true });
     this.layoutHex(this.hexOf(unit));
     this.faceNearestEnemy(unit);
     return true;
@@ -3025,7 +3079,7 @@ export class Combat {
     // Rocket Feet lands into its 3 s Recovery.
     if (unit.action.rocketFeet) { this.enterPhase(unit, "recovery"); return; }
     // Movement has no Recovery; arriving lets the character act immediately.
-    this.toDecision(unit, CONFIG.atbThreshold);
+    this.toDecision(unit, CONFIG.atbThreshold, { sameTurn: true });
   }
 
   // Enter / Exit Mech: done when Execution ends.
@@ -3062,7 +3116,7 @@ export class Combat {
   // (Jason). Walls, closed doors and the arena edge stop them.
   coast(unit, dt) {
     const c = unit.action.coast;
-    if (c.stopped || !unit.pos) return;
+    if (c.stopped || !unit.pos || unit.detaining || unit.detainedBy) return; // (holding someone: both stay put)
     if (!c.started) {
       c.started = true;
       this.log(`${unit.character.name} keeps running (Sprint).`, { kind: "move", unitId: unit.id });
@@ -3182,8 +3236,8 @@ export class Combat {
       attacker.facing = headingDegrees(attacker.pos, center);
       this.emit({ type: "throw", attackerId, from: { ...attacker.pos }, to: center });
       this.state.pending = {
-        type: "resolution", attackerId, targetId: stuck ? stuck.id : null, targetHex: { ...a.targetHex }, batchId, grenadeRec: rec.id, ...(stuck ? { targetPhase: this.effectivePhase(stuck) } : {}),
-        step: "attack-exertion", attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null, targetPhase: null, profile,
+        type: "resolution", attackerId, targetId: stuck ? stuck.id : null, targetHex: { ...a.targetHex }, batchId, grenadeRec: rec.id, ...(stuck ? { targetPhase: this.effectivePhase(stuck) } : { targetPhase: null }),
+        step: "attack-exertion", attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null, profile,
       };
       this.emit({ type: "pending", pending: this.state.pending });
       return true;
@@ -3206,8 +3260,8 @@ export class Combat {
       attacker.facing = headingDegrees(attacker.pos, center);
       this.emit({ type: "rocket-fire", attackerId, uid: g.uid, weapon: g.weapon.id, from: { ...attacker.pos }, to: center });
       this.state.pending = {
-        type: "resolution", attackerId, targetId: lockOn ? a.lockId : null, targetHex: { ...a.targetHex }, batchId, ...(lockOn ? { targetPhase: this.effectivePhase(this.unit(a.lockId)) } : {}),
-        step: "attack-exertion", attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null, targetPhase: null, profile,
+        type: "resolution", attackerId, targetId: lockOn ? a.lockId : null, targetHex: { ...a.targetHex }, batchId, ...(lockOn ? { targetPhase: this.effectivePhase(this.unit(a.lockId)) } : { targetPhase: null }),
+        step: "attack-exertion", attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null, profile,
       };
       this.emit({ type: "pending", pending: this.state.pending });
       return true;
@@ -3273,7 +3327,7 @@ export class Combat {
       const auto = Boolean(v);
       const both = Boolean(a.both && g.weapon.both && g.mag >= (g.weapon.both.count || 2));
       g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? g.weapon.both.count || 2 : g.weapon.roundsPerShot || 1));
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid, fan: Boolean(a.fan), noon: Boolean(a.noon), bank: Boolean(a.bank), grape: Boolean(a.grape) && g.item.grape !== false });
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: ownsAbility(target.character, "ce:unpredictable") ? 0 : (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid, fan: Boolean(a.fan), noon: Boolean(a.noon), bank: Boolean(a.bank), grape: Boolean(a.grape) && g.item.grape !== false });
       // LeMat: the grapeshot barrel is spent until the next Reload.
       if (a.grape && g.weapon.grape) g.item.grape = false;
       // Gentleman's Duel: +3 against someone aiming or firing at you right now.
@@ -3365,10 +3419,21 @@ export class Combat {
       profile,
     };
     this.droneMarks(this.state.pending); // Drone Shepherd (engine/drones.js): Distractions
+    // The later targets of a cone: the ones who can't Dodge don't get one either.
+    if (shared) {
+      const p = this.state.pending;
+      if (this.noDodge(attacker, target, p, profile, p.attack.check) || this.fixedDefense(attacker, target, p, profile, p.attack.check)) return true;
+    }
     this.emit({ type: "pending", pending: this.state.pending });
     return true;
   }
 
+  // One attack, however many bullets or bursts it has. Null for what isn't one (a blast, a Drone's own shot, a mine...).
+  attackKey(attacker, pf = null) {
+    const a = attacker?.action;
+    if (!a || pf?.kind === "drone" || this.state.pending?.type !== "resolution" || this.state.pending.blast) return null;
+    return `${attacker.id}:${a.serial ||= ++this.state.seq}`;
+  }
   // Phase used for Dodge modifiers and damage multipliers.
   effectivePhase(unit) {
     if (unit.awaitingResolution || unit.finishedExecution) return "execution";
@@ -3435,13 +3500,29 @@ export class Combat {
     return p.profile || this.punchProfile(this.unit(p.attackerId).character);
   }
 
-  attackCheck(A, p, results) {
+  // Luck Snowball: every Critical Success on a check gives +1 Reverence (Jason, 2026-12-23: "Yes, all of them": rockets,
+  // grenades, shots at Drones and objects, First Aid, Mark, Call Out... too).
+  snowball(unit, critical) {
+    if (!critical || !unit?.character || !luckSnowball(unit.character)) return;
+    this.log(`${unit.character.name}: Luck Snowball, +1 Reverence.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "reverence", unitId: unit.id, left: unit.character.reverence });
+  }
+
+  // sevens: how many 7s were thrown (Lucky 7's).
+  attackCheck(A, p, results, sevens = 0) {
     const typed = this.typedCheck(p, "attack-roll");
     if (typed) return typed;
     const pf = this.profileOf(p);
     // Flashbang: −4 To-Hit for 5 s.
     const flashed = ((this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0) + (this.unit(p.attackerId)?.cursed || 0) + (this.unit(p.attackerId)?.action?.frozenToHit || 0);
-    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack) + this.eyeBonus(p) + (p.distract || 0) + this.hunterBonus(p) /* Drone Shepherd: Distractions, Hunter-Killer */ + this.heatBonus(A, pf), corePenalty: this.rollPenalty(A, p.attack) });
+    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack) + this.eyeBonus(p) + (p.distract || 0) + this.hunterBonus(p) /* Drone Shepherd: Distractions, Hunter-Killer */ + this.heatBonus(A, pf) + luckySevens(A, sevens), corePenalty: this.rollPenalty(A, p.attack) });
+  }
+  defenseCheck(p, results, sevens = 0) {
+    const target = this.unit(p.targetId), T = target.character;
+    return checkTotal({
+      results, skill: skillLevel(T, this.defenseOf(p).skill), modifier: this.dodgeModifier(p) + luckySevens(T, sevens),
+      corePenalty: this.rollPenalty(T, p.defense), discardHighest: this.dropsHighDie(target, p.targetPhase),
+    });
   }
   // Heat Vision (Cyborg Ninja): +2 To-Hit with firearms.
   heatBonus(c, pf) {
@@ -3578,6 +3659,7 @@ export class Combat {
     const mods = [];
     const owners = new Set((spec.owners || []).filter(Boolean));
     const abilityRules = () => {
+      if (ownsAbility(who, "ce:lucky-sevens")) rules.push("Lucky 7's: add +2 for each 7 you roll (a 7 that fused counts too).");
       for (const attr of owners) {
         if (ownsAbility(who, `explode:${attr}`)) rules.push(`Dice Explosions! (${attr}): ${abilityInfo(`explode:${attr}`).text}`);
         if (ownsAbility(who, `fusion:${attr}`)) rules.push(`Die Fusion (${attr}): ${abilityInfo(`fusion:${attr}`).text}`);
@@ -3708,15 +3790,10 @@ export class Combat {
     const p = this.state.pending;
     if (p?.type !== "resolution") return null;
     const A = this.unit(p.attackerId).character;
-    const T = this.unit(p.targetId)?.character; // none for a rocket (it targets a hex)
-    if (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p)) results = this.checkRun(results, true).values;
-    if (p.step === "attack-roll") return this.attackCheck(A, p, results).total;
-    if (p.step === "defense-roll") {
-      return checkTotal({
-        results, skill: skillLevel(T, this.defenseOf(p).skill), modifier: this.dodgeModifier(p),
-        corePenalty: this.rollPenalty(T, p.defense), discardHighest: this.dropsHighDie(this.unit(p.targetId), p.targetPhase),
-      }).total;
-    }
+    let sevens = 0;
+    if (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p)) ({ values: results, sevens } = this.checkRun(results, true));
+    if (p.step === "attack-roll") return this.attackCheck(A, p, results, sevens).total;
+    if (p.step === "defense-roll") return this.defenseCheck(p, results, sevens).total;
     // Damage: just the dice (Jason, 2026-11-28: knowing the final number
     // before the damage show "spoils the excitement"; the show reveals the
     // multipliers).
@@ -3756,9 +3833,9 @@ export class Combat {
       return mods;
     };
     if (p.step === "attack-roll") {
-      const check = this.attackCheck(A, p, values);
+      const check = this.attackCheck(A, p, values, run.sevens);
       const LABEL = { GUN: pf.name, BLADE: pf.name, CLOSE: "Up close", AIM: "Aim", TWO: "Two hands", ONE: "One hand", RNG: "Range", HIGH: "High ground", BURST: "Burst", PRONE: "Prone target", BRACE: "Brace", POINT: "Point blank", SAME: "Same hex", BOTH: "Both barrels", TRIPOD: "Tripod", FAN: "Fan the hammer", SKILL: "Skill too low", WEAK: "Too weak", WALK: "Walking fire", DASH: "Dash" };
-      const mods = listMods([...Object.entries(pf.mods || {}).map(([k, v]) => [LABEL[k] || k, v]), ["Stims", this.stimRollMod(this.unit(p.attackerId), p.attack)], ["Targeting Eye", this.eyeBonus(p)]], check.modifier || 0);
+      const mods = listMods([...Object.entries(pf.mods || {}).map(([k, v]) => [LABEL[k] || k, v]), ["Stims", this.stimRollMod(this.unit(p.attackerId), p.attack)], ["Targeting Eye", this.eyeBonus(p)], ["Lucky 7's", luckySevens(A, run.sevens)]], check.modifier || 0);
       if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
       let difficulty = null;
       if (pf.targetNumber && (pf.kind === "grenade" || (pf.rocket && !pf.lockOn) || p.objectTarget)) difficulty = pf.targetNumber;
@@ -3768,9 +3845,9 @@ export class Combat {
     // Dodge: the To-Hit is the number to beat. The tie order (a PC beats an NPC, then the higher Attribute...) decides ties.
     const T = target.character;
     const def = this.defenseOf(p);
-    const check = checkTotal({ results: values, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p), corePenalty: this.rollPenalty(T, p.defense), discardHighest: this.dropsHighDie(target, p.targetPhase) });
+    const check = this.defenseCheck(p, values, run.sevens);
     const guard = this.guardBonus(target), sprint = this.sprinting(target, p.targetPhase) ? SPRINT.dodge : 0, prone = this.proneModifier(p);
-    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone], ["Stims", this.stimRollMod(target, p.defense)], ["Habits", SH.habitsDodge(target, p.attackerId)], ["Unobserved", FT.unobservedDodge(this, target, p)]], check.modifier || 0);
+    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone], ["Stims", this.stimRollMod(target, p.defense)], ["Habits", SH.habitsDodge(target, p.attackerId)], ["Unobserved", FT.unobservedDodge(this, target, p)], ["Lucky 7's", luckySevens(T, run.sevens)]], check.modifier || 0);
     if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
     const need = p.attack?.check?.total ?? 0;
     let coin = false;
@@ -4018,6 +4095,7 @@ export class Combat {
     // Checks: fuse matching dice (Die Fusion); dice at their max sprout bigger
     // dice (Dice Explosions!), which are thrown before the check resolves.
     // Brutal Fusion and Brutal Explosions do the same to a damage roll (a fused pair counts double).
+    let sevens = 0; // Lucky 7's
     if (!p.typedTotal && (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p))) { // (typed: the player worked it out)
       const run = this.checkRun(results);
       p.diceRun = run;
@@ -4037,6 +4115,7 @@ export class Combat {
         return true;
       }
       results = run.values;
+      sevens = run.sevens;
       // Shrapnel and Shatterpoint count the To-Hit's explosions and fusions.
       if (p.step === "attack-roll") {
         p.attackStats = { exploded: run.throws.slice(1).reduce((s, t) => s + t.results.length, 0), fused: run.fused.length };
@@ -4046,49 +4125,21 @@ export class Combat {
     // The rocket's explosion: one damage roll for everyone in the blast.
     if (p.blast && p.step === "damage-roll") return this.resolveBlast(p, results);
     if (p.step === "attack-roll") {
-      const check = this.attackCheck(A, p, results);
+      const check = this.attackCheck(A, p, results, sevens);
       p.attack = { ...p.attack, results, check };
       if (target && this.isShot(pf) && targetingEye(A)) { attacker.eyeShots ||= {}; attacker.eyeShots[target.id] = (attacker.eyeShots[target.id] || 0) + 1; }
       if (pf.kind === "gun" && !pf.rocket && !pf.mech) this.checkJam(attacker, check);
       if (attacker.action?.shared && !attacker.action.sharedAttack) attacker.action.sharedAttack = { ...p.attack };
       if (p.droneTarget || this.droneShieldBlock(attacker, target, p, pf)) return this.resolveDroneShot(attacker, p, pf, check); // Drone Shepherd (engine/drones.js): Shoot Drone, Drone Shield
       if (p.objectTarget) return this.resolveObjectAttack(attacker, p, pf, check); // Hit Object (engine/objectcombat.js)
-      // Signal Hunter: Predictive Model. The named enemy's first attack on them misses (no Dodge needed).
-      if (target && SH.predictedMiss(attacker, target)) {
-        const outcome = { winner: "defender", tieStep: null, critical: false, criticalFailure: false };
-        p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
-        p.outcome = outcome;
-        this.log(`${A.name} To-Hit ${check.total}: Predictive Model! ${target.character.name} saw it coming. It misses.`, { kind: "roll", unitId: A.id });
-        return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · predicted: a miss`);
-      }
-      // Suppressed (Ambush shot): someone whose Decision meter hasn't filled
-      // yet this fight never saw it coming: no Dodge.
-      if (pf.ambush && target && (!target.filledOnce || pf.ambushAlways) && !this.inMech(target)) {
-        const outcome = { winner: "attacker", tieStep: null, critical: false, criticalFailure: false };
-        p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
-        p.outcome = outcome;
-        this.log(`${A.name} To-Hit ${check.total}: Suppressed! ${target.character.name} hasn't seen the fight yet and can't Dodge.`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
-        return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · ambush: no Dodge`);
-      }
-      // Detain (Jason): anyone else attacking the pair attacks both, and
-      // neither can Dodge.
-      if (target && !pf.wrestle && pf.kind !== "grenade" && !pf.rocket && this.detainPair(target) && !this.detainPair(target).includes(attacker)) {
-        const outcome = { winner: "attacker", tieStep: null, critical: false, criticalFailure: false };
-        p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
-        p.outcome = outcome;
-        this.log(`${A.name} To-Hit ${check.total}: ${target.character.name} is caught in a Detain and can't Dodge.`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
-        return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · held: no Dodge`);
-      }
+      if (this.noDodge(attacker, target, p, pf, check)) return true;
       FT.returnToSender(this, attacker, p, pf); // Black Courier: Return to Sender (it lands on the thrower)
       if (pf.stickTo && p.returned) return this.stickyOutcome(attacker, attacker, p, pf, { winner: "attacker", tieStep: null, critical: false, criticalFailure: false }, "Return to Sender");
       // Grenade: no Dodge either. Where does it land?
       if (pf.kind === "grenade" && !pf.stickTo) return this.launchGrenade(attacker, p, check);
       // Rocket: no Dodge. Where does it land? (A Homing rocket's target may Dodge.)
       if (pf.rocket && !pf.lockOn) return pf.swarm ? BM.bmLaunchSwarm(this, attacker, p, check) /* Black Market weapons: Hornet Swarm */ : pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
-      // The Training Dummy (practice) "dodges" with a flat 6: no roll.
-      if (target && isDummy(target)) return this.resolveVsDummy(attacker, target, p, pf, check);
-      // A Mech can't Dodge: a fixed number instead.
-      if (target && this.inMech(target) && pf.kind !== "tackle") return this.resolveVsMech(attacker, target, p, pf, check);
+      if (this.fixedDefense(attacker, target, p, pf, check)) return true;
       // The defender is always prompted before their Dodge (they may spend Exertion).
       p.step = "defense-exertion";
       this.log(`${A.name} ${pf.kind === "tackle" || pf.wrestle ? pf.name : "To-Hit"} ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
@@ -4102,10 +4153,7 @@ export class Combat {
       const phase = p.targetPhase;
       const def = this.defenseOf(p);
       const prone = this.proneModifier(p);
-      const check = this.typedCheck(p, "defense-roll") || checkTotal({
-        results, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p),
-        corePenalty: this.rollPenalty(T, p.defense), discardHighest: this.dropsHighDie(target, phase),
-      });
+      const check = this.typedCheck(p, "defense-roll") || this.defenseCheck(p, results, sevens);
       p.defense = { ...p.defense, results, check };
       FT.spendUnobserved(this, target, p); // Ghost Eyes: Unobserved is spent on this Dodge
       const outcome = resolveOpposed(
@@ -4136,6 +4184,47 @@ export class Combat {
     return false;
   }
 
+  // Who gets no Dodge at all: a named enemy's first attack, an ambush, someone caught in a Detain. True when that settled it.
+  noDodge(attacker, target, p, pf, check) {
+    const A = attacker.character;
+    // Signal Hunter: Predictive Model. The named enemy's first attack on them misses (no Dodge needed).
+    if (target && SH.predictedMiss(attacker, target)) {
+      const outcome = { winner: "defender", tieStep: null, critical: false, criticalFailure: false };
+      p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
+      p.outcome = outcome;
+      this.log(`${A.name} To-Hit ${check.total}: Predictive Model! ${target.character.name} saw it coming. It misses.`, { kind: "roll", unitId: A.id });
+      return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · predicted: a miss`);
+    }
+    // Suppressed (Ambush shot): someone whose Decision meter hasn't filled
+    // yet this fight never saw it coming: no Dodge.
+    if (pf.ambush && target && (!target.filledOnce || pf.ambushAlways) && !this.inMech(target)) {
+      const outcome = { winner: "attacker", tieStep: null, critical: false, criticalFailure: false };
+      p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
+      p.outcome = outcome;
+      this.log(`${A.name} To-Hit ${check.total}: Suppressed! ${target.character.name} hasn't seen the fight yet and can't Dodge.`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
+      return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · ambush: no Dodge`);
+    }
+    // Detain (Jason): anyone else attacking the pair attacks both, and
+    // neither can Dodge.
+    if (target && !pf.wrestle && pf.kind !== "grenade" && !pf.rocket && this.detainPair(target) && !this.detainPair(target).includes(attacker)) {
+      const outcome = { winner: "attacker", tieStep: null, critical: false, criticalFailure: false };
+      p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
+      p.outcome = outcome;
+      this.log(`${A.name} To-Hit ${check.total}: ${target.character.name} is caught in a Detain and can't Dodge.`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
+      if (pf.kind === "tackle") return this.tackleOutcome(attacker, target, outcome, `ATK ${check.total} · held: no Dodge`);
+      return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · held: no Dodge`);
+    }
+    return false;
+  }
+  // A fixed number instead of a Dodge: the Training Dummy and Mechs.
+  fixedDefense(attacker, target, p, pf, check) {
+    // The Training Dummy (practice) "dodges" with a flat 6: no roll.
+    if (target && isDummy(target)) return this.resolveVsDummy(attacker, target, p, pf, check);
+    // A Mech can't Dodge: a fixed number instead.
+    if (target && this.inMech(target) && pf.kind !== "tackle") return this.resolveVsMech(attacker, target, p, pf, check);
+    return false;
+  }
+
   // A Mech can't Dodge (Jason): the To-Hit must reach 10 + the pilot's
   // Ordnance. Double it for a critical; half of it or less is a critical fail.
   resolveVsDummy(attacker, target, p, pf, check) {
@@ -4146,7 +4235,11 @@ export class Combat {
     p.outcome = outcome;
     const A = attacker.character;
     this.log(`${A.name} To-Hit ${total} vs Training Dummy ${need}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
-    return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${total} vs DUMMY ${need}`);
+    const vs = `ATK ${total} vs DUMMY ${need}`;
+    if (pf.kind === "tackle") return this.tackleOutcome(attacker, target, outcome, vs);
+    if (pf.kind === "disarm") return this.disarmOutcome(attacker, target, outcome, vs);
+    if (pf.kind === "detain") return this.detainOutcome(attacker, target, outcome, vs);
+    return this.afterOutcome(attacker, target, p, pf, outcome, vs);
   }
 
   resolveVsMech(attacker, target, p, pf, check) {
@@ -4170,16 +4263,13 @@ export class Combat {
     if (pf.called && outcome?.winner === "attacker" && !outcome.critical) { outcome.winner = "defender"; outcome.calledMiss = true; }
     // Unseen Movement: a hit on a hidden character's old spot deals no damage and shows where they really are.
     if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target);
-    p.markMult = outcome?.winner === "attacker" ? SH.takeMark(target) : 1;
-    if (outcome?.winner === "attacker") p.overwriteAmp = FT.takeOverwrite(attacker); // Overwrite (Ghost Eyes): spent by a hit
+    // A Called Shot uses no multipliers, so it leaves both ready (Jason, 2026-12-23: "They stay ready").
+    const spends = outcome?.winner === "attacker" && !pf.called;
+    p.markMult = spends ? SH.takeMark(target, attacker, this) : 1;
+    if (spends) p.overwriteAmp = FT.takeOverwrite(attacker); // Overwrite (Ghost Eyes): spent by a hit
     if (p.markMult > 1) this.log(`${target.character.name} was Marked: this hit deals ×${p.markMult}.`, { kind: "action", unitId: attacker.id });
-    // Luck Snowball: a critical hit (attacker) or a Dodge's critical (defender) gives +1 Reverence.
-    for (const [u, crit] of [[attacker, outcome?.critical], [target, outcome?.criticalFailure]]) {
-      if (crit && u?.character && luckSnowball(u.character)) {
-        this.log(`${u.character.name}: Luck Snowball, +1 Reverence.`, { kind: "action", unitId: u.id });
-        this.emit({ type: "reverence", unitId: u.id, left: u.character.reverence });
-      }
-    }
+    // Luck Snowball: a critical hit (attacker) or a Dodge's critical (defender).
+    this.snowball(attacker, outcome?.critical); this.snowball(target, outcome?.criticalFailure);
     if (pf.lockOn) return this.homingOutcome(attacker, target, p, pf, outcome, vs);
     if (pf.stickTo) return this.stickyOutcome(attacker, target, p, pf, outcome, vs);
     const A = attacker.character;
@@ -4435,7 +4525,7 @@ export class Combat {
   }
   pickUpBody(unit, bodyId) {
     const body = this.unit(bodyId);
-    if (!body?.defeated || body.carriedBy || !sameHex(this.hexOf(unit), this.hexOf(body)) || unit.defeated) {
+    if (!body?.defeated || !body.pos || body.carriedBy || !sameHex(this.hexOf(unit), this.hexOf(body)) || unit.defeated) {
       this.log(`${unit.character.name} can't pick them up any more.`, { kind: "warn", unitId: unit.id });
       return;
     }
@@ -4469,11 +4559,12 @@ export class Combat {
   }
   lootBody(unit, bodyId) {
     const body = this.unit(bodyId);
-    if (!body || !sameHex(this.hexOf(unit), this.hexOf(body))) { this.log(`${unit.character.name} can't reach them any more.`, { kind: "warn", unitId: unit.id }); return; }
+    if (!body?.pos || !sameHex(this.hexOf(unit), this.hexOf(body))) { this.log(`${unit.character.name} can't reach them any more.`, { kind: "warn", unitId: unit.id }); return; }
     const taken = [];
     for (const g of this.lootable(body)) {
       const item = (body.character.items || []).find((i) => i.uid === g.uid);
       if (!item || taken.includes(item)) continue;
+      noteGear(this, moveEntry(body, unit, item));
       body.hands = (body.hands || []).filter((u) => u !== item.uid);
       for (const s of Object.keys(body.character.worn || {})) if (body.character.worn[s] === item.uid) delete body.character.worn[s];
       if (body.deployedUid === item.uid) body.deployedUid = null;
@@ -4540,6 +4631,7 @@ export class Combat {
     };
   }
   disarmOutcome(attacker, target, outcome, vs) {
+    this.snowball(attacker, outcome?.critical); this.snowball(target, outcome?.criticalFailure);
     if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target); // Unseen Movement
     const p = this.state.pending;
     const A = attacker.character;
@@ -4559,6 +4651,7 @@ export class Combat {
   takeWeapon(attacker, target, uid) {
     const item = (target.character.items || []).find((i) => i.uid === uid);
     if (!item) return;
+    noteGear(this, moveEntry(target, attacker, item));
     target.hands = (target.hands || []).filter((u) => u !== uid);
     for (const s of Object.keys(target.character.worn || {})) if (target.character.worn[s] === uid) delete target.character.worn[s];
     if (target.deployedUid === uid) target.deployedUid = null;
@@ -4573,6 +4666,7 @@ export class Combat {
     this.emit({ type: "disarmed", attackerId: attacker.id, targetId: target.id, uid });
   }
   detainOutcome(attacker, target, outcome, vs) {
+    this.snowball(attacker, outcome?.critical); this.snowball(target, outcome?.criticalFailure);
     if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target); // Unseen Movement
     const p = this.state.pending;
     const A = attacker.character;
@@ -4635,6 +4729,7 @@ export class Combat {
     return { ok: true };
   }
   breakFreeOutcome(attacker, target, outcome, vs) {
+    this.snowball(attacker, outcome?.critical); this.snowball(target, outcome?.criticalFailure);
     const A = attacker.character;
     if (outcome.winner === "attacker") {
       this.log(`${A.name} breaks free!`, { kind: "hit", unitId: A.id, detail: [vs] });
@@ -4646,6 +4741,7 @@ export class Combat {
 
   // Interrupt and/or Stagger after a hit, in that order.
   tackleOutcome(attacker, target, outcome, vs) {
+    this.snowball(attacker, outcome?.critical); this.snowball(target, outcome?.criticalFailure);
     if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target); // Unseen Movement
     const p = this.state.pending;
     const A = attacker.character;
@@ -4671,6 +4767,7 @@ export class Combat {
   // the tackler goes down (and is interrupted) too.
   landTackle(attacker, target, critical) {
     this.emit({ type: "tackled", attackerId: attacker.id, targetId: target.id, critical });
+    if (target.detaining || target.detainedBy) this.endDetain(target, `${target.character.name} is knocked to the ground`);
     this.knockProne(target, { interrupt: true });
     if (critical) { this.afterAttack(attacker); return; }
     attacker.prone = true;
@@ -4771,12 +4868,20 @@ export class Combat {
       this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
       return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
     }
+    // The rest of a burst that hit an afterimage: those bullets were aimed at it.
+    if (target.imageOf != null && target.imageOf === this.attackKey(attacker, pf)) {
+      this.log(`${A.name} hits ${T.name}'s afterimage.`, { kind: "miss", unitId: target.id });
+      this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
+      return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
+    }
     // Afterimage (Ghost Eyes, Jason 2026-12-06): the first time they take damage each fight, it was an afterimage:
     // no damage, and they're on a random empty hex next to where they stood (if there is one).
     if (damage.applied > 0 && target.pos && !target.used?.afterimage && ownsAbility(T, "ge:afterimage")) {
       (target.used ||= {}).afterimage = true;
+      target.imageOf = this.attackKey(attacker, pf); // the rest of this attack goes through it too (Jason, 2026-12-23)
       const here = this.hexOf(target);
       if (target.action?.id === "move") this.stopMove(target.id);
+      if (target.detaining) this.endDetain(target, `${T.name} was never there`); // they step away from the one they hold
       const around = neighbors(this.board, here);
       const free = this.freeNeighbor(target, here, around[Math.floor(this.rng() * around.length)]);
       if (free && !this.inMech(target) && !target.detainedBy && !target.carriedBy) { target.pos = hexCenter(this.board, free); this.layoutHex(free); this.layoutHex(here); }
@@ -4853,6 +4958,7 @@ export class Combat {
     if (!item) return;
     delete item.thrown;
     if (owner !== unit) {
+      noteGear(this, moveEntry(owner, unit, item));
       owner.character.items = owner.character.items.filter((i) => i !== item);
       (unit.character.items ||= []).push(item);
     }
@@ -4907,6 +5013,7 @@ export class Combat {
     const need = pf.targetNumber;
     const margin = check.total - need;
     const critical = check.total >= need * 2;
+    this.snowball(attacker, critical);
     const steps = p.returned ? 0 : margin >= 0 ? 0 : -margin >= ROCKET_RULES.driftFarMiss ? 2 : 1; // Return to Sender: exactly on the thrower
     let hex = { ...p.targetHex };
     for (let i = 0; i < steps; i += 1) {
@@ -4951,6 +5058,7 @@ export class Combat {
     const need = pf.targetNumber;
     const hit = Boolean(p.returned) || check.total >= need; // Return to Sender: right on the thrower
     const critical = check.total >= need * 2;
+    this.snowball(attacker, critical);
     let center = { ...p.targetHex };
     if (!hit) center = this.pickHex(this.hexesWithin(center, w.missShift[0], w.missShift[1]), center);
     this.log(`${A.name} To-Hit ${check.total} vs ${need}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
@@ -5086,6 +5194,7 @@ export class Combat {
     let dx = unit.pos.x - from.x;
     let dy = unit.pos.y - from.y;
     let len = Math.hypot(dx, dy);
+    if (len < 1e-6 && !attacker?.pos) { dx = 1; dy = 0; len = 1; } // whoever threw it has left the fight
     if (len < 1e-6) { dx = from.x - attacker.pos.x; dy = from.y - attacker.pos.y; len = Math.hypot(dx, dy) || 1; }
     const stride = SQRT3 * this.board.radius;
     const start = { ...unit.pos };
@@ -5172,6 +5281,7 @@ export class Combat {
       if (doseCosts(r.rule, unit.doses[key])) cost = loseRating(c, this.rng);
     }
     this.log(r.counterfeit ? `${c.name}'s ${a.name} was counterfeit: nothing happens!` : `${c.name} uses the ${a.name}: ${r.text}`, { kind: r.counterfeit ? "warn" : "action", unitId: unit.id });
+    noteGear(this, { kind: "use", unitId: unit.id, use: r.use, cost });
     if (cost) this.log(`Too many doses of ${a.name}: ${c.name}'s ${cost} Rating drops by 1, for good.`, { kind: "warn", unitId: unit.id });
     this.emit({ type: "item-used", unitId: unit.id, targetId: target?.id || null, name: a.name, text: r.text, kind: r.rule.kind, counterfeit: Boolean(r.counterfeit), cost, use: r.use });
     BM.bmItemUsed(this, unit, r); // Black Market weapons: a Widowmaker Mine is set
@@ -5186,6 +5296,36 @@ export class Combat {
     this.log(`${unit.character.name} is back up!`, { kind: "action", unitId: unit.id });
     this.emit({ type: "revive", unitId: unit.id });
     this.updateVictory();
+  }
+  // The GM Menu's HP tools in a fight: "heal" (amount, Infinity = full, Exertion too), "revive" (1 HP) or "kill".
+  // Returns the HP healed.
+  gmHp(unitId, op, amount = 0) {
+    const unit = this.unit(unitId), c = unit?.character;
+    if (!c || c.deceased) return 0;
+    if (op === "kill") {
+      c.deceased = true; // (so no Lazarus and no death save)
+      c.hp.core = Math.min(0, c.hp.core);
+      if (!unit.defeated) this.defeat(unit);
+      this.clearDeathSave(unit);
+      this.die(unit, "instant");
+      return 0;
+    }
+    let healed = 0;
+    if (op === "revive") {
+      if (c.hp.core > 0) return 0;
+      c.hp = { stability: Math.max(0, c.hp.stability), core: 1 };
+      healed = 1;
+    } else {
+      const left = amount === Infinity ? 999 : Math.max(0, Math.floor(Number(amount) || 0));
+      const core = Math.min(left, CONFIG.coreMarks - c.hp.core), stability = Math.min(left - core, CONFIG.stabilityMarks - c.hp.stability);
+      c.hp = { core: c.hp.core + core, stability: c.hp.stability + stability };
+      healed = core + stability;
+      if (amount === Infinity) c.exertion.current = c.exertion.max = exertionMax(c);
+    }
+    if (healed) this.log(`The GM heals ${c.name}: +${healed} HP.`, { kind: "action", unitId });
+    if (unit.defeated && c.hp.core > 0) this.revive(unit);
+    this.emit({ type: "healed", unitId, amount: healed });
+    return healed;
   }
   // Lazarus / Lazarus Fusion: the first time you go down, you're back up with
   // full Stability and Core. Lazarus first, Fusion last (Jason, 2026-12-06).
@@ -5221,7 +5361,7 @@ export class Combat {
   // Area damage (blasts, Shockwaves, Special Delivery) gets the same multipliers as an attack (Jason, 2026-12-08):
   // Redline, and a Mark on the one hit (it's spent). Not Kill Window (attacks only, 2026-12-07).
   splashMults(attacker, target) {
-    const mark = SH.takeMark(target);
+    const mark = SH.takeMark(target, attacker, this);
     if (mark > 1) this.log(`${target.character.name} was Marked: this hit deals ×${mark}.`, { kind: "action", unitId: attacker.id });
     return { ...this.redline(attacker), ...(mark > 1 ? { mark } : {}) };
   }
@@ -5239,7 +5379,8 @@ export class Combat {
     this.dropGrenade(unit);
     unit.defeated = true;
     unit.phase = "defeated";
-    unit.action = null;
+    // Their own attack of this same instant still lands (simultaneous): it stays the attack it was until then.
+    if (!this.state.resolutions.some((r) => r.attackerId === unit.id)) unit.action = null;
     unit.ready = false;
     unit.awaitingResolution = false;
     unit.hold = null;
@@ -5321,7 +5462,8 @@ export class Combat {
       this.log(`${attacker.character.name} is left prone by the ${WEAPONS[a.weapon].name}.`, { kind: "move", unitId: attacker.id });
       this.emit({ type: "prone", unitId: attacker.id, prone: true });
     }
-    if (interrupted) { this.state.queue = this.state.queue.filter((id) => id !== attacker.id); this.toDecision(attacker, 0); }
+    if (attacker.defeated) attacker.action = null;
+    else if (interrupted) { this.state.queue = this.state.queue.filter((id) => id !== attacker.id); this.toDecision(attacker, 0); }
     if (this.state.pending?.type === "resolution") this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });
     this.moveFinishedToRecovery();
@@ -5385,7 +5527,31 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, planSwitch: false, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0, unseen: null };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, planSwitch: false, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0, unseen: null, imageOf: null,
+    // Holds, carried bodies, and what the Abilities keep for one fight.
+    detaining: null, detainedBy: null, carrying: null, carriedBy: null, asleep: false, empUntil: 0, mark: null, predicted: null, openingArmed: false, overwriteAmp: null, attackedBy: {}, taggedBy: null, counterReady: false, turnPaid: false };
+}
+
+// The state of each piece of gear at the start of the fight, and what was worn where (Reset Combat puts it back).
+const GEAR_STATE = ["jammed", "broken", "fired", "grape", "charges"];
+function gearSnapshot(c) {
+  const items = {};
+  for (const i of c.items || []) if (i.uid) items[i.uid] = JSON.parse(JSON.stringify({ points: i.points || null, ...Object.fromEntries(GEAR_STATE.filter((k) => i[k] !== undefined).map((k) => [k, i[k]])) }));
+  return { items, worn: { ...(c.worn || {}) } };
+}
+function restoreGear(c, start) {
+  if (!start) return;
+  for (const i of c.items || []) {
+    const was = i.uid && start.items[i.uid];
+    if (!was) continue;
+    if (was.points) i.points = JSON.parse(JSON.stringify(was.points));
+    for (const k of GEAR_STATE) if (was[k] !== undefined) i[k] = was[k]; else delete i[k];
+  }
+  // Worn as at the start; anything bought since keeps its place if that's free.
+  const have = new Set((c.items || []).map((i) => i.uid));
+  const worn = Object.fromEntries(Object.entries(start.worn).filter(([, uid]) => have.has(uid)));
+  for (const [slot, uid] of Object.entries(c.worn || {})) if (!start.items[uid] && have.has(uid) && !worn[slot]) worn[slot] = uid;
+  if (c.worn || Object.keys(worn).length) c.worn = worn;
 }
 
 function phaseSeconds(timing) {

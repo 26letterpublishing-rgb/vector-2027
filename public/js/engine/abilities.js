@@ -648,11 +648,12 @@ export const QUICK_CHANGE_SECONDS = 5;
 export const ADRENALINE_EXERTION = 2;
 
 // Practice Roll: what a check's Reverence reroll costs this character now.
-// Chaos Engineer bonuses on a check (Jason, 2026-12-05): Lucky 7's, +2 for each die showing 7 on a Skill check;
-// Agent of Chaos, outside fights, +1 per 20% of Vector Score (up to +8).
-export function checkBonus(character, results = [], { skill = true, inFight = false } = {}) {
-  let bonus = 0;
-  if (skill && ownsAbility(character, "ce:lucky-sevens")) bonus += 2 * results.filter((v) => v === 7).length;
+// Chaos Engineer bonuses on a check: Lucky 7's, +2 for each 7 rolled on any check, in fights too, never damage (Jason,
+// 2026-12-23: "Each 7 rolled should count. It should work for all checks"; a 7 that fused still counts, so pass the
+// run's `sevens`); Agent of Chaos, outside fights, +1 per 20% of Vector Score (up to +8).
+export const luckySevens = (character, sevens) => (ownsAbility(character, "ce:lucky-sevens") ? 2 * (sevens || 0) : 0);
+export function checkBonus(character, results = [], { inFight = false, sevens = results.filter((v) => v === 7).length } = {}) {
+  let bonus = luckySevens(character, sevens);
   if (!inFight && ownsAbility(character, "ce:agent-of-chaos")) bonus += Math.min(8, Math.floor((Number(character?.network?.vectorScore) || 0) / 20));
   return bonus;
 }
@@ -1108,7 +1109,7 @@ export function brutalOf(character) {
 }
 export const brutalName = (b) => (b?.fuse && b?.explode ? "Brutal Fusion and Brutal Explosions" : b?.fuse ? "Brutal Fusion" : "Brutal Explosions");
 export function newDiceRun(sides, owners, opts = {}) {
-  return { values: [], loose: [], throws: [], fused: [], damage: Boolean(opts.damage), brutal: opts.brutal || null, ...(opts.exertion ? { exertion: opts.exertion } : {}), pending: { sides: [...sides], owners: [...owners] } };
+  return { values: [], loose: [], throws: [], fused: [], sevens: 0, damage: Boolean(opts.damage), brutal: opts.brutal || null, ...(opts.exertion ? { exertion: opts.exertion } : {}), pending: { sides: [...sides], owners: [...owners] } };
 }
 const runFuses = (run, character, attr) => (run.damage ? Boolean(run.brutal?.fuse) : Boolean(attr) && hasAbility(character, "fusion", attr));
 const runExplodes = (run, character, attr) => (run.damage ? Boolean(run.brutal?.explode) : Boolean(attr) && hasAbility(character, "explode", attr));
@@ -1168,6 +1169,7 @@ export function addThrow(run, character, results) {
     }
   });
   run.throws.push({ sides: [...sides], results: [...results] });
+  run.sevens = (run.sevens || 0) + results.filter((v) => v === 7).length; // Lucky 7's
   run.values = [...run.fused.map((f) => f.value), ...run.loose.map((d) => d.value)];
   run.pending = next.sides.length ? next : null;
   return run;

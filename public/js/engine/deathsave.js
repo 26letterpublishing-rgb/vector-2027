@@ -20,7 +20,7 @@
 import { rollingDice, skillLevel, gunTiming, corePenalty } from "./rules.js";
 import { checkTotal, checkVerdict } from "./dice.js";
 import { sameHex } from "./hexgrid.js";
-import { ownsAbility, replayRun } from "./abilities.js";
+import { ownsAbility, replayRun, checkBonus } from "./abilities.js";
 
 export const DEATH_SAVE = { difficulty: 10, waitSeconds: 20, longWaitSeconds: 60, minSeconds: 1, skillTimes: 2, pulse: 5 };
 export const FIRST_AID = {
@@ -41,8 +41,8 @@ export function deathSaveWait(c) {
   return Math.max(DEATH_SAVE.minSeconds, base - rolled(c));
 }
 export const deathSaveDice = (c) => rollingDice(c, "WIL");
-export function deathSaveTotal(c, results) {
-  return checkTotal({ results, skill: skillLevel(c, "Resist Death") * DEATH_SAVE.skillTimes }).total;
+export function deathSaveTotal(c, results, sevens = undefined) {
+  return checkTotal({ results, skill: skillLevel(c, "Resist Death") * DEATH_SAVE.skillTimes, modifier: checkBonus(c, results, { inFight: true, sevens }) }).total;
 }
 
 // The dice as thrown: one throw [5, 3], or several when dice exploded [[6, 3], [4]]. Die Fusion and Dice Explosions! of
@@ -144,8 +144,9 @@ export const deathSaveMethods = {
     const run = replay(unit.character, "INT", spec.sides, results);
     if (!run) return { ok: false, error: "Those dice don't match the roll." };
     const target = this.unit(spec.targetId);
-    const { total } = checkTotal({ results: run.values, skill: spec.medical, modifier: spec.modifier, corePenalty: spec.corePenalty });
+    const { total } = checkTotal({ results: run.values, skill: spec.medical, modifier: spec.modifier + checkBonus(unit.character, run.values, { inFight: true, sevens: run.sevens }), corePenalty: spec.corePenalty });
     const v = checkVerdict(total, spec.difficulty);
+    this.snowball(unit, v.critical === "success");
     const change = v.critical === "success" ? FIRST_AID.critical : v.critical === "fail" ? FIRST_AID.criticalFail : v.success ? FIRST_AID.success : 0;
     target.deathSave.aid = (target.deathSave.aid || 0) + change;
     unit.firstAid = null;
@@ -169,7 +170,7 @@ export const deathSaveMethods = {
     const run = replay(unit.character, "WIL", spec.sides, results);
     if (!run) return { ok: false, error: "Those dice don't match the roll." };
     const c = unit.character;
-    const total = deathSaveTotal(c, run.values);
+    const total = deathSaveTotal(c, run.values, run.sevens);
     c.deathSaves = rolled(c) + 1;
     unit.deathSave = null;
     const ok = total >= spec.difficulty;

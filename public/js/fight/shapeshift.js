@@ -9,6 +9,7 @@ import { SPRITES } from "../ui/sprites.js";
 import { escapeHtml } from "../ui/history.js";
 import { openModal, showNotice } from "../ui/playerui.js";
 import { ENCOUNTER, app, combat, guest, host, lobbyClient, playerViewOf, readRoster, writeRoster } from "../main.js";
+import { rosterFor } from "./partysync.js";
 import { fightingUnit } from "./equipment.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
 
@@ -76,7 +77,7 @@ export function shapeshiftEvent(event) {
   if (guest || !ENCOUNTER || !host) return;
   const pid = (ENCOUNTER.seats || {})[event.unitId];
   const roster = pid ? readRoster() : null;
-  const rc = roster?.[pid];
+  const rc = roster && rosterFor(roster, event.unitId);
   const unit = combat.unit(event.unitId);
   if (!rc || !unit) return;
   rc.sprite = unit.character.sprite;

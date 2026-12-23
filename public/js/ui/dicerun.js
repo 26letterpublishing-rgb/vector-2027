@@ -11,6 +11,7 @@ export function diceRun(c, attr, pool) {
     dice: () => run.pending?.sides || null,
     take: (results) => { addThrow(run, c, results); },
     values: () => run.values,
+    sevens: () => run.sevens, // Lucky 7's: every 7 thrown, fused ones too
     throws: () => run.throws.map((t) => t.results),
     // What sprouted, and the pool it joins; null on the first throw
     note: () => (run.throws.length ? `Dice Explosion! ${diceLabel(run.pending.sides)} joins ${run.values.join(", ")}` : null),

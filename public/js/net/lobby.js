@@ -14,6 +14,7 @@
 import { addAward, ballsFor, recentOffers, rememberReroll, rollOffer } from "../engine/milestoneoffers.js";
 import { giveAttributeAwards } from "../engine/attrawards.js";
 import { timeoutSignal, watchStream } from "./watchdog.js";
+import { keepForPlayer, playerGot, unconfirmed, firstTime, outboxKey } from "./outbox.js"; // messages and cards a phone missed
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
 import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
@@ -38,6 +39,8 @@ const inboxKey = (code) => `vector.inbox.${code}`;
 const bdayKey = (code) => `vector.bdays.${code}`; // birthday notes already sent: "year:birthdayPid:toPid"
 export const birthdayNote = (name) => `Today is ${name}'s birthday.`;
 const netKey = (code) => `vector.netroom.${code}`;
+const checksKey = (code) => `vector.checks.${code}`; // checks sent out, and the last results
+const CHECKS_KEPT = 30, CHECK_WAITS = 12 * 3600e3; // *a check nobody rolled is forgotten after 12 hours
 const loreRoomKey = (code) => `vector.lore.${code}`; // Lore Videos
 import { cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
 import { inboxEntry, cleanInbox, addToInbox, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
@@ -611,6 +614,7 @@ export class LobbyHost {
   rest(hours) {
     const lines = [];
     for (const [pid, c] of Object.entries(this.characters)) {
+      if (c.deceased) continue; // the dead don't rest (Jason, 2026-12-23: "Skip dead characters")
       const got = applyRest(c, hours);
       rechargeItems(c);
       const fixed = repairDrones(c); // Drone Shepherd: destroyed Drones are repaired at the next rest
@@ -698,7 +702,7 @@ export class LobbyHost {
     this.inbox = this.inbox.map((e) => ({ ...e, unread: false }));
     this.onChange();
   }
-  clearInbox() { this.inbox = this.inbox.filter((e) => e.request?.status === "pending" || ["schedule", "receive"].includes(e.drop?.stage)); this.onChange(); }
+  clearInbox() { this.inbox = this.inbox.filter((e) => e.request?.status === "pending" || ["schedule", "receive"].includes(e.drop?.stage) || (e.net?.kind === "chain" && !e.net.done)); this.onChange(); }
   nameOf(pid) { return this.characters[pid]?.name || this.players.find((p) => p.id === pid)?.name || "Player"; }
 
   // Approve or deny a player's request.
@@ -745,7 +749,7 @@ export class LobbyHost {
   netEvent(e) {
     const name = this.nameOf(e.pid);
     if (e.type === "chain-broken") {
-      this.toInbox({ kind: "network", from: "network", fromName: "The Network", to: "gm", toName: "GM", text: `A chain of events broke: "${e.task.teaser}" (${name}) was ${e.task.status === "taken" ? "claimed by someone else" : e.task.status === "expired" ? "not finished in time" : "abandoned"}.`, net: { kind: "chain", chainId: e.task.chain.id, step: e.task.chain.step, pid: e.pid } });
+      this.toInbox({ kind: "network", from: "network", fromName: "The Network", to: "gm", toName: "GM", text: `A chain of events broke: "${e.task.teaser}" (${name}) was ${e.task.status === "taken" ? "claimed by someone else" : e.task.status === "expired" ? "not finished in time" : e.task.status === "dismissed" ? "dismissed" : e.task.status === "gone" ? "lost with their old character" : "abandoned"}.`, net: { kind: "chain", chainId: e.task.chain.id, step: e.task.chain.step, pid: e.pid } });
     } else if (e.type === "timeout") {
       // Time ran out on a claimed task: OBJECTIVE FAILED (ui/netachievement.js; Jason, 2026-12-16).
       this.send({ type: "message", from: "network", text: `Objective failed: "${e.task.teaser}". Time ran out.`, net: netResult("fail", e.task, "Time ran out") }, e.pid);
@@ -757,6 +761,14 @@ export class LobbyHost {
       this.toInbox({ kind: "network", from: "network", fromName: "The Network", to: "gm", toName: "GM", text: `${name}'s request failed as planned: "${e.request.text}". ${e.refund} Karma went back to them.` });
     }
   }
+  // A chain's step that nobody can do any more: the GM is asked what happens next.
+  chainLost(pid, t, status) {
+    if (!t?.chain || !["open", "claimed", "waiting"].includes(t.status)) return;
+    if (!this.net.chains?.[t.chain.id]?.open) return;
+    const step = (x) => x.chain?.id === t.chain.id && x.chain.step === t.chain.step && ["open", "claimed", "waiting"].includes(x.status);
+    if (Object.values(this.characters).some((c) => (c?.netTasks || []).some((x) => x !== t && step(x)))) return; // someone else still has it
+    this.netEvent({ type: "chain-broken", pid, task: { ...t, status } });
+  }
   netSaved() { this.saveNet(); this.save(); this.broadcast(); this.onChange(); }
 
   // A player's tap: claim, dismiss, abandon, done (answer), request (text, karma), price (pay true/false).
@@ -766,7 +778,11 @@ export class LobbyHost {
     const now = this.clockNow;
     let error = "";
     if (m.op === "claim") error = claimTask(c, String(m.id), this.characters, now);
-    else if (m.op === "dismiss") error = dismissTask(c, String(m.id));
+    else if (m.op === "dismiss") {
+      const t = (c.netTasks || []).find((x) => x.id === String(m.id));
+      error = dismissTask(c, String(m.id));
+      if (!error) this.chainLost(playerId, t, "dismissed");
+    }
     else if (m.op === "abandon") {
       const t = abandonTask(c, String(m.id));
       if (!t) error = "That task isn't yours.";
@@ -794,7 +810,7 @@ export class LobbyHost {
     this.streamEvent("cards", pid, { what: "achievement", karma: done.task.karma }); // never the task's words
     return `+${done.task.karma} Karma.`;
   }
-  netReject(pid, taskId) { rejectTask(this.characters[pid], taskId); this.netSaved(); return ""; }
+  netReject(pid, taskId) { rejectTask(this.characters[pid], taskId, this.clockNow); this.netSaved(); return ""; }
 
   // ---- the GM's side ----
   setNetWords(words) { this.net.words = cleanWords(words); this.saveNet(); this.onChange(); return wordsReady(this.net.words); }
@@ -958,7 +974,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -1264,6 +1280,7 @@ export class LobbyHost {
   }
 
   fromPlayer(playerId, message) {
+    if (this.embedded) this.loadRoster(); // the fight page writes the party too: never save an older copy over it
     // A change the phone made while it couldn't reach this computer (or one it's sending again): applied once,
     // then confirmed with the character as it is now (net/held.js).
     if (message.heldId) {
@@ -1274,6 +1291,7 @@ export class LobbyHost {
       this.send({ type: "held-ack", id, character: c ? this.playerView(c) : null }, playerId);
       return;
     }
+    if (message.type === "got") return playerGot(this.code, playerId, String(message.mid || ""));
     if (message.type === "check-result") return this.checkResult(playerId, message);
     if (message.type === "lore-seen") {
       const lore = this.lore, n = Math.min(lore.due, Math.floor(Number(message.n) || 0));
@@ -1493,6 +1511,7 @@ export class LobbyHost {
     if (keepNetwork && before?.network) character.network = before.network;
     if (before?.pendingMilestones) character.pendingMilestones = before.pendingMilestones;
     this.characters[playerId] = character;
+    for (const t of before?.netTasks || []) this.chainLost(playerId, t, "gone");
     this.save();
     this.broadcast();
     this.onChange();
@@ -1517,7 +1536,9 @@ export class LobbyHost {
 
   // GM tool: let this player make a new character (deletes the current one).
   deleteCharacter(playerId) {
+    const before = this.characters[playerId];
     delete this.characters[playerId];
+    for (const t of before?.netTasks || []) this.chainLost(playerId, t, "gone");
     this.save();
     this.broadcast();
     this.onChange();
@@ -1525,9 +1546,19 @@ export class LobbyHost {
 
   // ---- The GM's HP tools on the Party tab (playtest, 2026-12-04) ----
   // Heal: Core ✕ first, then Stability ○ (like a rest); amount Infinity = full.
+  // During a fight (the GM Menu over it) the fighter on the map is the one that changes: the fight page does it and
+  // answers with { amount, bars }, or null when they aren't in the fight.
+  inTheFight(playerId, op, amount) { return (this.embedded && this.fightHp?.(playerId, op, amount)) || null; }
   heal(playerId, amount) {
     const c = this.characters[playerId];
     if (!c || c.deceased) return;
+    const fought = this.inTheFight(playerId, "heal", amount);
+    if (fought) {
+      const card = { kind: "Heal", amount: fought.amount, text: amount === Infinity ? "full" : "", bars: fought.bars };
+      this.send({ type: "gift", ...card }, playerId);
+      this.streamEvent("cards", playerId, { what: "gift", ...card });
+      return;
+    }
     let left = amount === Infinity ? Infinity : Math.max(0, Math.floor(Number(amount) || 0));
     if (!left) return;
     const core = Math.min(left, CONFIG.coreMarks - c.hp.core);
@@ -1544,8 +1575,11 @@ export class LobbyHost {
   // A character at 0 HP or less: back on their feet at 1 HP (one Core ✕).
   reviveOne(playerId) {
     const c = this.characters[playerId];
-    if (!c || c.deceased || c.hp.core > 0) return;
-    c.hp = { stability: Math.max(0, c.hp.stability), core: 1 };
+    if (!c || c.deceased) return;
+    if (!this.inTheFight(playerId, "revive")) {
+      if (c.hp.core > 0) return;
+      c.hp = { stability: Math.max(0, c.hp.stability), core: 1 };
+    }
     this.send({ type: "gift", kind: "Revive", amount: 1, text: "" }, playerId);
     this.streamEvent("cards", playerId, { what: "gift", kind: "Revive", amount: 1 });
     this.save(); this.broadcast(); this.onChange();
@@ -1555,6 +1589,7 @@ export class LobbyHost {
   killForever(playerId) {
     const c = this.characters[playerId];
     if (!c || c.deceased) return;
+    this.inTheFight(playerId, "kill");
     c.deceased = true;
     this.save(); this.broadcast(); this.onChange();
   }
@@ -1576,13 +1611,31 @@ export class LobbyHost {
   // A check sent while the phone was away was lost, and the GM saw "rolling…" for good: send it again when it's back.
   // (The phone shows each check once.)
   resendChecks(playerId) {
+    for (const message of unconfirmed(this.code, playerId)) post(`/api/room/${this.code}/to-players`, { token: this.token, to: playerId, message }).catch(() => {});
     for (const k of [...(this.checks || [])].reverse()) if (k.playerId === playerId && k.status === "waiting" && k.sentCheck) this.send({ type: "check", check: k.sentCheck }, playerId);
+  }
+  // The checks out and the last results, kept with the room (a reload of the GM's page, or a fight starting or ending,
+  // used to lose the ones still waiting, and the player's roll with them).
+  get checks() {
+    if (!this._checks || this._checksCode !== this.code) {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(checksKey(this.code)) || "[]"); } catch { /* damaged: none */ }
+      this._checks = (Array.isArray(list) ? list : []).filter((k) => k?.id && (k.status !== "waiting" || Date.now() - (k.sentAt || 0) < CHECK_WAITS));
+      this._checksCode = this.code;
+    }
+    return this._checks;
+  }
+  set checks(list) { this._checks = list; this._checksCode = this.code; this.saveChecks(); }
+  saveChecks() {
+    // Every one still waiting stays, however many; of the finished ones, the newest.
+    const done = this._checks.filter((k) => k.status !== "waiting").slice(0, CHECKS_KEPT);
+    this._checks = this._checks.filter((k) => k.status === "waiting" || done.includes(k));
+    try { localStorage.setItem(checksKey(this.code), JSON.stringify(this._checks)); } catch { /* storage full or blocked */ }
   }
   sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null, self = false, insight = null, secondOf = null }) {
     if (![...ATTRIBUTES, "NUL"].includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
     // Null (Ghost Eyes): only characters with Ghost Eyes have it; nobody else is asked.
     const list = this.targets(to).filter((pid) => attr !== "NUL" || this.characters[pid]?.attributes?.NUL);
-    this.checks ||= [];
     const outgoing = [];
     for (const pid of list) {
       const c = this.characters[pid];
@@ -1595,7 +1648,7 @@ export class LobbyHost {
       this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), sentCheck: check, ...(keywordId ? { keywordId } : {}), ...(insight ? { insight } : {}), ...(secondOf ? { secondOf } : {}) });
       outgoing.push([check, pid]);
     }
-    this.checks = this.checks.slice(0, 30);
+    this.saveChecks();
     this.save();
     // The updated sheet (a revealed Attribute) goes first, then the check.
     this.broadcast();
@@ -1604,7 +1657,7 @@ export class LobbyHost {
     return list.length;
   }
 
-  checkResult(playerId, { id, results, throws, total, coin, tricks, invert, extra, exertion }) {
+  checkResult(playerId, { id, results, throws, total, coin, tricks, invert, extra, exertion, inFight }) {
     const entry = this.checks?.find((c) => c.id === id && c.playerId === playerId && c.status === "waiting");
     const character = this.characters[playerId];
     if (!entry || !character) return;
@@ -1655,7 +1708,7 @@ export class LobbyHost {
     if (run) results = run.values;
     else if (Array.isArray(results) && results.length && results.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) entry.unchecked = true;
     else return;
-    const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: spent ? 0 : corePenalty(character), modifier: entry.unchecked ? 0 : checkBonus(character, results, { skill: Boolean(entry.skill) }) });
+    const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: spent ? Math.min(0, corePenalty(character)) : corePenalty(character), modifier: entry.unchecked ? 0 : checkBonus(character, results, { sevens: run?.sevens, inFight: Boolean(inFight) }) });
     // Dice tricks (engine/dicetricks.js): count Weighted Dice / Probability Bend / Lucky Glitch; Inverted Outcome flips a critical.
     const dt = tricks?.length || invert ? hostCheckTricks(character, { ...entry, pool }, { tricks, invert, throws }, check.total, this.bmRoom.session) : null;
     if (dt?.unchecked) entry.unchecked = true;
@@ -1681,7 +1734,7 @@ export class LobbyHost {
       const run = newDiceRun(pool, owners);
       for (const values of throws) { if (!run.pending) break; rolls.push({ sides: [...run.pending.sides], values: [...values] }); addThrow(run, character, values); }
     }
-    const core = character && !spent ? corePenalty(character) : 0, skill = entry.skill && character ? skillForRolls(character, entry.skill) : 0;
+    const core = character ? (spent ? Math.min(0, corePenalty(character)) : corePenalty(character)) : 0, skill = entry.skill && character ? skillForRolls(character, entry.skill) : 0;
     const other = check ? entry.total - (check.kept || []).reduce((a, b) => a + b, 0) - skill + core : 0; // Lucky 7's, dice tricks…
     const kind = entry.critical === "success" ? "crit-win" : entry.critical === "fail" ? "crit-lose" : entry.success == null ? null : entry.success ? "win" : "lose";
     this.streamEvent(entry.self ? "self" : "checks", playerId, {
@@ -1692,6 +1745,7 @@ export class LobbyHost {
 
   // A check is in: the self-check's inbox note, a Keyword's reward.
   afterCheck(playerId, entry, character) {
+    this.saveChecks();
     offerInverts(this, playerId, entry); // Inverted Outcome (Chaos Engineer): other players may turn a critical round
     // Insight on a Black Market dealer: it moves their cheat chance; the GM's inbox notes it (Jason, 2026-12-06).
     if (entry.insight) {
@@ -1843,6 +1897,7 @@ export class LobbyHost {
   }
 
   send(message, to) {
+    message = keepForPlayer(this.code, to, message);
     return post(`/api/room/${this.code}/to-players`, { token: this.token, to, message }).catch(() => {});
   }
 
@@ -2057,8 +2112,18 @@ export class LobbyGuest {
     // The GM's computer sends our character with shop news (also mid-fight,
     // when the lobby itself is quiet).
     if (msg.type === "held-ack") return this.heldAck(msg);
+    // A message or card: tell the GM's computer it's here, and show it once (net/outbox.js).
+    if (msg.mid) {
+      post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "got", mid: msg.mid } }).catch(() => {});
+      if (!firstTime(this.code, this.playerId, msg.mid)) return;
+    }
     // (While changes are held, this phone's copy of the character is the newest: it waits for the confirmations.)
-    if (msg.character && !this.held.length && ["delivered", "order-placed", "prime-done", "shop-update"].includes(msg.type)) this.characters[this.playerId] = msg.character;
+    if (msg.character && !this.held.length && ["delivered", "order-placed", "prime-done", "shop-update"].includes(msg.type)) {
+      // Sent by the fight page, it lacks what only the GM's lobby works out (the Black Market...): keep what we have.
+      const had = this.character;
+      if (had) for (const k of GM_DECIDES) if (!(k in msg.character) && k in had) msg.character[k] = had[k];
+      this.characters[this.playerId] = msg.character;
+    }
     if (msg.type === "clock") return;
     if (msg.type === "prime-done") return this.handlers.onPrimeDone?.(msg);
     if (msg.type === "shop-update") return this.handlers.onShopUpdate?.(msg);
@@ -2332,7 +2397,7 @@ export class LobbyGuest {
   // total: a result the player worked out by hand (physical dice).
   sendCheckResult(id, results, throws = null, total = null, extra = {}) {
     // Kept and sent again until the GM's computer has it (it used to be lost: the GM saw "rolling…" for good).
-    return this.sendLater( { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.invert ? { invert: true } : {}), ...(extra?.extra ? { extra: true } : {}), ...(extra?.exertion ? { exertion: extra.exertion } : {}) }, { fail: (text) => this.handlers.onError?.(text) });
+    return this.sendLater( { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.inFight ? { inFight: true } : {}), ...(extra?.invert ? { invert: true } : {}), ...(extra?.extra ? { extra: true } : {}), ...(extra?.exertion ? { exertion: extra.exertion } : {}) }, { fail: (text) => this.handlers.onError?.(text) });
   }
 }
 

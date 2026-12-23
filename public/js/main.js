@@ -9,7 +9,7 @@ import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
 import { loadClock, saveClock, clockMs, clockView, followFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
-import { mergeMassUses } from "./engine/chaostricks.js"; // Critical Mass: uses this session
+import { COUPON_DISCOUNT } from "./engine/itemuse.js"; // the Coupon Exploit
 import { aftermarketRolls } from "./engine/aftermarket.js"; // Black Courier: Aftermarket
 import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
@@ -89,6 +89,8 @@ import { renderSheet, sheetUnit } from "./fight/sheet.js";
 import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment, itemUsed, killAgentAlarm } from "./fight/equipment.js";
 import { syncAnimTab } from "./fight/animtab.js";
 import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useitem.js";
+import { copyVitals, fightHp, partyEvent, rosterFor, sameCharacter, syncVitals } from "./fight/partysync.js"; // the party roster during a fight
+import { packFight, readFight, restoreFight } from "./engine/fightsave.js"; // a refresh of the GM's page keeps the fight
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
 import { startHallucinations, patheticNow, queueAllHallucinations } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
@@ -241,6 +243,26 @@ export function setAtbColor(id, color) {
 // resting refills them, coming later); the Explore duel starts fresh.
 export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER || PRACTICE) }); // practice: current HP and Exertion (Jason, 2026-12-15)
 if (PRACTICE) combat.state.practice = true;
+// The GM's page was refreshed in this fight: pick it up where it was (engine/fightsave.js).
+const FIGHT_SAVE = "vector.fightSave";
+const savedFight = (() => {
+  if (!ENCOUNTER) return null;
+  try { const s = readFight(sessionStorage.getItem(FIGHT_SAVE)); return s && s.code === ENCOUNTER.code && s.fight === (ENCOUNTER.fight || null) ? s : null; } catch { return null; }
+})();
+if (savedFight) {
+  restoreFight(combat, savedFight);
+  for (const u of combat.state.units) if (u.character.color) IDENTITY[u.id] = { color: u.character.color, colorDark: u.character.colorDark };
+  // Away for more than a minute: the GM starts the clock again when everyone's back.
+  if (combat.state.status === "running" && Date.now() - (savedFight.at || 0) > 60000) combat.state.paused = true;
+}
+function saveFight() {
+  if (!ENCOUNTER || app.fightDone) return;
+  try { sessionStorage.setItem(FIGHT_SAVE, packFight(combat, { code: ENCOUNTER.code, fight: ENCOUNTER.fight || null, startHexes: app.startHexes || {} })); } catch { /* storage full or blocked */ }
+}
+if (ENCOUNTER) {
+  addEventListener("pagehide", saveFight);
+  setInterval(saveFight, 4000); // in case the browser itself goes down
+}
 // Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
 // Unseen Movement: everyone but the Ghostwalker sees them "teleport" from their old spot (fade, glitch, sound).
@@ -262,6 +284,7 @@ combat.on((event) => {
     }
   } catch { /* storage blocked */ }
 });
+combat.on((event) => partyEvent(event)); // HP, Reverence, grenades and looted weapons go into the party roster (fight/partysync.js)
 combat.on((event) => deathEvent(event)); // Death saves: Game Over on the dying player's screen only (fight/deathsave.js)
 combat.on((event) => courierEvent(event)); // Hot Delivery / Care Package drops (fight/courier.js)
 combat.on((event) => shapeshiftEvent(event)); // Draco Prime's Shapeshift into the party roster (fight/shapeshift.js)
@@ -345,7 +368,7 @@ var paidChecks = new Set();
 function payCheckExertion(playerId, message) {
   if (message.type !== "check-result" || !message.exertion || paidChecks.has(message.id)) return;
   paidChecks.add(message.id);
-  const unitId = Object.entries(ENCOUNTER.seats || host.seats || {}).find(([, pid]) => pid === playerId)?.[0];
+  const unitId = Object.entries(ENCOUNTER.seats || {}).find(([, pid]) => pid === playerId)?.[0];
   const e = combat.unit(unitId)?.character?.exertion;
   if (e) e.current = Math.max(0, e.current - Math.max(0, Math.floor(Number(message.exertion) || 0)));
 }
@@ -357,6 +380,7 @@ function toGmMenu(msg) {
 }
 function setUpGmMenu() {
   if (!ENCOUNTER || roomCode || gmMenuFrame) return;
+  window.vectorFightHp = fightHp; // the GM Menu's Heal, Restore and Kill reach the fighter
   const layer = document.createElement("div");
   layer.className = "gm-menu-layer hidden";
   layer.innerHTML = `<iframe title="GM Menu" src="./?embedded=1"></iframe>`;
@@ -374,10 +398,10 @@ function setUpGmMenu() {
   addEventListener("storage", (e) => {
     if (e.key !== rosterKeyOf()) return;
     const roster = readRoster();
-    for (const [unitId, playerId] of Object.entries(ENCOUNTER.seats || host.seats || {})) {
+    for (const [unitId, playerId] of Object.entries(ENCOUNTER.seats || {})) {
       const c = combat.unit(unitId)?.character;
       const rc = roster[playerId];
-      if (!c || !rc) continue;
+      if (!c || !rc || !sameCharacter(rc, c)) continue;
       for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
       syncRevGlitch(c, rc); // #68 armed in the room reaches the fighter (once)
       mirrorShop(playerId, rc);
@@ -387,6 +411,7 @@ function setUpGmMenu() {
 }
 export function openGmMenu() {
   setUpGmMenu();
+  syncVitals();
   toGmMenu({ type: "shown" });
   toGmMenu({ type: "players", players: host.players });
   gmMenuFrame.parentElement.classList.remove("hidden");
@@ -427,12 +452,9 @@ function returnToLobby() {
     const roster = JSON.parse(localStorage.getItem(key) || "{}");
     for (const [unitId, playerId] of Object.entries(ENCOUNTER.seats || {})) {
       const c = combat.unit(unitId)?.character;
-      if (!c || !roster[playerId]) continue;
-      if (c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
+      if (!c || !rosterFor(roster, unitId)) continue; // (a new character made mid-fight keeps its own sheet)
+      copyVitals(roster[playerId], c);
       returnRevGlitch(c, roster[playerId]); // #68 used in the fight: not armed in the room any more
-      if (c.practiceRollSpent) roster[playerId].practiceRollSpent = true; // Practice Roll used this session
-      if (c.diceTricks) roster[playerId].diceTricks = DT.mergeTricks(roster[playerId].diceTricks, c.diceTricks); // Dice tricks used this session
-      if (c.criticalMassUses) roster[playerId].criticalMassUses = mergeMassUses(roster[playerId].criticalMassUses, c.criticalMassUses); // Critical Mass: uses this session
       // Attributes unlocked by a roll in the fight stay unlocked (Jason, 2026-12-02).
       for (const [k, a] of Object.entries(c.attributes || {})) {
         const mine = roster[playerId].attributes?.[k];
@@ -441,10 +463,7 @@ function returnToLobby() {
       // Death saves (engine/deathsave.js): the count never resets; a death in the fight is for good.
       if (c.deathSaves) roster[playerId].deathSaves = c.deathSaves;
       if (c.deceased) roster[playerId].deceased = true;
-      // HP and Exertion carry over to the next fight (until resting exists).
-      roster[playerId].hp = { ...c.hp };
       if (c.drones) roster[playerId].drones = { ...c.drones }; // Drone Shepherd (fight/drones.js): destroyed (and Kamikaze) Drones carry over
-      if (roster[playerId].exertion) roster[playerId].exertion.current = c.exertion.current;
       // Armor broken in the fight stays broken (until a repair system exists).
       for (const item of c.items || []) {
         const mine = item.uid && (roster[playerId].items || []).find((i) => i.uid === item.uid);
@@ -462,7 +481,8 @@ function returnToLobby() {
     }
     localStorage.setItem(key, JSON.stringify(roster));
   } catch { /* keep going: returning matters more */ }
-  const go = () => { sessionStorage.removeItem("vector.encounter"); sessionStorage.removeItem("vector.encounterHost"); location.href = "./"; };
+  app.fightDone = true;
+  const go = () => { sessionStorage.removeItem(FIGHT_SAVE); sessionStorage.removeItem("vector.encounter"); sessionStorage.removeItem("vector.encounterHost"); location.href = "./"; };
   host.toPlayers({ type: "encounter-over" }).finally(go);
 }
 // ---------- play clock and Cart Mart during an encounter (GM side) ----------
@@ -481,7 +501,7 @@ export function writeRoster(roster) { try { localStorage.setItem(rosterKeyOf(), 
 export function mirrorShop(playerId, rosterChar) {
   const unitId = Object.keys(ENCOUNTER.seats || {}).find((u) => ENCOUNTER.seats[u] === playerId);
   const c = unitId && combat.unit(unitId)?.character;
-  if (!c) return;
+  if (!c || !sameCharacter(rosterChar, c)) return;
   c.karma = rosterChar.karma;
   // Keep armor damage taken in this fight (the roster catches up at the end).
   const fightPoints = new Map((c.items || []).filter((i) => i.uid && i.points).map((i) => [i.uid, i.points]));
@@ -500,7 +520,7 @@ export function mirrorShop(playerId, rosterChar) {
   // What's worn and holstered (it can change mid-fight).
   c.worn = rosterChar.worn ? { ...rosterChar.worn } : undefined;
   // Cart Mart Prime.
-  for (const key of ["itemsBought", "prime", "primeGoodbye", "primeFeedback"]) {
+  for (const key of ["itemsBought", "prime", "primeGoodbye", "primeFeedback", "coupon"]) {
     if (rosterChar[key] === undefined) delete c[key];
     else c[key] = JSON.parse(JSON.stringify(rosterChar[key]));
   }
@@ -530,8 +550,10 @@ function fightBuy(playerId, cart) {
   const stock = roomStock();
   const discount = playClock && isBirthday(c.birthday, gameDate(playClock.startDate, clockMs(playClock))) ? BIRTHDAY_DISCOUNT : 0;
   const aftermarket = aftermarketRolls(Object.values(roster)); // Black Courier: Aftermarket
-  const result = placeOrder(c, cart, clockMs(playClock), undefined, stock ? { stock: new Set(shopView(stock).shopStock), discount, aftermarket } : { discount, aftermarket });
+  const coupon = c.coupon ? COUPON_DISCOUNT : 0; // Coupon Exploit (Black Market): the same as between fights
+  const result = placeOrder(c, cart, clockMs(playClock), undefined, { ...(stock ? { stock: new Set(shopView(stock).shopStock) } : {}), discount, coupon, aftermarket });
   if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
+  delete c.coupon;
   writeRoster(roster);
   mirrorShop(playerId, c);
   host.toPlayers({ type: "order-placed", order: result.order, orders: result.orders, character: playerViewOf(c), clock: clockView(playClock) }, playerId);
@@ -882,13 +904,25 @@ function defaultHexes() {
   return mergeStartHexes(hexes, layout, board, FIGHTER_IDS.filter((id) => !layout.hexes[id]), blocked);
 }
 // A loaded encounter file's map goes down before anyone is placed.
-if (ENCOUNTER?.layout && !guest) { combat.applyLayout(ENCOUNTER.layout); map.refreshTerrain(); }
+if (ENCOUNTER?.layout && !guest && !savedFight) { combat.applyLayout(ENCOUNTER.layout); map.refreshTerrain(); }
 app.startHexes = defaultHexes();
 function placeStartingHexes() {
   for (const [id, hex] of Object.entries(app.startHexes)) combat.place(id, hex);
+  // Someone with no hex of their own (they joined the last fight in the middle of it): the first free one on their side.
+  for (const unit of combat.state.units) {
+    if (unit.pos) continue;
+    const cols = Array.from({ length: board.cols }, (_, i) => (unit.character.team === "pc" ? i : board.cols - 1 - i));
+    const taken = (h) => combat.state.units.some((u) => u.pos && combat.hexOf(u).col === h.col && combat.hexOf(u).row === h.row);
+    search: for (const col of cols) for (let row = 0; row < board.rows; row += 1) {
+      if (taken({ col, row })) continue;
+      combat.place(unit.id, { col, row });
+      if (unit.pos) break search;
+    }
+  }
   app.sig = "";
 }
-placeStartingHexes();
+if (savedFight) app.startHexes = savedFight.startHexes || app.startHexes;
+else placeStartingHexes();
 
 // Explore Features' small arena starts with set pieces (Jason, 2026-12-11: "a Mech right next to John Doe",
 // "level hexes and a couple of objects"). The GM can still move, remove or flatten them before Begin Combat.
@@ -942,6 +976,13 @@ map.enableDrag({
   onDrop: (unitId, hex) => { combat.place(unitId, hex); app.placing = unitId; app.sig = ""; },
 });
 
+// A player's character joins the fight: their seat, and the fight remembers who they are (so their results are saved).
+function seatPlayer(unitId, playerId) {
+  host.seats[unitId] = playerId;
+  if (!ENCOUNTER) return;
+  (ENCOUNTER.seats ||= {})[unitId] = playerId;
+  try { sessionStorage.setItem("vector.encounter", JSON.stringify(ENCOUNTER)); } catch { /* storage may be blocked */ }
+}
 function onHexTap(hex) {
   const s = combat.state;
   // GM adding a fighter mid-fight: this hex is where they arrive.
@@ -949,7 +990,7 @@ function onHexTap(hex) {
     const add = app.adding;
     const r = combat.join(add.build(), hex);
     if (!r.ok) { combat.log(r.error, { kind: "warn" }); return; }
-    if (add.playerId && host) { host.seats[r.unitId] = add.playerId; host.save?.(); host.lastSync = 0; }
+    if (add.playerId && host) { seatPlayer(r.unitId, add.playerId); host.save?.(); host.lastSync = 0; }
     app.adding = add.next?.() || null; app.sig = ""; renderGmBar();
     return;
   }
@@ -2177,7 +2218,7 @@ combat.on((event) => {
     let changed = false;
     for (const [unitId, pid] of Object.entries(ENCOUNTER.seats || {})) {
       const fighter = combat.unit(unitId)?.character;
-      if (!fighter || !roster[pid]) continue;
+      if (!fighter || !rosterFor(roster, unitId)) continue;
       roster[pid].worn = fighter.worn ? { ...fighter.worn } : undefined;
       changed = true;
     }
@@ -2190,7 +2231,7 @@ combat.on((event) => {
       const pid = ENCOUNTER.seats?.[event.unitId];
       const roster = pid ? readRoster() : null;
       const fighter = combat.unit(event.unitId)?.character;
-      if (roster?.[pid] && fighter) {
+      if (rosterFor(roster, event.unitId) && fighter) {
         roster[pid].worn = { ...(roster[pid].worn || {}), ...Object.fromEntries(ARMOR_SLOTS.map((s) => [s, fighter.worn?.[s]])) };
         for (const s of ARMOR_SLOTS) if (!roster[pid].worn[s]) delete roster[pid].worn[s];
         writeRoster(roster);
@@ -2452,6 +2493,10 @@ $("viewGm").addEventListener("click", () => setView("gm"));
 
 // ---------- history, banner, effects ----------
 const history = new HistoryCard($("historyLines"));
+if (savedFight) {
+  for (const entry of combat.state.log.slice(-10)) history.push(entry);
+  $("pauseBanner").classList.toggle("hidden", !combat.state.paused);
+}
 const telemetry = new Telemetry($("telemetry"));
 
 // Attack animations on the map (and their sounds).

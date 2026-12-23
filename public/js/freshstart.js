@@ -8,11 +8,11 @@
   const FRESH = "2026-12-22";
   const KEY = "vector.freshStart";
   // One per room, character or player: vector.NAME.CODE...
-  const PER_ROOM = ["bdays", "blackmarket", "bmroom", "cart", "charMade", "clock", "ghostChapter", "ghostClock", "guestLobby", "held",
+  const PER_ROOM = ["bdays", "blackmarket", "bmroom", "cart", "charMade", "checks", "clock", "got", "outbox", "ghostChapter", "ghostClock", "guestLobby", "held",
     "heldSeen", "inbox", "lastBackup", "leak", "lore", "loreVideos", "messages", "milestones", "netroom", "newbieRoom", "nullSeen",
     "roster", "secretDc", "topDamage", "tutorials", "weaponStock"];
   const SINGLE = ["vector.join", "vector.personalMilestones", "vector.cmPersonalized", "vector.tutorials"];
-  const PER_TAB = ["vector.wizard", "vector.join", "vector.practice", "vector.encounter", "vector.encounterHost", "vector.duelHost",
+  const PER_TAB = ["vector.wizard", "vector.join", "vector.practice", "vector.encounter", "vector.encounterHost", "vector.fightSave", "vector.duelHost",
     "vector.newChar", "vector.newbieLink", "vector.startCards", "vector.tutorial", "vector.heldMessages", "vector.backstoryNote", "vector.gmTab"];
   const isOld = (key) => SINGLE.includes(key) || PER_ROOM.some((name) => key.startsWith(`vector.${name}.`));
 

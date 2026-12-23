@@ -15,6 +15,7 @@ import { escapeHtml } from "../ui/history.js";
 import { closePrompt, openPrompt } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { $, ENCOUNTER, app, board, combat, controls, guest, map, readRoster, swRowHTML, writeRoster } from "../main.js";
+import { rosterFor } from "./partysync.js";
 // "keep 2" only once a pool has 3 or more dice: players don't learn it until it matters (Jason, 2026-12-04)
 const keep2 = (dice) => (dice.length >= 3 ? " · keep 2" : "");
 // ---------- roll prompts (old Vector roll dialog style) ----------
@@ -173,7 +174,7 @@ export function setCustomStrikes(unitId, list) {
   if (ENCOUNTER) {
     const playerId = ENCOUNTER.seats?.[unitId];
     const roster = readRoster();
-    if (playerId && roster[playerId]) { roster[playerId].customStrikes = clean; writeRoster(roster); }
+    if (playerId && rosterFor(roster, unitId)) { roster[playerId].customStrikes = clean; writeRoster(roster); }
   }
 }
 // The strike line for a window's summary.

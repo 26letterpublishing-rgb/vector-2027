@@ -5,6 +5,7 @@
 import { applyCourierChange } from "../engine/couriertricks.js";
 import { ENCOUNTER, app, combat, guest, host, map, playerViewOf, readRoster, writeRoster } from "../main.js";
 import { refreshEquipment } from "./equipment.js";
+import { rosterFor } from "./partysync.js";
 
 export function courierEvent(event) {
   if (event?.type !== "courier") return;
@@ -14,7 +15,7 @@ export function courierEvent(event) {
   if (!guest && ENCOUNTER && host) {
     const pid = (ENCOUNTER.seats || {})[event.unitId];
     const roster = pid ? readRoster() : null;
-    const rc = roster?.[pid];
+    const rc = roster && rosterFor(roster, event.unitId);
     if (rc && applyCourierChange(rc, event.change)) {
       writeRoster(roster);
       host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, pid);

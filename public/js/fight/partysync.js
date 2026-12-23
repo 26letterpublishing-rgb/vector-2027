@@ -1,0 +1,74 @@
+// The party roster during a fight (GM side, encounters; 2026-12-23). The roster on this computer is the record of every
+// character, and the GM Menu over the fight reads and saves it too, so what a fight changes goes into it at once:
+// HP, Exertion and Reverence, grenades thrown, weapons looted, disarmed or grabbed. Reset Combat puts it all back.
+import { CONFIG } from "../engine/config.js";
+import { applyGear, undoGear } from "../engine/fightgear.js";
+import { mergeTricks } from "../engine/dicetricks.js";
+import { mergeMassUses } from "../engine/chaostricks.js";
+import { ENCOUNTER, combat, guest, host, playerViewOf, readRoster, writeRoster } from "../main.js";
+
+// Is the roster's character still the one who was seated? (A player whose character died can make a new one mid-fight:
+// it must never get the dead one's results.)
+export const sameCharacter = (a, b) => Boolean(a && b) && (a.created && b.created ? a.created === b.created : a.name === b.name);
+export function rosterFor(roster, unitId) {
+  const rc = roster?.[ENCOUNTER?.seats?.[unitId]];
+  return rc && sameCharacter(rc, combat.unit(unitId)?.character) ? rc : null;
+}
+export const seatOfPlayer = (playerId) => Object.keys(ENCOUNTER?.seats || {}).find((u) => ENCOUNTER.seats[u] === playerId) || null;
+
+// What a check, a hit or a reroll changes on a character.
+export function copyVitals(rc, c) {
+  if (c.reverenceUnlocked) { rc.reverence = c.reverence || 0; rc.reverenceUnlocked = true; }
+  if (c.practiceRollSpent) rc.practiceRollSpent = true; // Practice Roll used this session
+  if (c.diceTricks) rc.diceTricks = mergeTricks(rc.diceTricks, c.diceTricks); // Dice tricks used this session
+  if (c.criticalMassUses) rc.criticalMassUses = mergeMassUses(rc.criticalMassUses, c.criticalMassUses); // Critical Mass: uses this session
+  if (c.hp) rc.hp = { ...c.hp }; // HP and Exertion carry over to the next fight
+  if (rc.exertion && c.exertion) rc.exertion.current = c.exertion.current;
+}
+let timer = null;
+export function syncVitals() {
+  clearTimeout(timer);
+  timer = null;
+  if (!ENCOUNTER || guest || combat.state.status === "setup") return;
+  const roster = readRoster(), before = JSON.stringify(roster);
+  for (const unitId of Object.keys(ENCOUNTER.seats || {})) {
+    const rc = rosterFor(roster, unitId);
+    if (rc) copyVitals(rc, combat.unit(unitId).character);
+  }
+  if (JSON.stringify(roster) !== before) writeRoster(roster);
+}
+
+const VITAL = new Set(["damage", "drone-damage", "fire", "revive", "lazarus", "healed", "item-used", "defeat", "log", "end", "reset", "left"]);
+export function partyEvent(event) {
+  if (!ENCOUNTER || guest || !host) return;
+  if (event.type === "gear" || event.type === "gear-reset") {
+    const roster = readRoster(), before = JSON.stringify(roster);
+    const charOf = (id) => rosterFor(roster, id);
+    if (event.type === "gear") applyGear(charOf, event.entry); else undoGear(charOf, event.log, { vitals: false });
+    if (JSON.stringify(roster) === before) return;
+    writeRoster(roster);
+    const ids = event.type === "gear" ? [event.entry.unitId, event.entry.from, event.entry.to] : Object.keys(ENCOUNTER.seats || {});
+    for (const id of new Set(ids)) { const rc = id && charOf(id); if (rc) host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, ENCOUNTER.seats[id]); }
+    return;
+  }
+  // Spent Reverence is written at once (the GM Menu's next save would give it back); the rest a moment later.
+  if (event.type === "reverence") { syncVitals(); return; }
+  if (VITAL.has(event.type) && !timer) timer = setTimeout(syncVitals, 250);
+}
+
+// The GM Menu's Heal, Restore to 1 HP and Permanently Kill during a fight: the fighter on the map changes.
+// Returns { amount, bars } (how much, and how full HP and Exertion were and are), or null when they aren't in the fight.
+export function fightHp(playerId, op, amount) {
+  const unitId = seatOfPlayer(playerId);
+  const unit = unitId && combat.unit(unitId);
+  if (!unit || unit.left || combat.state.status === "setup" || !rosterFor(readRoster(), unitId)) return null;
+  const c = unit.character;
+  const bars = () => {
+    const max = CONFIG.coreMarks + CONFIG.stabilityMarks;
+    return [Math.max(0, Math.min(max, Math.max(0, c.hp.core) + Math.max(0, c.hp.stability))) / max, c.exertion?.max ? Math.max(0, Math.min(1, c.exertion.current / c.exertion.max)) : 1];
+  };
+  const before = bars();
+  const healed = combat.gmHp(unitId, op, amount);
+  syncVitals();
+  return { amount: healed, bars: [before, bars()] };
+}

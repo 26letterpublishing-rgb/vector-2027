@@ -41,7 +41,7 @@ export function netToolsHTML(ui, g, party) {
     </section>`;
   const live = party.map(({ pid, c }) => {
     const list = c.netTasks || [];
-    const rows = list.map((t) => `<div class="gnw-task ${t.forYou ? "for-you" : ""}"><span class="st ${t.status}">${t.liveAt > now ? "not live yet" : STATUS[t.status]}</span><span>${escapeHtml(t.teaser)}</span><span class="k">${t.karma} K${t.endsAt != null && !["taken", "expired"].includes(t.status) ? ` · ${clockText(t.endsAt - now)}` : ""}</span></div>`).join("");
+    const rows = list.map((t) => `<div class="gnw-task ${t.forYou ? "for-you" : ""}"><span class="st ${t.status}">${t.liveAt > now ? "not live yet" : STATUS[t.status]}</span><span>${escapeHtml(t.teaser)}</span><span class="k">${t.karma} K${t.endsAt != null && !["taken", "expired", "waiting"].includes(t.status) ? ` · ${clockText(t.endsAt - now)}` : ""}</span></div>`).join("");
     return `<div class="gnw-pc"><h3>${escapeHtml(c.name)} <small>${list.filter((t) => t.status !== "taken" && t.status !== "expired").length} of ${NET_RULES.maxTasks}</small></h3>${rows || `<div class="empty">No tasks.</div>`}</div>`;
   }).join("");
   const waiting = net.queue.length ? `<p class="fine">${net.queue.length} task${net.queue.length === 1 ? "" : "s"} waiting to go out.</p>` : "";

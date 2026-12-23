@@ -1,7 +1,7 @@
 // The Equipment tab and Cart Mart: wearing, holsters, the Mech slot, orders, Explore Features' shopping.
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
-import { QUICK_CHANGE_SECONDS, ownsAbility } from "../engine/abilities.js";
+import { QUICK_CHANGE_SECONDS, ownsAbility, checkBonus } from "../engine/abilities.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack } from "../engine/armor.js";
 import { gearMoveOf } from "../engine/gearmove.js";
 import { Combat } from "../engine/combat.js";
@@ -431,7 +431,7 @@ function exploreInsight(c, dealer, attr) {
       sendCheckResult: (id, values, throws, manual, extra) => {
         const k = current;
         if (!k) return;
-        const total = manual ?? checkTotal({ results: values, skill: skillForRolls(k.c, k.skill), corePenalty: extra?.exertion ? 0 : corePenalty(k.c) }).total;
+        const total = manual ?? checkTotal({ results: values, skill: skillForRolls(k.c, k.skill), corePenalty: extra?.exertion ? Math.min(0, corePenalty(k.c)) : corePenalty(k.c), modifier: checkBonus(k.c, values, { sevens: (throws || []).flat().filter((v) => v === 7).length }) }).total;
         bmInsight(k.c, k.dealer, resultKind(total, k.dc));
         current = null;
         blackMarketRefresh();
