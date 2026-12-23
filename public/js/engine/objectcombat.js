@@ -245,7 +245,7 @@ export const objectMethods = {
     const raw = damageSum(results);
     // The same damage as against a person: Amp, Redline, Aftermarket, Killing Edge... (nobody there to Mark, or to be in a phase).
     const damage = CT.withChaos(this, this.attackDamage(A, { ...p, targetId: null, targetPhase: null }, raw), pf.called ? null : attacker);
-    this.log(`${A.name} To-Hit ${total} vs ${need}: ${outcome.critical ? "CRITICAL HIT" : "hits"} the ${name} for ${damage.applied} (${results.join(" + ")} = ${raw}).`, { kind: outcome.critical ? "crit" : "hit", unitId: attacker.id });
+    this.log(`${A.name} To-Hit ${total} vs ${need}: ${outcome.critical ? "CRITICAL HIT" : "hits"} the ${name} for ${damage.applied} (${results.join(" + ")}${results.length > 1 ? ` = ${raw}` : ""}).`, { kind: outcome.critical ? "crit" : "hit", unitId: attacker.id });
     this.hitMapObject(o.id, damage.applied, { byId: attacker.id });
     this.afterAttack(attacker);
     return true;

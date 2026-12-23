@@ -130,7 +130,9 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     combat.log(`${name}: Wildcard! The Decision meter jumps to 90%.`, { kind: "action", unitId });
   } else if (id === "ce:change-of-plans") {
     combat.dropGrenade(unit); // a live grenade in hand lands at their feet, as when they're interrupted*
+    const cut = unit.action;
     combat.toDecision(unit, CONFIG.atbThreshold);
+    combat.settleAfter(unit, cut);
     unit.planSwitch = true; // the next action has no Preparation (combat.js choose)
     combat.log(`${name}: Change of Plans! The new action has no Preparation time.`, { kind: "action", unitId });
   } else if (id === "ge:overwrite") {

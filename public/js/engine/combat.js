@@ -476,11 +476,12 @@ export class Combat {
     return r;
   }
   // The objects a blast centred on `hex` reaches (shares: the blast's falloff).
+  // hex: one hex, or every hex of what blew up (a Car fills two).
   objectsInBlast(hex, shares, exceptId = null) {
-    const out = [];
+    const out = [], from = [].concat(hex);
     for (const o of this.state.objects || []) {
       if (o.id === exceptId || o.primed || !MO.breakable(o)) continue;
-      const d = Math.min(...MO.objectHexes(o).map((h) => hexDistance(h, hex)));
+      const d = Math.min(...MO.objectHexes(o).flatMap((h) => from.map((x) => hexDistance(h, x))));
       if (d < shares.length) out.push({ id: o.id, distance: d, share: shares[d] });
     }
     return out;
@@ -513,7 +514,7 @@ export class Combat {
       const d = Math.min(...MO.objectHexes(o).map((h) => hexDistance(h, this.hexOf(u))));
       return d < rule.shares.length ? { unit: u, distance: d, share: rule.shares[d] } : null;
     }).filter(Boolean);
-    const objects = this.objectsInBlast(o.hex, rule.shares, o.id).map((v) => ({ ...v, distance: Math.min(...MO.objectHexes(this.mapObject(v.id)).map((h) => Math.min(...MO.objectHexes(o).map((c) => hexDistance(c, h))))) })).filter((v) => v.distance < rule.shares.length).map((v) => ({ ...v, share: rule.shares[v.distance] }));
+    const objects = this.objectsInBlast(MO.objectHexes(o), rule.shares, o.id);
     this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: o.hex, reach: 1, object: o.id, dice: roll.results });
     this.log(`BOOM! The ${def.name} explodes: ${def.blast.dice}d${def.blast.sides} = ${roll.results.join(" + ")} = ${raw}${fighters.length ? `, catching ${fighters.map((v) => v.unit.character.name).join(", ")}` : ""}.`, { kind: "crit" });
     const pf = { kind: "object-blast", name: def.name, weapon: null, damageDice: roll.results.map(() => roll.sides), damageAttr: null };
@@ -543,8 +544,8 @@ export class Combat {
   // A hex nobody else may enter: a Mech fills its hex (Jason). For a Mech
   // itself, any hex with someone on it is taken too.
   hexBlockedFor(unit, hex) {
-    const m = this.mechAt(hex);
-    if (m && m.id !== unit.mechId) return "a Mech fills that hex";
+    // (Any other Mech: mechAt gives the first one, which may be their own.)
+    if ((this.state.mechs || []).some((m) => m.id !== unit.mechId && sameHex(this.mechHex(m), hex))) return "a Mech fills that hex";
     if (this.inMech(unit) && this.state.units.some((u) => u.id !== unit.id && u.pos && sameHex(this.hexOf(u), hex))) return "someone is standing there";
     return null;
   }
@@ -552,12 +553,29 @@ export class Combat {
   // Someone whose move ended on a hex they can't stand on (a Mech's, or anyone's for a Mech) steps to a free one next to it.
   stepOff(unit) {
     if (!unit?.pos || !this.hexBlockedFor(unit, this.hexOf(unit))) return null;
-    const here = this.hexOf(unit), free = this.freeNeighbor(unit, here);
+    const here = this.hexOf(unit), next = this.freeNeighbor(unit, here);
+    const free = next && !this.hexBlockedFor(unit, next) ? next : this.roomNear(unit, here); // (a body lying there doesn't count as free for a Mech)
     if (!free) return null;
     unit.pos = hexCenter(this.board, free);
     this.layoutHex(here);
     this.layoutHex(free);
     return free;
+  }
+
+  // Nobody's hex next door is free: the nearest one they may stand on (a person may share a hex, a Mech may not).
+  roomNear(unit, from) {
+    const ok = this.hexesWithin(from, 1, Infinity).filter((h) => !this.hexBlockedFor(unit, h));
+    const easy = (h) => hexDistance(from, h) === 1 && levelGapOk(this.board, from, h) && punchClear(this.board, hexCenter(this.board, from), hexCenter(this.board, h), this.state.openedDoors || {});
+    return ok.find(easy) || ok.sort((a, b) => hexDistance(from, a) - hexDistance(from, b))[0] || null;
+  }
+
+  // An action that was carrying someone across the map was cut short (interrupted, knocked down, switched): a Move, a
+  // Mech's dash, or a Sky Lift. Whoever was on the way settles into the hex they're over.
+  settleAfter(unit, a) {
+    const who = a?.id === "ds-lift" ? (a.started ? this.unit(a.liftId) : null) : a?.id === "move" || (a?.dash && !a.dash.landed) ? unit : null;
+    if (!who?.pos || who.left) return;
+    this.layoutHex(this.hexOf(who));
+    this.stepOff(who);
   }
 
   // Begin Combat: worn Mechs come in with their pilots; a fighter standing
@@ -581,11 +599,21 @@ export class Combat {
     }
     // Anyone else left on a Mech's hex steps off it.
     for (const m of s.mechs) {
-      for (const u of s.units) if (u.pos && u.id !== m.pilotId && sameHex(this.hexOf(u), this.mechHex(m))) {
-        const free = this.freeNeighbor(u, this.mechHex(m));
-        if (free) { u.pos = hexCenter(this.board, free); this.layoutHex(free); }
-      }
+      for (const u of s.units) if (u.pos && u.id !== m.pilotId && sameHex(this.hexOf(u), this.mechHex(m))) this.stepOff(u);
     }
+  }
+
+  // Someone who joins a running fight wearing a Mech comes in piloting it, as at Begin Combat (not when it's still
+  // standing on the map from before they left: they climb back in).
+  mechJoins(unit) {
+    const s = this.state, item = wornMech(unit.character);
+    if (!item || !unit.pos || unit.defeated || unit.mechId || (s.mechs || []).some((m) => m.itemUid && m.itemUid === item.uid)) return;
+    const m = this.newMech(item.mech, { pos: hexCenter(this.board, this.hexOf(unit)), item, ownerId: unit.id });
+    (s.mechs ||= []).push(m);
+    const here = this.hexOf(unit);
+    this.boardMech(unit, m, { quiet: true });
+    this.layoutHex(here);
+    this.stepOff(unit); // a Mech needs a hex of its own
   }
 
   // Reset Combat: worn Mechs go back to their owners; the GM's go home,
@@ -1138,7 +1166,7 @@ export class Combat {
       if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       if (first) unit.startAmmo = {
         mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
-        mechRockets: {},
+        mechRockets: Object.fromEntries((c.items || []).filter((i) => i.uid && i.mech).map((i) => [i.uid, i.rockets || 0])),
         boxes: (c.items || []).filter((i) => i.ammo && !i.uid).map((i) => ({ ...i })),
         spent: c.ammoSpent ? { ...c.ammoSpent } : null,
       };
@@ -1147,7 +1175,7 @@ export class Combat {
       this.faceNearestEnemy(unit);
     }
     this.layoutHex(hex);
-    if (s.status !== "setup") this.stepOff(unit);
+    if (s.status !== "setup") { this.stepOff(unit); this.mechJoins(unit); }
     if (s.status === "running") this.updateVictory();
     this.log(`${unit.character.name} joins the fight.`, { kind: "system", unitId: unit.id });
     this.emit({ type: "joined", unitId: unit.id });
@@ -3134,13 +3162,13 @@ export class Combat {
     this.log(`${unit.character.name} arrives.`, { kind: "move", unitId: unit.id });
     UN.bumpCheck(this, unit); // Unseen Movement: walking into a hidden character finds them
     this.recordMomentum(unit);
+    // Rocket Feet lands into its 3 s Recovery. Other movement has none; arriving lets the character act immediately.
+    if (unit.action.rocketFeet) this.enterPhase(unit, "recovery");
+    else this.toDecision(unit, CONFIG.atbThreshold, { sameTurn: true });
+    // Only now: layoutHex leaves out whoever is still moving, so they'd stand exactly on top of someone.
     this.layoutHex(hex);
     this.stepOff(unit); // someone else got there first
     this.faceNearestEnemy(unit);
-    // Rocket Feet lands into its 3 s Recovery.
-    if (unit.action.rocketFeet) { this.enterPhase(unit, "recovery"); return; }
-    // Movement has no Recovery; arriving lets the character act immediately.
-    this.toDecision(unit, CONFIG.atbThreshold, { sameTurn: true });
   }
 
   // Enter / Exit Mech: done when Execution ends.
@@ -5002,7 +5030,7 @@ export class Combat {
     if (T.trainingDummy) { refillDummy(T); applied.defeated = false; } // infinite HP: the hit shows, the marks stay
     const armorLine = armorLogLine(armorBefore, armor);
     const mult = [
-      `×${fmt(damage.str, 2)} ${pf.damageAttr}`,
+      pf.damageAttr ? `×${fmt(damage.str, 2)} ${pf.damageAttr}` : "", // (an exploding tank or a thrown chair has no Attribute)
       damage.crit > 1 ? `×${fmt(damage.crit, 2)} CRIT` : "",
       damage.extra > 1 ? `×${fmt(damage.extra, 2)} KATANA` : "",
       damage.power > 1 ? `×${fmt(damage.power, 2)} ${damage.powerName === "Broken Vessel Shot" ? "VESSEL" : "MEGA"}` : "",
@@ -5278,7 +5306,7 @@ export class Combat {
       if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
     // Map objects in the blast (no phase: as a fighter in Decision would take it).
-    this.blastObjects(p.blast.objects, (v) => CT.withChaos(this, computeDamage({ raw, core, strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share, ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}) }), attacker).applied, attacker.id);
+    this.blastObjects(p.blast.objects, (v) => CT.withChaos(this, computeDamage({ raw, core, strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.redline(attacker), ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}) }), attacker).applied, attacker.id);
     if ((p.blast.objects || []).length) this.objectsChanged();
     this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });
@@ -5328,8 +5356,10 @@ export class Combat {
     const wasMoving = unit.action?.id === "move";
     this.log(`${unit.character.name}'s ${wasMoving ? "move" : "action"} is interrupted! Decision → 0%`, { kind: "warn", unitId: unit.id });
     if (wasMoving) this.recordMomentum(unit); // the hexes covered still count
+    const cut = unit.action;
     this.toDecision(unit, 0);
-    if (wasMoving) { this.layoutHex(this.hexOf(unit)); this.stepOff(unit); this.faceNearestEnemy(unit); }
+    this.settleAfter(unit, cut);
+    if (wasMoving) this.faceNearestEnemy(unit);
   }
 
   // ---- Using items in a fight (Jason, 2026-12-06) ----
@@ -5489,7 +5519,9 @@ export class Combat {
     unit.fire = null; // (or every burn they missed would land at once when they're back up)
     unit.phase = "defeated";
     // Their own attack of this same instant still lands (simultaneous): it stays the attack it was until then.
+    const cut = unit.action;
     if (!this.state.resolutions.some((r) => r.attackerId === unit.id)) unit.action = null;
+    this.settleAfter(unit, cut);
     unit.ready = false;
     unit.awaitingResolution = false;
     unit.hold = null;

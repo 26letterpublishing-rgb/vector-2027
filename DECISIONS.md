@@ -8059,3 +8059,7 @@ My picks, not yet approved\*:
 - \*Practice gives a lost Drone back. \*Dead characters start unticked in the Encounter list.
 - \*Someone who goes down on their own turn gives it up. \*A phone reloads out of a fight that has ended.
 - \*Load requests are kept 12 hours, like checks.
+- Round eight (late-game fights): \*someone who joins a running fight wearing a Mech comes in piloting it, unless that Mech still stands on the map.
+- \*A move, dash or Sky Lift cut short settles on the hex they're over; if they can't stand there, they step to the nearest hex they can stand on.
+- \*Overwrite, a weapon's Amp and Redline count for objects in a blast too.
+- OPEN (question 33): Jason asked whether there is a two-characters-per-hex rule. None was found here and none is built.
