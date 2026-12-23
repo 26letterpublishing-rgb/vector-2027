@@ -333,11 +333,17 @@ export function openPoisePrompt(p) {
     title: `${T.name}: spend Poise?`,
     target: `${attacker.character.name}'s hit would ${offer.map((w) => (w === "interrupt" ? "interrupt your action" : w === "knockdown" ? "knock you prone" : `Stagger you for ${STAGGER_SECONDS}s`)).join(" and ")}.`,
     lines: [["Poise left", `${pips} ${left}`], ["Cost", "1 Poise point each"]],
-    extraHTML: `<div class="poise-picks">${offer.map((w, i) => `<label class="vector-roll-option"><input type="checkbox" data-poise="${w}" ${i < left ? "checked" : "disabled"}> <b>${what[w][0]}</b> <small>${what[w][1]}</small></label>`).join("")}</div>`,
+    extraHTML: `<div class="poise-picks">${offer.map((w, i) => `<label class="vector-roll-option"><input type="checkbox" data-poise="${w}" ${i < left ? "checked" : ""}> <b>${what[w][0]}</b> <small>${what[w][1]}</small></label>`).join("")}</div>`,
     readExtra: (node) => [...node.querySelectorAll("[data-poise]:checked")].map((b) => b.dataset.poise),
     confirmLabel: "Spend Poise",
     onConfirm: ({ extra }) => { combat.answerPoise({ ignore: extra || [] }); app.sig = ""; },
     onCancel: () => { combat.answerPoise({ ignore: [] }); app.sig = ""; },
+  });
+  // Any of them, but no more than the points left: one tick too many takes another one off.
+  const boxes = [...document.querySelectorAll(".poise-picks [data-poise]")];
+  for (const box of boxes) box.addEventListener("change", () => {
+    const others = boxes.filter((b) => b !== box && b.checked);
+    if (box.checked && others.length >= left) others.at(-1).checked = false;
   });
 }
 export const PHASES_TEXT = (phase) => PHASE_NAMES[phase] || phase;

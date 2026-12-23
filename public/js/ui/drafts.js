@@ -38,7 +38,7 @@ export function takeDrafts(roots) {
     }
     const drawn = drawnValue(el), value = now(el);
     const typing = el === active && !el.vectorSaved && !isCheck(el) && el.tagName !== "SELECT";
-    if (value !== drawn && (el.matches(FORMS) || typing)) kept.set(key, { drawn, value });
+    if (value !== drawn && (el.matches(FORMS) || typing)) kept.set(key, { drawn, value, form: el.matches(FORMS) });
     el.vectorGone = true;
   }
   return { kept, focus };

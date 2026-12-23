@@ -410,7 +410,7 @@ function setUpGmMenu() {
       if (combat.state.status === "setup" || combat.unit(unitId).left) {
         if (rc.hp) c.hp = { ...rc.hp };
         if (c.exertion && rc.exertion) c.exertion.current = rc.exertion.current;
-        if (rc.deceased) c.deceased = true;
+        if (rc.deceased) { c.deceased = true; if (rc.diedHow) c.diedHow = rc.diedHow; }
       }
       syncRevGlitch(c, rc); // #68 armed in the room reaches the fighter (once)
       mirrorShop(playerId, rc);
@@ -473,7 +473,7 @@ function returnToLobby() {
       }
       // Death saves (engine/deathsave.js): the count never resets; a death in the fight is for good.
       if (c.deathSaves) roster[playerId].deathSaves = c.deathSaves;
-      if (c.deceased) roster[playerId].deceased = true;
+      if (c.deceased) { roster[playerId].deceased = true; if (c.diedHow) roster[playerId].diedHow = c.diedHow; }
       if (c.drones) roster[playerId].drones = { ...c.drones }; // Drone Shepherd (fight/drones.js): destroyed (and Kamikaze) Drones carry over
       // Armor broken in the fight stays broken (until a repair system exists).
       for (const item of c.items || []) {
@@ -706,7 +706,7 @@ function handleIntent(seat, { action, args = {} }) {
     else if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1) || !fair()) error = "Those dice don't match the roll.";
     else error = answer(combat.submitRoll(results, { trick: cleanTrick(args.trick) })); // (a dice trick: engine/dicetricks.js)
   } else if (action === "answerPoise") {
-    error = !["poise-dodge", "poise-hit", "poise-tackle"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
+    error = !["poise-dodge", "poise-hit", "poise-tackle"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "knockdown" || w === "interrupt" || w === "stagger") : [] }));
   } else if (action === "rollDeathSave") {
     // Death saves (engine/deathsave.js): only the dying fighter's own seat rolls.
     error = args.unitId !== seat ? "That roll isn't yours." : answer(combat.rollDeathSave(seat, Array.isArray(args.results) ? args.results : []));
@@ -3522,7 +3522,7 @@ if (ENCOUNTER) addEventListener("storage", (e) => {
 typeLogo();
 if (!WATCH_CODE) startHallucinations(); // Ghost Eyes hallucinations: this player's own device only (ui/hallucinations.js)
 startAttributeTinting(); // colour every Attribute mention (STR, DEX, ...) in its card colour
-combat.log(WATCH_CODE
+if (!savedFight) combat.log(WATCH_CODE // (a fight carried on after a refresh already has its first line)
   ? "Watching. Waiting for the GM's fight."
   : roomCode
   ? "Connected. Waiting for the GM."

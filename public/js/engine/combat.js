@@ -1249,6 +1249,12 @@ export class Combat {
     this.state.status = "ended";
     this.state.paused = false;
     this.state.pending = null;
+    // Nobody's clock runs any more: whoever was dying is knocked out*, and nobody is left to choose or roll.
+    this.state.deathChoices = [];
+    for (const unit of this.state.units) {
+      if (unit.deathSave) this.log(`${unit.character.name} is knocked out: the fight ended before the death save.`, { kind: "defeat", unitId: unit.id });
+      delete unit.deathSave; delete unit.firstAid;
+    }
     // The fight is over: the pilot's sheet goes back to their own armor.
     for (const unit of this.state.units) { delete unit.character.mechArmor; delete unit.character.stimThreshold; }
     this.log("GM ended combat.", { kind: "system" });
@@ -1301,7 +1307,7 @@ export class Combat {
     // once the GM goes Back to Lobby. The death saves rolled in this fight don't count either.
     for (const unit of s.units) {
       const c = unit.character, start = unit.startVitals;
-      if (!start?.deceased) delete c.deceased; // (dead before this fight: still dead)
+      if (!start?.deceased) { delete c.deceased; delete c.diedHow; } // (dead before this fight: still dead)
       if (start) { if (start.deathSaves) c.deathSaves = start.deathSaves; else delete c.deathSaves; }
     }
     for (const unit of s.units) {
@@ -5254,12 +5260,13 @@ export class Combat {
     const raw = damageSum(results);
     const center = hexCenter(this.board, p.blast.hex);
     const overwrite = p.overwriteAmp || FT.takeOverwrite(attacker); // Overwrite (Ghost Eyes): the whole blast
+    const core = this.rollPenalty(A, p.attack); // one roll, one penalty: a thrower hurt by their own blast doesn't weaken the rest of it
     for (const v of p.blast.victims) {
       const unit = this.unit(v.id);
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
       const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
-      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}), joker: ownsAbility(A, "joker") });
+      const damage = computeDamage({ raw, core, strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}), joker: ownsAbility(A, "joker") });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       if (r.nullified) continue; // it never touched them
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
@@ -5271,7 +5278,7 @@ export class Combat {
       if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
     // Map objects in the blast (no phase: as a fighter in Decision would take it).
-    this.blastObjects(p.blast.objects, (v) => CT.withChaos(this, computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share, ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}) }), attacker).applied, attacker.id);
+    this.blastObjects(p.blast.objects, (v) => CT.withChaos(this, computeDamage({ raw, core, strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share, ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}) }), attacker).applied, attacker.id);
     if ((p.blast.objects || []).length) this.objectsChanged();
     this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });

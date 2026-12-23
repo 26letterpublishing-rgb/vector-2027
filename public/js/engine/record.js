@@ -38,5 +38,5 @@ export function recordFight(rc, tally, fight) {
 }
 
 // Death saves they lived through (the one that failed is counted in deathSaves too).
-export const deathsCheated = (c) => Math.max(0, whole(c?.deathSaves) - (c?.deceased ? 1 : 0));
+export const deathsCheated = (c) => Math.max(0, whole(c?.deathSaves) - (c?.deceased && c.diedHow !== "instant" ? 1 : 0));
 export const totalMilestones = (c) => whole(c?.milestonesSeen) + whole(c?.record?.own);

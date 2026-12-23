@@ -40,7 +40,7 @@ export function syncVitals({ reset = false } = {}) {
     const c = combat.unit(unitId).character;
     copyVitals(rc, c);
     syncRecord(rc, c);
-    if (reset) { if (c.deceased) rc.deceased = true; else delete rc.deceased; } // Reset Combat undoes a death, the GM's too
+    if (reset) { if (c.deceased) rc.deceased = true; else { delete rc.deceased; delete rc.diedHow; } } // Reset Combat undoes a death, the GM's too
   }
   if (JSON.stringify(roster) !== before) writeRoster(roster);
 }

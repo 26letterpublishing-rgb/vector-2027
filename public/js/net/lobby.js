@@ -1676,6 +1676,7 @@ export class LobbyHost {
     if (!c || c.deceased) return;
     this.inTheFight(playerId, "kill");
     c.deceased = true;
+    c.diedHow = "instant";
     for (const t of c.netTasks || []) if (["open", "claimed", "waiting"].includes(t.status)) { this.chainLost(playerId, t, "gone"); t.status = "expired"; t.goneAt = this.clockNow + NET_RULES.fadeMs; } // (reported once: not again when they make a new character)
     // Its finished task isn't waiting for a yes any more.
     const done = (e) => e.request?.action === "net-task" && e.request.status === "pending" && e.from === playerId;

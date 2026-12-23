@@ -21,6 +21,7 @@
 .vsheet .character-attribute {
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(66px, 1fr);
   border: 1px solid color-mix(in srgb, var(--attribute-accent) 43%, #39475b);
   border-radius: 6px;
@@ -47,8 +48,7 @@
   line-height: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere; /* "Strength (STR)" goes on two lines rather than pushing the Rating off the card */
 }
 
 .vsheet .character-attribute-rating {

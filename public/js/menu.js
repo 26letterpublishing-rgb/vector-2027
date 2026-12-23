@@ -128,7 +128,10 @@ function render() {
   const prevKeyed = term && !changed ? Object.fromEntries([...root.querySelectorAll("[data-type-key]")].map((e) => [e.dataset.typeKey, e.textContent])) : {};
   // What's being typed keeps its text, focus and cursor through the redraw (ui/drafts.js).
   const docks = () => [root, ...document.querySelectorAll("body > .qc-dock")];
-  const drafts = changed ? null : takeDrafts(docks());
+  // A form left half-typed on another GM tab is still there on coming back (2026-12-23).
+  const left = takeDrafts(docks()), away = (ui.awayDrafts ||= new Map());
+  if (changed && ui.lastScreenKey) away.set(ui.lastScreenKey, new Map([...left.kept].filter(([, d]) => d.form)));
+  const drafts = changed ? null : left, back = changed ? away.get(screenKey) : null;
   swap(() => document.querySelectorAll("body > .qc-dock").forEach((n) => n.remove())); // the GM's Quick Check panel (gmstory.js)
   document.body.classList.toggle("term", term);
   root.classList.remove("term-clearing");
@@ -143,7 +146,7 @@ function render() {
   ui.lastScreenKey = screenKey;
   ui.wasTerm = term;
   if (term) drawTerm(changed, prevKeyed);
-  putDrafts([root], drafts || { kept: new Map() });
+  putDrafts([root], drafts || { kept: back || new Map() });
   bind();
   if (drafts) focusDraft(docks(), drafts);
 }

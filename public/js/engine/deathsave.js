@@ -183,6 +183,7 @@ export const deathSaveMethods = {
     const c = unit.character;
     unit.deathSave = null;
     c.deceased = true;
+    if (how !== "save") c.diedHow = how; // (no failed death save to take off "Deaths cheated")
     this.log(`${c.name} is dead.`, { kind: "defeat", unitId: unit.id });
     this.emit({ type: "death", unitId: unit.id, how });
   },
