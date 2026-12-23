@@ -585,6 +585,8 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .roster-hp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 2px; font-size: 12.5px; color: var(--muted); }
 .roster-hp.down span:first-child b { color: #ff5fa2; }
 .roster-hp .heal-row { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.roster-hp .exert-row { display: flex; flex-basis: 100%; gap: 10px; align-items: center; justify-content: space-between; }
+.roster-hp .exert-row .mini-btn:disabled { opacity: .4; cursor: default; }
 .roster-hp .heal-row input { width: 4.2em; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--border); background: rgba(8, 18, 12, .9); color: var(--text); }
 .roster-hp.deceased b { color: #ff5fa2; letter-spacing: .12em; }
 .roster-card.deceased .who { opacity: .55; filter: grayscale(1); }

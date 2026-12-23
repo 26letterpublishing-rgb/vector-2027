@@ -8109,3 +8109,7 @@ Jason: "Let's have Charm 5 unlock the ability to give items to other PCs. It wou
 
 ## Distractions: 30% per Drone (Jason, 2026-12-23)
 Jason, after seeing the numbers for 50%, 33%, 30%, and 25%: "33%", then "Let's do 30%". Each Drone on Defense now has a 30% chance (was 50%) to take 1 off an enemy Firearms shot: 20 Drones average −6 (was −10).
+
+## The GM takes 1 Exertion (Jason, 2026-12-23)
+Jason: "I need to give the GM an option to reduce a players current Exertion by 1." Party tab, under the HP tools: "Exertion 2 / 4" and a −1 Exertion button. Current Exertion only, never below 0; it works between fights and during one.
+- \*Between fights the player gets a short GM message ("You lose 1 Exertion (1 of 4 left)."); in a fight the fight history says it instead, so no popup covers the fight. \*Reset Combat gives it back, like everything else in the fight.

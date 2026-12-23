@@ -5568,6 +5568,13 @@ export class Combat {
       this.die(unit, "instant");
       return 0;
     }
+    // The GM takes 1 Exertion (Jason, 2026-12-23).
+    if (op === "exert") {
+      if (!((c.exertion?.current || 0) > 0)) return 0;
+      c.exertion.current -= 1;
+      this.log(`The GM takes 1 Exertion from ${c.name} (${c.exertion.current}/${c.exertion.max} left).`, { kind: "action", unitId });
+      return 1;
+    }
     let healed = 0;
     if (op === "revive") {
       if (c.hp.core > 0) return 0;

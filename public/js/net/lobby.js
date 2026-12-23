@@ -1698,6 +1698,20 @@ export class LobbyHost {
     this.save(); this.broadcast(); this.onChange();
   }
 
+  // -1 Exertion (Jason, 2026-12-23: "give the GM an option to reduce a players current Exertion by 1"). In a fight the
+  // fight history says so; between fights the player gets a short message.
+  takeExertion(playerId) {
+    const c = this.characters[playerId];
+    if (!c || c.deceased) return false;
+    const fought = this.inTheFight(playerId, "exert");
+    if (fought) return fought.amount > 0;
+    if (!((c.exertion?.current || 0) > 0)) return false;
+    c.exertion.current -= 1;
+    this.send({ type: "message", text: `You lose 1 Exertion (${c.exertion.current} of ${c.exertion.max} left).`, from: "gm" }, playerId);
+    this.save(); this.broadcast(); this.onChange();
+    return true;
+  }
+
   // A character at 0 HP or less: back on their feet at 1 HP (one Core ✕).
   reviveOne(playerId) {
     const c = this.characters[playerId];

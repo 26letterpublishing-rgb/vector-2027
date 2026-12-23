@@ -169,3 +169,12 @@ test("Gray is the color, Grey is the Race; a typed stopwatch name can't break it
   const svg = stopwatchSVG({ timing: { preparation: 1, execution: 1, recovery: 1 }, label: "<b>&" });
   assert.ok(!svg.includes("<b>") && svg.includes("&lt;b&gt;"));
 });
+
+test("the GM takes 1 Exertion in a fight, never below 0 (Jason, 2026-12-23)", () => {
+  const cb = duel(), c = cb.unit("john").character;
+  c.exertion = { ...c.exertion, current: 1 };
+  const max = c.exertion.max, hp = { ...c.hp };
+  assert.equal(cb.gmHp("john", "exert"), 1);
+  assert.equal(cb.gmHp("john", "exert"), 0);
+  assert.deepEqual([c.exertion.current, c.exertion.max, c.hp], [0, max, hp]);
+});
