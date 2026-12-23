@@ -387,3 +387,36 @@ test("A Shepherd who raises INT after every Milestone has 16 Drones at Milestone
   assert.deepEqual(droneRecord(c), { have: 16, broken: 0 });
   assert.equal(awardDrone(c, 17), false, "16 is the most without Flock+");
 });
+
+// Jason, 2026-12-23: with Mastery: INT and four d12s, a Shepherd flies 20 Drones (25 with Flock+).
+test("INT 20: 20 Drones (25 with Flock+) are earned, saved, fly in, shoot, fall and are repaired", () => {
+  const D12 = { dice: [12, 12, 12, 12], visible: true };
+  for (const [abilities, most] of [[[], 20], [["ds:flock-plus"], 25]]) {
+    const c = shepherd({ have: 1, abilities: ["mastery:INT", ...abilities] });
+    c.attributes.INT = structuredClone(D12);
+    for (let n = 1; n <= 30; n++) awardDrone(c, n);
+    assert.deepEqual(droneRecord(c), { have: most, broken: 0 });
+    assert.equal(workingDrones(cleanCharacter(JSON.parse(JSON.stringify(c)))), most, "a saved character keeps them all");
+
+    const { combat, jane } = fight({ have: most, abilities: ["ds:tiny-guns", ...abilities] });
+    jane.character.attributes.INT = structuredClone(D12);
+    jane.character.drones = { have: most, broken: 0 };
+    combat.state.drones = {};
+    combat.flockOf(jane);
+    assert.ok(runUntil(combat, () => air(combat) === most), "every wave flies in");
+    const shots = new Set();
+    combat.on((e) => { if (e.type === "drone-shot") shots.add(e.n); });
+    combat.setDroneSetting(jane, "offense");
+    const op = combat.unit("op");
+    for (let t = 0; t < 120 && shots.size < most; t += 0.25) {
+      Object.assign(op.character.hp, { stability: 99, core: 99 });
+      for (const u of combat.state.units) u.atb = 0;
+      combat.state.pending = null;
+      combat.advance(0.25);
+    }
+    assert.equal(shots.size, most, "every Drone shoots");
+    for (const d of combat.state.drones.jane.flock) { combat.hitDrone(jane, d, 1); combat.hitDrone(jane, d, 15); }
+    assert.equal(workingDrones(jane.character), 0);
+    assert.equal(repairDrones(jane.character), most);
+  }
+});
