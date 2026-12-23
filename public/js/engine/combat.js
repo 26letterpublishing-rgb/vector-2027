@@ -1712,7 +1712,8 @@ export class Combat {
         const a = unit.action;
         if (a?.id === "draw") this.drawGun(unit, a.gunUid);
         // Deploy: set up (and in hand); Pack Up: free to move again.
-        if (a?.id === "deploy") { unit.deployedUid = a.gunUid; this.drawGun(unit, a.gunUid); this.log(`${unit.character.name}'s ${this.gun(unit, a.gunUid)?.weapon.name} is set up.`, { kind: "action", unitId: unit.id }); }
+        if (a?.id === "deploy" && !this.gun(unit, a.gunUid)) this.log(`${unit.character.name} no longer has the gun to set up.`, { kind: "warn", unitId: unit.id }); // disarmed meanwhile
+        else if (a?.id === "deploy") { unit.deployedUid = a.gunUid; this.drawGun(unit, a.gunUid); this.log(`${unit.character.name}'s ${this.gun(unit, a.gunUid)?.weapon.name} is set up.`, { kind: "action", unitId: unit.id }); }
         if (a?.id === "grab") this.grabSpear(unit);
         if (a?.id === "carry") this.pickUpBody(unit, a.targetId);
         if (a?.id === "put-down") this.putDownBody(unit);
@@ -1825,6 +1826,7 @@ export class Combat {
     s.pending = null;
     s.queue = s.queue.filter((id) => id !== unit.id);
     unit.ready = false;
+    unit.counterReady = false; // the freeze was for this turn
     unit.atb = Math.max(0, unit.atb - CONFIG.atbThreshold);
     this.log(`${unit.character.name}'s action was interrupted!`, { kind: "warn", unitId: unit.id });
     this.emit({ type: "phase", unitId: unit.id, phase: "decision" });
@@ -2178,7 +2180,7 @@ export class Combat {
     const bm = BM.bmFirePlan(this, unit, choice, { g, target, distance, aims, held, fire }); // Black Market weapons: reach, X-Ray Scope, Sweep
     if (bm.error) return { ok: false, error: bm.error };
     // Called Shot: one aimed shot, double Preparation.
-    const cs = CS.calledFor(this, unit, target, "fire", choice.called, { multi: Boolean(auto || burst || both || fan || suppress || group || split || g.weapon.volley || g.weapon.cone || g.weapon.railLine) });
+    const cs = CS.calledFor(this, unit, target, "fire", choice.called, { multi: Boolean(auto || burst || both || fan || suppress || group || split || g.weapon.volley || g.weapon.cone || g.weapon.railLine || bm.sweep?.length > 1) });
     if (cs.error) return { ok: false, error: cs.error };
     const called = cs.slot;
     if (called) timing = CS.calledTiming(timing);
@@ -3319,7 +3321,10 @@ export class Combat {
       const g = this.gun(attacker, a.gunUid), aim = target?.pos ? target : a.burstTargets?.map((id) => this.unit(id)).find((u) => u?.pos);
       if (g && g.mag > 0 && !g.item.jammed && !g.item.broken) {
         a.paid = true;
-        g.item.mag = Math.max(0, g.mag - (a.suppress ? g.weapon.suppress.rounds : g.weapon.roundsPerShot || 1));
+        const used = Math.min(g.mag, a.suppress ? g.weapon.suppress.rounds : g.weapon.roundsPerShot || 1), amps = Math.min(g.item.ampRounds || 0, g.mag);
+        a.groupAmp = amps > 0; // Amp rounds: the one shot is an Amp shot for everyone it hits
+        if (a.groupAmp) g.item.ampRounds = Math.max(0, amps - used);
+        g.item.mag = Math.max(0, g.mag - used);
         if (g.weapon.railLine && aim) this.railBreach(attacker, aim, g.weapon);
       }
     }
@@ -3481,6 +3486,7 @@ export class Combat {
     this.droneMarks(this.state.pending); // Drone Shepherd (engine/drones.js): Distractions
     // The later targets of a cone: the ones who can't Dodge don't get one either.
     if (shared) {
+      if (target && this.isShot(profile) && targetingEye(attacker.character)) { attacker.eyeShots ||= {}; attacker.eyeShots[target.id] = (attacker.eyeShots[target.id] || 0) + 1; } // each of them was shot at
       const p = this.state.pending;
       if (this.noDodge(attacker, target, p, profile, p.attack.check) || this.fixedDefense(attacker, target, p, profile, p.attack.check)) return true;
     }
@@ -4254,7 +4260,7 @@ export class Combat {
   noDodge(attacker, target, p, pf, check) {
     const A = attacker.character;
     // Signal Hunter: Predictive Model. The named enemy's first attack on them misses (no Dodge needed).
-    if (target && SH.predictedMiss(attacker, target)) {
+    if (target && pf.kind !== "break-free" && SH.predictedMiss(attacker, target)) {
       const outcome = { winner: "defender", tieStep: null, critical: false, criticalFailure: false };
       p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
       p.outcome = outcome;
@@ -5306,7 +5312,7 @@ export class Combat {
     this.log(`${unit.character.name}'s ${wasMoving ? "move" : "action"} is interrupted! Decision → 0%`, { kind: "warn", unitId: unit.id });
     if (wasMoving) this.recordMomentum(unit); // the hexes covered still count
     this.toDecision(unit, 0);
-    if (wasMoving) { this.layoutHex(this.hexOf(unit)); this.faceNearestEnemy(unit); }
+    if (wasMoving) { this.layoutHex(this.hexOf(unit)); this.stepOff(unit); this.faceNearestEnemy(unit); }
   }
 
   // ---- Using items in a fight (Jason, 2026-12-06) ----
@@ -5418,6 +5424,7 @@ export class Combat {
     else if (c.lazarusFusion && !unit.fusionUsed) { unit.fusionUsed = true; name = "Lazarus Fusion"; }
     else return false;
     c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
+    unit.asleep = false;
     this.log(`${c.name} goes down… and ${name} kicks in: back up with full Stability and Core!`, { kind: "crit", unitId: unit.id });
     this.emit({ type: "lazarus", unitId: unit.id, name });
     return true;

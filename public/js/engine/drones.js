@@ -252,7 +252,8 @@ export const droneMethods = {
 
   // Practice: a Drone it cost is back after the action.
   dronesRefill(unit) {
-    for (const d of this.state.drones?.[unit.id]?.flock || []) if (!["waiting", "air", "diving"].includes(d.status)) Object.assign(d, { status: "air", shield: true, nextShot: null });
+    const f = this.state.drones?.[unit.id];
+    for (const d of f?.flock || []) if (!["waiting", "air", "diving"].includes(d.status)) Object.assign(d, { status: "air", shield: true, nextShot: f.setting === "offense" ? this.nextShotSlot(unit, f) : null });
   },
   // Someone who joins mid-fight: what they came with.
   dronesJoin(unit) {

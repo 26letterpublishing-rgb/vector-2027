@@ -240,6 +240,7 @@ export function bmShotProfile(cb, attacker, target, g, a, profile) {
   const loaded = Math.max(0, Math.min(g.item.ampRounds || 0, g.mag));
   if (used > 0 && loaded > 0) { ampRound = true; g.item.ampRounds = Math.max(0, loaded - used); }
   if (a.sweep) { if (!a.paid) a.sweepAmp = ampRound; else ampRound = Boolean(a.sweepAmp); a.paid = true; }
+  if (a.group || a.suppress) ampRound = Boolean(a.groupAmp); // paid in beginResolution
   let pf = { ...profile, ...shotAmp(attacker.character, w, ampRound) };
   if (!w.blackMarket) return { profile: pf };
   const distance = hexDistance(cb.hexOf(attacker), cb.hexOf(target));

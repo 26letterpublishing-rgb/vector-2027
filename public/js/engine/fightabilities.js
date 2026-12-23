@@ -17,6 +17,7 @@ import { CONFIG } from "./config.js";
 import { ownSprite, shapeshift, canShapeshiftTo } from "./creation.js";
 import { hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
+import { asSeen } from "./unseen.js";
 import { PACKAGE, STRIKE_SECONDS, sendStrike } from "./strikes.js";
 import { SH_RULES, quickOpposed } from "./huntercombat.js";
 import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
@@ -43,6 +44,8 @@ export const FIGHT_ABILITIES = [
   { id: "race:shapeshift", race: "Draco Prime", label: "Shapeshift", text: "look like someone in the fight", target: true, repeat: true },
 ];
 
+// Where everyone else sees them: a hidden character (Unseen Movement) is on their old spot.
+const seenHex = (combat, viewer, u) => asSeen(combat, viewer.id, () => combat.hexOf(u));
 const owns = (c, id) => (c?.abilities || []).some((a) => (a.id || a.name) === id);
 
 // What this fighter can set off now: [{ id, label, text, enabled, note?, targets? }].
@@ -70,7 +73,7 @@ export function fightAbilityOptions(combat, unitId) {
     }
     if (!used && a.id === "bc:special-delivery") {
       const here = combat.hexOf(unit);
-      targets = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && hexDistance(here, combat.hexOf(u)) <= SPECIAL_DELIVERY.range).map((u) => ({ id: u.id, name: u.character.name }));
+      targets = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && hexDistance(here, seenHex(combat, unit, u)) <= SPECIAL_DELIVERY.range).map((u) => ({ id: u.id, name: u.character.name }));
       if (!targets.length) note = "no one within 10 hexes";
     }
     // Signal Hunter
@@ -148,6 +151,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     if (other.action?.dash) Object.assign(other.action.dash, { from: { ...other.pos }, to: { ...other.pos }, landed: true });
     combat.layoutHex(combat.hexOf(unit));
     combat.layoutHex(combat.hexOf(other));
+    combat.stepOff(other); // a Mech that landed on someone else
     combat.log(`${name}: Mandela Teleport! ${name} and ${other.character.name} have always been standing where the other was.`, { kind: "action", unitId });
   } else if (id === "bc:bulk-order") {
     let n = 0;
@@ -169,7 +173,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     const target = option.targets.some((t) => t.id === targetId) ? combat.unit(targetId) : null;
     if (!target) return { ok: false, error: "Pick where the package lands." };
     (unit.used ||= {})[id] = true;
-    const hex = combat.hexOf(target);
+    const hex = seenHex(combat, unit, target);
     const strike = sendStrike(combat, unit, "package", hex); // engine/strikes.js: it lands there after 5 s
     combat.log(`${name}: Special Delivery! A drone is bringing a package to hex ${hex.col + 1},${hex.row + 1}. It lands in ${STRIKE_SECONDS} s.`, { kind: "action", unitId });
     combat.emit({ type: "strike-sent", unitId, id: strike.id, hex, what: "package" });

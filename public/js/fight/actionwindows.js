@@ -439,7 +439,7 @@ export function openFirePrompt(unitId) {
     const base = combat.firePlan(unit, { ...pick, called: null });
     const bw = WEAPONS[g.weapon];
     updateCalled(node, pick, { character: c, kind: "fire", target: combat.unit(pick.targetId || fire.targets[0]), dice: base.ok ? base.profile.damageDice : bw?.damageDice || [], attr: base.ok ? base.profile.damageAttr || "PER" : "PER", critMult: 2 * (bw?.critExtra || 1),
-      multi: Boolean(bw?.volley || bw?.cone || bw?.railLine || (base.ok && (base.auto || base.burst || base.both || base.fan || base.suppress || base.group || base.split))) });
+      multi: Boolean(bw?.volley || bw?.cone || bw?.railLine || (base.ok && (base.auto || base.burst || base.both || base.fan || base.suppress || base.group || base.split || base.sweep?.length > 1))) });
     const plan = combat.firePlan(unit, pick);
     const hands = node.querySelector("[data-hands]");
     // Combat Rifle: the 3-Round Burst switch (needs 3 rounds in the magazine).

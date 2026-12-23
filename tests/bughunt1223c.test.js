@@ -265,3 +265,28 @@ test("Permanently Kill: a claimed chain step is asked about too, and the task fa
   assert.deepEqual(broken, ["chain-broken"]);
   assert.ok(h.characters.p1.netTasks[0]?.goneAt > 0);
 });
+
+test("an Amp round in a cone counts for everyone it hits, and is used up", () => {
+  const cb = crowd("punt-gun");
+  cb.guns(cb.unit("a"))[0].item.ampRounds = 1;
+  fireAll(cb);
+  assert.equal(cb.guns(cb.unit("a"))[0].item.ampRounds, 0);
+  assert.equal(cb.unit("a").character.items[0].mag, 0);
+});
+
+test("Lazarus out of a sleep: later they can still die", () => {
+  const cb = fight({ setup: (c) => { c.lazarus = true; } }, {});
+  const u = cb.unit("a");
+  u.asleep = true; cb.defeat(u);
+  assert.deepEqual([u.defeated, u.asleep], [false, false]);
+  u.character.hp = { stability: 0, core: 0 }; cb.defeat(u);
+  assert.deepEqual(cb.state.deathChoices, ["a"]);
+});
+
+test("Special Delivery goes where a hidden character is seen, not where they are", () => {
+  const cb = fight({ abilities: ["bc:special-delivery"] }, {}, 6);
+  const b = cb.unit("b"), seen = { ...cb.unit("a").pos };
+  b.unseen = { pos: { x: seen.x, y: seen.y }, facing: 0 };
+  assert.ok(useFightAbility(cb, "a", "bc:special-delivery", { targetId: "b" }).ok);
+  assert.ok(sameHex(cb.state.strikes[0].hex, cb.hexOf(cb.unit("a"))));
+});
