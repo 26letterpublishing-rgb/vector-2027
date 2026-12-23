@@ -8107,5 +8107,5 @@ Jason: "Let's have Charm 5 unlock the ability to give items to other PCs. It wou
 - \*The other player also sees a short popup, besides the inbox line. Someone who never had Yomi sees their Yomi once they get some.
 - \*Coupon Exploit goods stay unsellable after they change hands.
 
-## Distractions: 1 in 3 per Drone (Jason, 2026-12-23)
-Jason, after seeing the numbers for 50%, 33%, and 25%: "33%". Each Drone on Defense now has a 1 in 3 chance (was 50%) to take 1 off an enemy Firearms shot: 20 Drones average −6.7 (was −10).
+## Distractions: 30% per Drone (Jason, 2026-12-23)
+Jason, after seeing the numbers for 50%, 33%, 30%, and 25%: "33%", then "Let's do 30%". Each Drone on Defense now has a 30% chance (was 50%) to take 1 off an enemy Firearms shot: 20 Drones average −6 (was −10).

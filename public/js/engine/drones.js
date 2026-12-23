@@ -37,7 +37,7 @@ export const DRONE_RULES = {
   shotSeconds: 20, minShotSeconds: 2, shotSkills: ["Mechanics", "Technology"], // −1 s per level of each
   offset: [1, 5],           // each extra Drone shoots 1-5 s after the one before it
   settingSeconds: 0.1,      // changing the setting: 0.1 / 0.1 / 0.1 s
-  distractChance: 1 / 3,    // Distractions: −1 To-Hit per Drone, 1 in 3 each (Jason, 2026-12-23: 33%; was 50%)
+  distractChance: 0.3,      // Distractions: −1 To-Hit per Drone, 30% each (Jason, 2026-12-23; was 50%)
   shieldChance: 0.1,        // Drone Shield: 10% per Drone, one at most
   overwatch: -2,            // Overwatch: enemies' Defense rolls
   hunterToHit: 6,           // Hunter-Killer: your shots at the marked enemy
@@ -363,7 +363,7 @@ export const droneMethods = {
   },
   isFirearmsShot(pf) { return pf?.kind === "gun" && !pf.rocket && !pf.mech && !pf.splash; },
   // A new attack is ready to roll (hook at the end of beginResolution): Distractions take 1 off its To-Hit
-  // for each Drone (1 in 3 each) of every Shepherd in Defense whose side it's aimed at.
+  // for each Drone (30% each) of every Shepherd in Defense whose side it's aimed at.
   droneMarks(p) {
     if (p?.type !== "resolution" || !p.targetId || !this.isFirearmsShot(p.profile)) return;
     const attacker = this.unit(p.attackerId);
