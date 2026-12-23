@@ -19,6 +19,7 @@ import { abilityIcon, abilityIconURL } from "./abilityicons.js";
 import { tintPicture } from "./itemart.js";
 import { sound } from "./sound.js";
 import { ballFlight } from "./ballflight.js";
+import { isMoving, paintBall } from "./ballskins.js";
 
 // Jason: "obnoxious" Japanese TV-commercial text after the draw. Each burst
 // pops in somewhere around the machine: the Japanese big, romaji + English small.
@@ -57,38 +58,38 @@ const CHUTE_X = [-0.6, -0.17, 0.26]; // the coin slot sits to the right
 
 const ballColor = (id) => abilityColor(abilityInfo(id));
 
-// A ball's skin: its colour all round, the Ability's icon printed on two
-// sides. The icon loads a moment later (it's an SVG drawn into the canvas).
-const skinCache = new Map();
-function ballSkin(id) {
-  if (skinCache.has(id)) return skinCache.get(id);
+// A ball's skin (ui/ballskins.js): its own pattern, the Ability's icon on two sides. The icon comes a moment later.
+const SKIN_W = 384, SKIN_H = 192;
+const skinCache = new Map(); // "id color" -> { texture, paint, moving, at }
+function skinOf(id) {
+  const info = abilityInfo(id), color = ballColor(id), key = `${id} ${color}`;
+  if (skinCache.has(key)) return skinCache.get(key);
   const canvas = document.createElement("canvas");
-  canvas.width = 256; canvas.height = 128;
+  canvas.width = SKIN_W; canvas.height = SKIN_H;
   const g = canvas.getContext("2d");
-  g.fillStyle = ballColor(id);
-  g.fillRect(0, 0, 256, 128);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const info = abilityInfo(id);
+  const skin = { texture, icon: null, at: 0, moving: isMoving(info.kind), paint(t = 0) { paintBall(g, SKIN_W, SKIN_H, info.kind, color, skin.icon, t); texture.needsUpdate = true; } };
+  skin.paint();
   const png = abilityIconURL(info.kind);
-  // 16-bit icon: tinted like Cart Mart's guns in the ball's colour (Rainbow
-  // with no Attribute) on a white disc; the line drawing (dark) with no PNG.
+  // 16-bit icon in the ball's colour; the line drawing with no PNG.
   const svg = png ? null : abilityIcon(info.kind)
-    .replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" color="#0b0f14" `);
+    .replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" color="${color}" `);
   const img = new Image();
-  img.onload = () => {
-    const art = img;
-    for (const cx of [64, 192]) {
-      g.fillStyle = "rgba(255,255,255,.88)";
-      g.beginPath(); g.arc(cx, 64, 34, 0, Math.PI * 2); g.fill();
-      g.drawImage(art, cx - 28, 36, 56, 56);
-    }
-    texture.needsUpdate = true;
-  };
-  if (png) tintPicture(png, ballColor(id)).then((url) => { img.src = url; }).catch(() => { img.src = png; });
+  img.onload = () => { skin.icon = img; skin.paint(performance.now() / 1000); };
+  if (png) tintPicture(png, color).then((url) => { img.src = url; }).catch(() => { img.src = png; });
   else img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  skinCache.set(id, texture);
-  return texture;
+  skinCache.set(key, skin);
+  return skin;
+}
+const ballSkin = (id) => skinOf(id).texture;
+// The rare balls' skins move: the one waiting longest is repainted each frame, so a full machine stays smooth.
+function moveSkins(ids, now) {
+  let next = null;
+  for (const id of ids) { const s = skinOf(id); if (s.moving && (!next || s.at < next.at)) next = s; }
+  if (!next || now - next.at < 33) return;
+  next.at = now;
+  next.paint(now / 1000);
 }
 
 // The red sign: 自動販売機 / JIDŌHANBAIKI, lit.
@@ -191,7 +192,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
     <div class="vm3d" role="dialog" aria-label="Jidōhanbaiki">
       <div class="vm3d-stage" data-stage></div>
       <div class="vm-panel"><div class="vm-count"><b>${total}</b> ball${total === 1 ? "" : "s"} · <b>${pool.length}</b> Abilit${pool.length === 1 ? "y" : "ies"}</div>${ids.length ? "" : "<span>Empty: raise your Attributes and Skills to fill it.</span>"}</div>
-      ${preview ? `<p class="vm-note">Colours and icons only: what a ball is stays a secret until it's drawn at a Milestone. Drag to turn the machine.</p><button type="button" class="chip-btn vm-close" data-close>Close</button>` : `<p class="vm-note">Tap to skip</p>`}
+      ${preview ? `<p class="vm-note">Patterns and icons only: what a ball is stays a secret until it's drawn at a Milestone. Drag to turn the machine.</p><button type="button" class="chip-btn vm-close" data-close>Close</button>` : `<p class="vm-note">Tap to skip</p>`}
     </div>`;
   document.body.append(layer);
   const stage = layer.querySelector("[data-stage]");
@@ -281,6 +282,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
   let shake = 0, frame = 0, last = performance.now();
   const start = last;
   const drops = [];
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, movers = [...new Set(ids)].filter((id) => isMoving(abilityInfo(id).kind));
   const loop = (now) => {
     if (!layer.isConnected) return;
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -294,13 +296,14 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       machine.rotation.z = (Math.random() - 0.5) * 0.02 * shake;
     } else { machine.position.x = 0; machine.rotation.z = 0; }
     for (const f of flaps) f.pivot.rotation.x += ((f.open ? -1.2 : 0) - f.pivot.rotation.x) * 0.2;
+    if (!calm && !flight) moveSkins(movers, now);
     renderer.render(scene, camera);
     frame = requestAnimationFrame(loop);
   };
-  frame = requestAnimationFrame(loop);
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let finished = false, flight = null;
+  frame = requestAnimationFrame(loop);
   // The drawn balls fly out over the page (ui/ballflight.js); onDone(flight) lands them on the Milestone cards.
   // Skipped before they came out: they're on their cards at once.
   const launch = (landed) => {
@@ -314,7 +317,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
     };
     try {
-      flight = ballFlight({ skin: ballSkin, color: ballColor, reduced, landed, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) },
+      flight = ballFlight({ skin: ballSkin, tick: (now) => { if (!reduced) moveSkins(drawn, now); }, color: ballColor, reduced, landed, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) },
         balls: drawn.slice(0, 3).map((id) => ({ id, d: 40, ...at(id) })) });
       for (const d of drops) d.mesh.visible = false;
     } catch (err) { console.error("the balls couldn't fly", err); } // the cards still show the numbers

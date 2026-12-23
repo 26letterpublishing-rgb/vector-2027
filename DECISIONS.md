@@ -7959,3 +7959,7 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - `js/freshstart.js`: once per browser, the first time the new version opens, every character and every room's progress goes,
   the automatic backups' characters too. Kept*: story scripts (their room can be reopened, empty), the NPC library,
   settings, and files saved on a computer (an old character file can still be loaded by hand).
+
+## Every Jidōhanbaiki ball is unique (Jason, 2026-12-22: "Add them, then push everything live")
+- 186 designs (`ui/ballskins.js`): general Abilities in their Attribute's color, Class ones in colors of their own (they were
+  all white), numbered sets (I to V) alike, the icon on every ball. 23 rare ones move* (Vector, Joker, Overwrite...).

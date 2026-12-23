@@ -4,7 +4,8 @@
 import * as THREE from "../vendor/three.module.min.js";
 
 const FLY = 0.95, LAND = 0.72, GAP = 0.18; // seconds
-export function ballFlight({ balls, skin, color, sound = {}, reduced = false, landed = false }) {
+// skin(id): the ball's texture; tick(now): repaints the ones that move.
+export function ballFlight({ balls, skin, tick = null, color, sound = {}, reduced = false, landed = false }) {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:9500;pointer-events:none;margin:0";
   document.body.append(canvas);
@@ -69,6 +70,7 @@ export function ballFlight({ balls, skin, color, sound = {}, reduced = false, la
       b.trail.forEach((m, k) => { const q = b.past[(k + 1) * 2]; m.visible = !b.down && !reduced && Boolean(q); if (q) { m.position.set(q.x, H - q.y, -60 - k); m.scale.setScalar(q.d * 0.7 * (1 - k / 15)); } });
       const banned = b.el?.closest(".banned"); b.mesh.material.color.set(banned ? 0x555555 : 0xffffff);
     }
+    tick?.(now);
     renderer.render(scene, camera);
     frame = requestAnimationFrame(loop);
   };
