@@ -33,7 +33,10 @@ export function syncVitals({ reset = false } = {}) {
   const roster = readRoster(), before = JSON.stringify(roster);
   for (const unitId of Object.keys(ENCOUNTER.seats || {})) {
     const rc = rosterFor(roster, unitId);
-    if (rc) copyVitals(rc, combat.unit(unitId).character);
+    if (!rc) continue;
+    const c = combat.unit(unitId).character;
+    copyVitals(rc, c);
+    if (reset) { if (c.deceased) rc.deceased = true; else delete rc.deceased; } // Reset Combat undoes a death, the GM's too
   }
   if (JSON.stringify(roster) !== before) writeRoster(roster);
 }

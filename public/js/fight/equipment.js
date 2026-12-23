@@ -25,7 +25,7 @@ import { resultKind } from "../ui/resulttext.js";
 import { confirmBox, showNotice, openModal, createPlayerPopups } from "../ui/playerui.js";
 import { sound } from "../ui/sound.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
-import { $, ENCOUNTER, app, combat, guest, host, lobbyClient, map, mirrorShop, playClock, playerViewOf, readRoster, writeRoster, roller, PRACTICE } from "../main.js";
+import { $, ENCOUNTER, app, combat, guest, host, isMine, lobbyClient, map, mirrorShop, playClock, playerViewOf, readRoster, writeRoster, roller, PRACTICE } from "../main.js";
 // ---------- Equipment tab and Cart Mart ----------
 // A player shops for their own character (the GM's computer runs the order).
 // Explore Features: each fighter starts with 100 Karma to try Cart Mart, and
@@ -47,7 +47,7 @@ export function exploreFund(c) {
 export function myShopper(c) {
   if (guest) {
     const me = lobbyClient?.character;
-    if (!me || (c && c.id !== me.id)) return null;
+    if (!me || (c && !isMine(c))) return null;
     // Mid-fight the fighter is the up-to-date copy (armor broken this fight).
     return app.fightLive && c ? c : me;
   }

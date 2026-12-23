@@ -540,18 +540,24 @@ export function renderInbox() {
   // Messages with the GM (only in a game room).
   const box = $("inboxMessages");
   if (box) {
+    // What they're writing stays through a redraw, keyboard and all.
+    const was = box.querySelector("textarea"), typed = was && { value: was.value, disabled: was.disabled, focus: document.activeElement === was, from: was.selectionStart, to: was.selectionEnd };
     box.innerHTML = room ? `<div class="inbox-head">Messages with the GM</div>
       <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : m.from === "network" ? "The Network" : "GM"}</small>${escapeHtml(m.text)}${m.file ? `<div>${fileChipHTML(room, m.file)}</div>` : ""}</div>`).join("") : `<small>No messages yet.</small>`}</div>
       <form class="inbox-compose" data-inbox-send><textarea rows="2" maxlength="400" placeholder="Write to the GM…" aria-label="Message to the GM"></textarea><button type="submit" class="chip-btn go">Send</button></form>` : "";
-    const form = box.querySelector("[data-inbox-send]");
+    const form = box.querySelector("[data-inbox-send]"), draft = form?.querySelector("textarea");
+    if (draft && typed) {
+      draft.value = typed.value; draft.disabled = typed.disabled;
+      if (typed.focus) { draft.focus({ preventScroll: true }); draft.setSelectionRange(typed.from, typed.to); }
+    }
     form?.addEventListener("submit", (e) => {
       e.preventDefault();
       const area = form.querySelector("textarea");
       const text = area.value.trim();
       if (!text) return;
       area.disabled = true;
-      lobbyClient.messageGm(text).then(() => { saveMessage(room, { from: "me", text }); renderInbox(); })
-        .catch(() => { area.disabled = false; showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4"); });
+      lobbyClient.messageGm(text).then(() => { saveMessage(room, { from: "me", text }); const now = $("inboxMessages")?.querySelector("textarea"); if (now) { now.value = ""; now.disabled = false; } renderInbox(); })
+        .catch(() => { const now = $("inboxMessages")?.querySelector("textarea"); if (now) now.disabled = false; showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4"); });
     });
     // A picture opens the shared whiteboard, drawn on in this character's ATB color.
     box.querySelectorAll("[data-open-board]").forEach((b) => b.addEventListener("click", () => {
@@ -565,8 +571,9 @@ export function renderInbox() {
   // "Replay tutorial" is pinned at the top (Jason, 2026-12-04); the other notes follow, newest first.
   const pinned = (n) => n.key === "tut-intro";
   const ordered = [...notes.filter(pinned), ...notes.filter((n) => !pinned(n)).reverse()];
+  const open = new Set([...body.querySelectorAll("details[open]")].map((d) => d.dataset.note)); // an open note stays open
   body.innerHTML = ordered.length
-    ? ordered.map((n) => `<details class="inbox-note ${n.unread && !pinned(n) ? "unread" : ""} ${pinned(n) ? "pinned" : ""}"><summary>${pinned(n) ? "📌 Replay tutorial" : escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}${n.key?.startsWith("tut-") ? `<button type="button" class="chip-btn" data-replay="${escapeHtml(n.key)}">${pinned(n) ? "Replay tutorial" : "Replay"}</button>` : ""}</details>`).join("")
+    ? ordered.map((n) => `<details data-note="${escapeHtml(n.key || n.title)}" ${open.has(String(n.key || n.title)) ? "open" : ""} class="inbox-note ${n.unread && !pinned(n) ? "unread" : ""} ${pinned(n) ? "pinned" : ""}"><summary>${pinned(n) ? "📌 Replay tutorial" : escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}${n.key?.startsWith("tut-") ? `<button type="button" class="chip-btn" data-replay="${escapeHtml(n.key)}">${pinned(n) ? "Replay tutorial" : "Replay"}</button>` : ""}</details>`).join("")
     : `<small>No notes.</small>`;
   // Every tutorial can be shown again from here (Jason, 2026-12-02); the tour replays with Next buttons.
   body.querySelectorAll("[data-replay]").forEach((b) => b.addEventListener("click", () => {

@@ -158,6 +158,8 @@ test("Inverted Outcome never tells a Secret Difficulty", () => {
     assert.ok(invertCheck(h, "p2", { checkId: "k1" }));
     const text = h.sent.find((m) => m.type === "dt-note" && m.to === "p1").text;
     assert.equal(/77|\d/.test(text), !secret, text);
+    const saved = [...store.values()].some((v) => v.includes('"inverted":"Chaos"'));
+    assert.ok(saved, "a GM reload keeps the new result");
   }
 });
 
@@ -169,4 +171,35 @@ test("giving Reverence to someone at 10 counts nobody; a Keyword's name loses th
   assert.equal(h.give("all", "XP", 1), 2);
   assert.equal(keywordName("Vault Door:"), "Vault Door");
   assert.equal(keywordName(":"), "");
+});
+
+test("your own Inverted Outcome on a secret check: the stream gets the result, no number", () => {
+  const h = host({ p1: pc() });
+  const sent = [];
+  h.streamEvent = (feature, pid, data) => sent.push(data);
+  const entry = { id: "k", attr: "PER", skill: "Awareness", dc: 40, secret: true, total: 80, critical: "success", success: true };
+  h.streamCheck("p1", entry, { inverted: true, character: h.characters.p1 });
+  assert.equal(sent[0].total, null);
+  assert.equal(sent[0].kind, "crit-win");
+  assert.equal(JSON.stringify(sent[0]).includes("80"), false);
+});
+
+test("someone who died in the fight, left and came back: Reset Combat still undoes it", () => {
+  const cb = fight({}, {});
+  const c = cb.unit("a").character, was = { ...c.hp };
+  c.deceased = true; c.hp = { stability: 0, core: 0 };
+  cb.leave("a"); cb.join(c, { col: 1, row: 1 }); cb.reset();
+  assert.equal(c.deceased, undefined);
+  assert.deepEqual(c.hp, was);
+});
+
+test("Permanently Kill breaks a chain step once, not again when they make a new character", () => {
+  const h = host({ p1: pc() });
+  h.characters.p1.netTasks = [{ id: "t1", status: "open", chain: { id: "ch", step: 0 } }];
+  h.net.chains = { ch: { open: true, idx: 0 } };
+  const broken = [];
+  h.netEvent = (e) => broken.push(e.type);
+  h.killForever("p1");
+  h.forgetBusiness("p1", h.characters.p1);
+  assert.deepEqual(broken, ["chain-broken"]);
 });

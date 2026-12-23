@@ -170,7 +170,7 @@ export function useTargets(rule, party, userId) {
 }
 
 // The numbers a use can change, for Undo.
-const snap = (c) => JSON.parse(JSON.stringify({ hp: c.hp, network: c.network ? { vectorScore: c.network.vectorScore } : null, bm: c.bm ? { known: c.bm.known || {} } : null, coupon: c.coupon || false, couponSession: c.couponSession ?? null,
+const snap = (c) => JSON.parse(JSON.stringify({ hp: c.hp, ghostPenalty: c.ghostPenalty ?? null, network: c.network ? { vectorScore: c.network.vectorScore } : null, bm: c.bm ? { known: c.bm.known || {} } : null, coupon: c.coupon || false, couponSession: c.couponSession ?? null,
   exertion: c.exertion || null, cybernetics: c.cybernetics || {}, attributes: c.attributes || null, thresholdMod: c.thresholdMod || 0, lazarus: Boolean(c.lazarus), lazarusFusion: Boolean(c.lazarusFusion), stimDoses: c.stimDoses || null }));
 const flag = (c, key, on) => { if (on) c[key] = true; else delete c[key]; };
 function restore(c, s) {
@@ -193,6 +193,7 @@ function restore(c, s) {
 const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 function putBack(c, b, a) {
+  if ("ghostPenalty" in b && b.ghostPenalty !== a.ghostPenalty) { if (b.ghostPenalty == null) delete c.ghostPenalty; else c.ghostPenalty = b.ghostPenalty; }
   if (c.hp && b.hp && a.hp) for (const [k, max] of [["stability", CONFIG.stabilityMarks], ["core", CONFIG.coreMarks]]) c.hp[k] = clamp((c.hp[k] || 0) + (b.hp[k] || 0) - (a.hp[k] || 0), 0, max);
   if (c.exertion && b.exertion && a.exertion) {
     c.exertion.max = Math.max(0, (c.exertion.max || 0) + (b.exertion.max || 0) - (a.exertion.max || 0));

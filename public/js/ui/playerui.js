@@ -25,7 +25,7 @@ import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
 import { flipCoin } from "./coinflip.js";
 import { escapeHtml } from "./history.js";
-import { openPrompt, openPhysicalDice, openManualTotal } from "./rollprompt.js";
+import { openPrompt, openPhysicalDice, openManualTotal, isPromptOpen, promptKey } from "./rollprompt.js";
 import { showRollConfirm, REROLL_COST } from "./rollconfirm.js";
 import { checkTrickOptions, markTrick, maxFaces, invertTotal, WEIGHTED_DICE, PROBABILITY_BEND, LUCKY_GLITCH, INVERTED_OUTCOME, INVERT_COST } from "../engine/dicetricks.js"; // Dice tricks
 import { pickDieFace, listenForTrickOffers, styleTricks } from "./dicetricks.js";
@@ -768,9 +768,10 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
 
   // The GM asked for a check. Roll the 3D dice or enter physical dice;
   // confirm (or spend 2 Reverence to reroll) when a reroll is affordable.
-  function openCheck(check) {
+  function openCheck(check, turn = {}) {
     const c = getCharacter();
-    if (!c) return;
+    if (!c) { turn.done = true; return; }
+    turn.step = "window";
     // The GM sends the exact dice (Mastery! makes them bigger); older GMs don't.
     const own = Array.isArray(check.pool) && check.pool.length ? check.pool : rollingDice(c, check.attr);
     // Exertion outside a fight (Jason, 2026-12-23), as in one: a d12 per point, and any spend ignores the Core penalty.
@@ -783,7 +784,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
     // Keep-two is only mentioned once a pool has 3 or more dice (Jason, 2026-12-04: not until it matters)
     let many = pool.length >= 3;
-    const describeRoll = () => `${check.attr} ${poolText(own)}${exertion ? ` + ${exertion}d12 Exertion` : ""}${many ? " · keep 2" : ""}${check.skill ? ` · ${check.skill} +${skillLv}${gearSkillNames(c, check.skill) ? ` (${gearSkillNames(c, check.skill)})` : ""}` : ""}${core() ? ` · Core −${core()}` : ""}`;
+    const describeRoll = () => `${check.attr} ${poolText(own)}${exertion ? ` + ${exertion}d12 Exertion` : ""}${many ? " · keep 2" : ""}${check.skill ? ` · ${check.skill} +${skillLv}${gearSkillNames(c, check.skill) ? ` (${gearSkillNames(c, check.skill)})` : ""}` : ""}${core() ? ` · Core ${core() > 0 ? "−" : "+"}${Math.abs(core())}` : ""}`;
     // Die Fusion and Dice Explosions! build the pool throw by throw.
     let describe = describeRoll();
     let run = newDiceRun(pool, pool.map(() => check.attr));
@@ -805,12 +806,14 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     // The extra die (hallucination #76, engine/extradie.js): one that isn't theirs joins once their dice have settled.
     const extraDie = () => { const e = getCharacter()?.extraDie; return e?.sides && !inFight() && !extraUsed.has(e.id) && !slotTaken() ? e : null; }; // (never while another hallucination is active)
     const submit = () => {
+      turn.done = true;
       lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted, extra: Boolean(run.extra), exertion: paid(), inFight: inFight() });
       const t = inverted ? invertTotal(runTotal(run), check.dc) ?? runTotal(run) : runTotal(run);
       const verdict = verdictText(t, check.dc, check.secret) || "Sent to the GM";
       // Insight (Black Market): no result card; the roll reveal said it (Jason, 2026-12-06).
       if (check.quiet) { if (!revealed) flashResult(t, check.dc); return; }
-      showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
+      // (Inverted, the total is exactly double or half the Difficulty: a secret one only says how it went.)
+      showNotice(inverted && check.secret ? title : `${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
       if (!revealed) flashResult(t, check.dc);
     };
     // One throw is settled: keep it, then throw any dice that exploded.
@@ -828,6 +831,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     // Settings > Dice colors (Jason, 2026-12-02: checks were still all green): each die in its Attribute's colour
     const checkColors = () => (diceColorsOn() ? colorsForRoll({ sides: run.pending.sides, sprouts: run.throws.length > 0, owners: run.pending.owners, attribute: check.attr, exertion }) : null);
     const rollForMe = () => {
+      turn.step = "rolling";
       const r = getRoller();
       const sides = run.pending.sides;
       const reveal = revealOn(inFight());
@@ -914,7 +918,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       });
     };
     // Physical dice: the player does all the math and types one number.
-    const physical = () => openManualTotal({
+    const physical = () => (turn.step = "window", openManualTotal({
       key: `check:${check.id}:manual`, title: `${c.name} · ${title}`, subtitle: describe,
       // How to roll: dice, rules, modifiers and their sum (Jason, 2026-11-30).
       guide: {
@@ -925,6 +929,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       },
       reverence: canReroll() ? reverenceOf(getCharacter()) : null, cost, onReroll: spend,
       onSubmit: (t) => {
+        turn.done = true;
         lobby.sendCheckResult(check.id, null, null, t, { exertion: paid(), inFight: inFight() });
         const verdict = verdictText(t, check.dc, check.secret) || "Sent to the GM";
         if (check.quiet) { flashResult(t, check.dc); return; }
@@ -932,7 +937,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
         flashResult(t, check.dc);
       },
       onAuto: rollForMe,
-    });
+    }));
     const physicalDice = () => {
       const sides = run.pending.sides;
       openPhysicalDice({
@@ -949,6 +954,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const session = c.bmRoom?.session ?? 0;
     const canCoin = check.dc > 0 && !inFight() && coinFlipsLeft(c, session) > 0;
     const coin = async () => {
+      turn.step = "coin";
       let heads = Math.random() < 0.5;
       await flipCoin({ heads, title: "Coin Flip" });
       // Coin Flip II: tails can be flipped again for Reverence.
@@ -958,6 +964,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
         if (yes) { lobby.spendReverence(again, "Coin Flip II"); heads = Math.random() < 0.5; await flipCoin({ heads, title: "Coin Flip II" }); }
       }
       const t = coinTotal(c, check.dc, heads);
+      turn.done = true;
       lobby.sendCheckResult(check.id, null, null, t, { coin: heads ? "heads" : "tails" });
       showNotice(`${title}: ${heads ? "Heads" : "Tails"}`, verdictText(t, check.dc, check.secret) || "Sent to the GM", heads ? "#4ade80" : "#ff3fa4", c.name);
     };
@@ -984,11 +991,23 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
   // Inverted Outcome on another player's critical check (the GM's computer offers it; engine/dicetricks.js).
   if (lobby?.invertCheck) listenForTrickOffers({ confirmBox, showNotice, invertCheck: (id) => lobby.invertCheck(id) });
 
+  // Checks wait in line, one at a time: for an unlock celebration, a GM notice, a fight's own window or dice on the screen.
+  // One whose window was replaced before it was answered (the fight needed them) comes back afterwards.
+  const line = [];
+  let turn = null, ticking = false;
+  const screenTaken = () => Boolean(document.querySelector(".modal-layer")) || isPromptOpen() || !($("diceRollShell")?.hidden ?? true);
+  const tick = () => {
+    if (turn && !turn.done) {
+      const mine = String(promptKey() || "").startsWith(`check:${turn.check.id}`);
+      if (turn.step === "window" && !mine && !screenTaken()) openCheck(turn.check, turn);
+    } else if (!line.length) { turn = null; ticking = false; return; }
+    else if (!screenTaken()) { turn = { check: line.shift() }; openCheck(turn.check, turn); }
+    setTimeout(tick, 300);
+  };
   return {
-    // Let any unlock celebration or GM notice be dismissed first.
     onCheck: (check) => {
-      const tryOpen = () => (document.querySelector(".modal-layer") ? setTimeout(tryOpen, 300) : openCheck(check));
-      setTimeout(tryOpen, 400);
+      line.push(check);
+      if (!ticking) { ticking = true; setTimeout(tick, 400); }
     },
     onGift: showGift,
     // A Network task's result: the full-screen NEW ACHIEVEMENT / OBJECTIVE FAILED card (Jason, 2026-12-16).

@@ -18,7 +18,7 @@ import { extraLeft } from "../engine/extrastability.js";
 import { markIconSVG } from "../ui/rings.js";
 import { attrNum } from "./actionstab.js";
 import { thresholdFx, corePenaltyFx, exertionFx, decisionFx, commandWindowFx, moveFx, v as fxv, fx } from "./formulas.js";
-import { $, app, combat, guest, lobbyClient, map } from "../main.js";
+import { $, app, combat, guest, isMine, lobbyClient, map } from "../main.js";
 // ---------- Vitals tab: live demonstrations at the character's real timings ----------
 export const DEMO_HEX_R = 17;
 export const DEMO_HEXES = 10;
@@ -135,7 +135,7 @@ export function vitalsHTML(c) {
   // Exertion shows once the character has some (it comes with Willpower);
   // INT 4 adds its numbers and text. Rest sits under it (Willpower 4, the
   // player's own sheet in a game room).
-  const restBtn = canRest(c) && guest && lobbyClient?.character && c.id === lobbyClient.character.id
+  const restBtn = canRest(c) && isMine(c)
     ? `<button type="button" class="chip-btn rest-btn" data-rest>Rest</button>` : "";
   const exertionBox = exertionMax(c) > 0 ? `<div class="vital"><div class="vital-head"><strong>Exertion</strong>${shows("exertion") ? `<span>${c.exertion.current}/${c.exertion.max}</span>` : ""}</div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
@@ -197,7 +197,7 @@ export function deathSaveBoxHTML(c) {
 // arrives) the fighter they're seated as.
 export function ownSheet(c) {
   if (!guest || !c) return false;
-  return lobbyClient?.character ? c.id === lobbyClient.character.id : c.id === guest.seat;
+  return lobbyClient?.character ? isMine(c) : c.id === guest.seat;
 }
 
 // The INT the sheet counts for its viewer: a player's own character's INT

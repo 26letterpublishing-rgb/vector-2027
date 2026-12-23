@@ -93,7 +93,7 @@ export async function restoreSnapshot(id) {
   const snap = await tx("readonly", (s) => s.get(id));
   if (!snap?.data) return false;
   // What the room got since then goes too (the Black Market opened, say), and the play clock stops where it was.
-  for (const key of Object.keys(roomData(snap.code))) if (!(key in snap.data)) localStorage.removeItem(key);
+  for (const key of Object.keys(roomData(snap.code))) if (!(key in snap.data) && !SHARED_KEYS.includes(key)) localStorage.removeItem(key);
   const data = pausedClock(snap);
   for (const [key, value] of Object.entries(data)) {
     try { localStorage.setItem(key, value); } catch { return false; }

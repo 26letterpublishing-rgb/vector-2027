@@ -312,6 +312,7 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
   h.send({ type: "dt-note", title: "Inverted Outcome", text: `${c.name} turned your ${title} into a ${word}${entry.secret ? "" : ` (${flipped}, needed ${entry.dc})`}.` }, entry.playerId);
   h.send({ type: "dt-note", title: "Inverted Outcome", text: `${entry.name}'s ${title} is now a ${word}. 1 Reverence spent.` }, pid);
   h.save?.();
+  h.saveChecks?.();
   h.broadcast?.();
   h.onChange?.();
   return true;

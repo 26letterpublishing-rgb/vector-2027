@@ -1003,7 +1003,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -1557,6 +1557,7 @@ export class LobbyHost {
     character.playerId = playerId;
     if (keepNetwork && before?.network) character.network = before.network;
     if (before?.pendingMilestones) character.pendingMilestones = before.pendingMilestones;
+    refreshOffers(character); // (an open card may offer something this one already has)
     this.characters[playerId] = character;
     this.forgetBusiness(playerId, before);
     this.save();
@@ -1647,7 +1648,7 @@ export class LobbyHost {
     if (!c || c.deceased) return;
     this.inTheFight(playerId, "kill");
     c.deceased = true;
-    for (const t of c.netTasks || []) this.chainLost(playerId, t, "gone");
+    for (const t of c.netTasks || []) if (t.status === "open") { this.chainLost(playerId, t, "gone"); t.status = "expired"; } // (reported once: not again when they make a new character)
     this.save(); this.broadcast(); this.onChange();
   }
 
@@ -1778,13 +1779,13 @@ export class LobbyHost {
     if (dt || joined?.sides) { this.save(); this.broadcast(); } // the player's uses (and Reverence) on their sheet
     // *The stream never shows the extra die (a hallucination is private): what it added counts as "Other".
     if (joined) this.streamCheck(playerId, entry, { pool, owners, spent, throws: joined.mine, check: checkTotal({ results: joined.own.values }), character });
-    else this.streamCheck(playerId, entry, { pool, owners, spent, throws: run ? (Array.isArray(throws) ? throws : [results]) : null, check, character });
+    else this.streamCheck(playerId, entry, { pool, owners, spent, throws: run ? (Array.isArray(throws) ? throws : [results]) : null, check, character, inverted: Boolean(invert) && final !== check.total });
     this.afterCheck(playerId, entry, character);
   }
 
   // The finished check for the stream overlay: the dice as thrown, the parts of the total and the result. Never the GM's
   // words, and no Difficulty when it's secret. Insight on a dealer stays private; self-checks have their own switch.
-  streamCheck(playerId, entry, { pool = [], owners = pool.map(() => entry.attr), spent = 0, throws = null, check = null, character = null } = {}) {
+  streamCheck(playerId, entry, { pool = [], owners = pool.map(() => entry.attr), spent = 0, throws = null, check = null, character = null, inverted = false } = {}) {
     if (entry.insight || entry.attr === "NUL") return; // Null is a secret Attribute: it never goes on the stream
     const rolls = [];
     if (throws) { // each throw with its dice (Dice Explosions! add more)
@@ -1794,6 +1795,8 @@ export class LobbyHost {
     const core = character ? (spent ? Math.min(0, corePenalty(character)) : corePenalty(character)) : 0, skill = entry.skill && character ? skillForRolls(character, entry.skill) : 0;
     const other = check ? entry.total - (check.kept || []).reduce((a, b) => a + b, 0) - skill + core : 0; // Lucky 7's, dice tricks…
     const kind = entry.critical === "success" ? "crit-win" : entry.critical === "fail" ? "crit-lose" : entry.success == null ? null : entry.success ? "win" : "lose";
+    // Inverted, the total is exactly double or half the Difficulty: with a secret one, only how it went.
+    if (inverted && entry.secret) return this.streamEvent(entry.self ? "self" : "checks", playerId, { what: "check", attr: entry.attr, skill: entry.skill || "", rolls: [], coin: null, total: null, kind, difficulty: null, kept: [], skillValue: 0, mods: [] });
     this.streamEvent(entry.self ? "self" : "checks", playerId, {
       what: "check", attr: entry.attr, skill: entry.skill || "", rolls, coin: entry.coin || null, total: entry.coin ? null : entry.total, kind,
       difficulty: entry.dc && !entry.secret ? entry.dc : null, kept: check?.kept || [], skillValue: skill, mods: [["Core", -core], ["Other", other]].filter(([, v]) => v),

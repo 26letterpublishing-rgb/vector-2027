@@ -28,7 +28,7 @@ import { openShapeshift } from "./shapeshift.js"; // Draco Prime
 import { viewerTier, vitalsHTML } from "./vitals.js";
 import { priceFx } from "./formulas.js";
 import { poolGrowth } from "../engine/abilitypool.js";
-import { $, ENCOUNTER, PRACTICE, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, atbColorTaken, viewUnitId } from "../main.js";
+import { $, ENCOUNTER, PRACTICE, app, atHome, combat, guest, isMine, lobbyClient, map, ring, roller, setAtbColor, atbColorTaken, viewUnitId } from "../main.js";
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
 // Attribute colours from the Codex prototype; CHA takes Charisma's pink and
 // REA takes Luck's amber (the old sheet had Luck and Charisma instead).
@@ -142,7 +142,7 @@ export function skillAbilities(c, s) {
 // Who can roll a self-check from this sheet: the player on their own
 // character (it goes to the GM), or anyone in Explore Features (rolled here).
 function selfCheckMode(c) {
-  if (guest && lobbyClient?.character && c.id === lobbyClient.character.id) return "gm";
+  if (isMine(c)) return "gm";
   return !guest && !ENCOUNTER ? "local" : null;
 }
 
@@ -252,7 +252,7 @@ export function renderSheet() {
     // Null (Ghost Eyes): a 9th card on its own row.
     if (!app.tutHideAttrs && c.attributes.NUL?.visible) { if (rows.length % 2) rows.push(null); rows.push("NUL"); }
     // A player at home spends XP on their own sheet; in a fight it waits.
-    const mine = guest && lobbyClient?.character && c.id === lobbyClient.character.id;
+    const mine = isMine(c);
     // Nothing about spending shows until there is XP to spend (Jason, 2026-11-29).
     const xp = mine ? lobbyClient.character.xp || 0 : 0;
     const spend = mine && atHome() && xp > 0 ? { xp } : null;
@@ -374,7 +374,7 @@ const exploreNet = { words: DEMO_WORDS, roll5: null, roll7: null, queue: [], log
 const exploreStart = Date.now();
 const exploreClock = () => Date.now() - exploreStart;
 const explorePcs = () => Object.fromEntries(combat.state.units.filter((u) => u.character.team === "pc").map((u) => [u.id, u.character]));
-function ownNet(c) { return guest && lobbyClient?.character && c.id === lobbyClient.character.id && atHome(); }
+function ownNet(c) { return isMine(c) && atHome(); }
 function netSectionFor(c, explore) {
   if (explore && c.team === "pc") {
     const pcs = explorePcs();
@@ -433,7 +433,7 @@ setInterval(() => {
 // Written from the backstory questions at creation (or by the player). The
 // player edits their own freely; the GM reads it on the player's Network tab.
 function backstoryHTML(c) {
-  const mine = guest && lobbyClient?.character && c.id === lobbyClient.character.id;
+  const mine = isMine(c);
   if (guest && !mine) return "";
   const text = (mine ? lobbyClient.character.backstory : c.backstory) || "";
   if (!text && !mine) return "";

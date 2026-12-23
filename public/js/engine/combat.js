@@ -1116,10 +1116,11 @@ export class Combat {
       }
       autoHolster(c);
       delete c.stimThreshold;
-      unit.startGear = gearSnapshot(c);
-      unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0, ...(c.deceased ? { deceased: true } : {}) };
+      // (someone who left and came back: Reset Combat puts them back to how they first came in)
+      if (first) unit.startGear = gearSnapshot(c);
+      if (first) unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0, ...(c.deceased ? { deceased: true } : {}) };
       if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
-      unit.startAmmo = {
+      if (first) unit.startAmmo = {
         mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
         mechRockets: {},
         boxes: (c.items || []).filter((i) => i.ammo && !i.uid).map((i) => ({ ...i })),

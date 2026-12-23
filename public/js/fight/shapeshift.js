@@ -8,7 +8,7 @@ import { RACE_ABILITY, SHAPESHIFT_RACE, ownSprite, shapeshift } from "../engine/
 import { SPRITES } from "../ui/sprites.js";
 import { escapeHtml } from "../ui/history.js";
 import { openModal, showNotice } from "../ui/playerui.js";
-import { ENCOUNTER, app, combat, guest, host, lobbyClient, playerViewOf, readRoster, writeRoster } from "../main.js";
+import { ENCOUNTER, app, combat, guest, host, isMine, lobbyClient, playerViewOf, readRoster, writeRoster } from "../main.js";
 import { rosterFor } from "./partysync.js";
 import { fightingUnit } from "./equipment.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
@@ -16,7 +16,7 @@ import { renderSheet, sheetUnit } from "./sheet.js";
 // Can the viewer change this character's look? Their own (a phone), or anyone in Explore Features / the GM.
 function canChange(c) {
   if (c?.race !== SHAPESHIFT_RACE) return false;
-  if (guest) return Boolean(lobbyClient?.character && c.id === lobbyClient.character.id);
+  if (guest) return isMine(c);
   return true;
 }
 
