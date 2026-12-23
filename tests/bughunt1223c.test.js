@@ -274,11 +274,15 @@ test("an Amp round in a cone counts for everyone it hits, and is used up", () =>
   assert.equal(cb.unit("a").character.items[0].mag, 0);
 });
 
-test("Lazarus out of a sleep: later they can still die", () => {
+// (Jason, 2026-12-23: falling asleep doesn't use up Lazarus any more.)
+test("asleep, then a real death: Lazarus works, and the next time they can still die", () => {
   const cb = fight({ setup: (c) => { c.lazarus = true; } }, {});
   const u = cb.unit("a");
   u.asleep = true; cb.defeat(u);
-  assert.deepEqual([u.defeated, u.asleep], [false, false]);
+  assert.deepEqual([u.defeated, u.asleep, u.character.lazarus], [true, true, true]);
+  cb.wakeUp(u);
+  u.character.hp = { stability: 0, core: 0 }; cb.defeat(u);
+  assert.deepEqual([u.defeated, u.asleep, u.character.lazarus], [false, false, undefined]);
   u.character.hp = { stability: 0, core: 0 }; cb.defeat(u);
   assert.deepEqual(cb.state.deathChoices, ["a"]);
 });

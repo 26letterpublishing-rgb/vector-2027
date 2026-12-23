@@ -8075,3 +8075,17 @@ Jason: "Test issues where three players attempt to enter the same hex at the sam
 - \*Left or right: the side nearest to the push's direction first. A Mech in the way still stops a push, no slide (approved).
 - Someone who gets back up on a full hex steps aside (approved). \*In a hold, the pair stays and the third steps aside.
 - (Approved) A hidden character doesn't make a hex look full to others; whoever walks in finds them and stops next to it.
+
+## The open rules questions, answered (Jason, 2026-12-23)
+Jason went through the 35 questions of the second bug hunt: "If I don't address any questions go with your suggestions", then "Go ahead and build the changes". Built the same day. Marked \* = small choices of mine made while building, not discussed.
+- **Explosions**: grenades and rockets take no Core penalty on damage ("the character isn't really 'aiming' that attack"). \*The Kamikaze Drone neither; Hurt Me More's bonus stays. A drift stops on the near side of a wall (\*Triple Rockets' own scatter is unchanged). Special Delivery and the Kamikaze Drone set off barrels, tanks and cars.
+- **Riot Shield**: a full stop also stops fire, Knockdown, Stagger and the like; a push still lands. It stops explosions from any side ("turning" isn't an action).
+- **Connections**: the first roll stands after a phone reload (\*remembered 15 minutes); a paid reroll throws new dice. The GM's computer waits 10 s before rolling for a phone that dropped. The Command Window waits while that player or the GM is disconnected, 30 s at most (\*in all, per turn).
+- **Sleep** (Tranquilizer): 30 s at most. An ally on the hex can wake them with a 1 s action, "Wake" (\*it counts as Recovery). Sleep doesn't use up Lazarus.
+- **Fight rules**: The Opening isn't used up by a hidden character's old spot. A burst on a hold splits 75% / 25%. Shockwave deals half of the critical's damage and interrupts past armor; fire doesn't interrupt. Drones never shoot anyone they can't see. Stims help death saves (\*an Overclock crash counts there too), and Luck Snowball counts them. Someone else's Inverted Outcome into a critical success counts for your Luck Snowball. Reset Combat gives back Reverence and once-a-session uses.
+- **Kept as they were**: 1 (knocked out), 6 (Mandela Teleport during a freeze: "It's not that strong of an ability"), 15 ("let's have that be a Mechs disadvantage. No aid from allies while dying inside"), 25 ("keep the skill cost as if the rating was 16"), 28, 36.
+- **Money**: Fence buys weapons, armor and Mechs, 1 Yomi per 500 Karma. Broken gear sells for a quarter of its price (\*and fences for half as much). Nothing bought with a Coupon Exploit can be resold, stacks included (\*the other ones in a stack are used and sold first). No undo of a Coupon Exploit once its discount is spent.
+- **Characters**: a dead character stays dead in a file. "All" gifts, "All" checks and Milestones skip the dead; picked by name still works.
+- **Play clock**: stops when the GM closes Vector, with a note on return (\*a gap under 2 minutes changes nothing). "By midnight" tasks give at least an hour.
+- **Birthdays**: no notes until after session 2 ("The characters wouldn't even know each other session one"); \*"after" = from session 3, or once session 2 was ended. A missed one is told late, up to 2 weeks. Cart Mart's discount is on the day only.
+- **Tutorial**: a character still in their first tour can't be added to a fight; the GM sees why. A replay from the inbox closes when they're put in a fight.

@@ -693,6 +693,9 @@ export function deliverDue(character, nowMs, makeUid = newUid, rng = Math.random
   for (const order of due) for (const line of order.lines) addCatalogLine(character, line, makeUid, rng);
   return due;
 }
+// A stack (ammo, grenades...) bought partly with a Coupon Exploit: how many in it can't be resold (Jason, 2026-12-23).
+// *The others are used, thrown and sold first.
+export const couponLeft = (item) => (item?.couponAmt ? Math.min(item.couponAmt, item.amount ?? 1) : 0);
 // One order line into the character's items (also Mandela Catalog's new item).
 export function addCatalogLine(character, line, makeUid = newUid, rng = Math.random) {
   const items = (character.items ||= []);
@@ -716,14 +719,20 @@ export function addCatalogLine(character, line, makeUid = newUid, rng = Math.ran
       } else if (cat?.ammo) {
         // Ammo stacks as loose rounds of its type.
         const have = items.find((i) => i.ammo === cat.ammo && !i.uid);
-        if (have) have.amount = (have.amount || 0) + line.qty * cat.rounds;
-        else items.push({ kind: "Item", catalogId: line.id, name: cat.name, ammo: cat.ammo, amount: line.qty * cat.rounds });
+        if (have?.couponAmt) have.couponAmt = couponLeft(have);
+        const box = have || { kind: "Item", catalogId: line.id, name: cat.name, ammo: cat.ammo, amount: 0 };
+        if (!have) items.push(box);
+        box.amount = (box.amount || 0) + line.qty * cat.rounds;
+        if (line.coupon) box.couponAmt = (box.couponAmt || 0) + cat.rounds;
       } else {
         const have = items.find((i) => i.catalogId === line.id && !i.uid);
         // A Defibrillator brings its charges (they add up in one stack).
         if (have && cat?.charges) have.charges = (have.charges || 0) + cat.charges * line.qty;
-        if (have) have.amount = (have.amount || 1) + line.qty;
-        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(cat?.charges ? { charges: cat.charges * line.qty } : {}), ...(cat?.grenade ? { grenade: cat.grenade } : {}), ...(cat?.attachment ? { attachment: cat.attachment } : {}), ...(cat?.knuckles ? { knuckles: true } : {}) });
+        if (have) {
+          const held = couponLeft(have);
+          have.amount = (have.amount || 1) + line.qty;
+          if (held || line.coupon) have.couponAmt = held + (line.coupon ? 1 : 0); else delete have.couponAmt;
+        } else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(line.coupon ? { couponAmt: 1 } : {}), ...(cat?.charges ? { charges: cat.charges * line.qty } : {}), ...(cat?.grenade ? { grenade: cat.grenade } : {}), ...(cat?.attachment ? { attachment: cat.attachment } : {}), ...(cat?.knuckles ? { knuckles: true } : {}) });
       }
     }
   }
@@ -882,12 +891,14 @@ function ownedItem(character, ref) {
   return items.find((i) => i.uid && i.uid === ref) || items.find((i) => !i.uid && i.catalogId === ref) || null;
 }
 // Half the Cart Mart price (ammo: half the price of the rounds you have);
-// null for things Cart Mart never sold (the GM's gifts).
+// null for things Cart Mart never sold (the GM's gifts). Broken: a quarter, as a repair costs the other one (Jason,
+// 2026-12-23).
 export function sellValue(item) {
   const cat = item && catalogItem(item.catalogId);
   if (!cat || item.couponed || item.blackMarket) return null; // Cart Mart doesn't buy a Black Market Mech*
-  if (item.ammo) return Math.floor((cat.price * (item.amount || 0)) / (cat.rounds || 1) / 2);
-  return Math.floor(cat.price / 2);
+  if (couponLeft(item) && couponLeft(item) >= (item.amount ?? 1)) return null;
+  if (item.ammo) return Math.floor((cat.price * ((item.amount || 0) - couponLeft(item))) / (cat.rounds || 1) / 2);
+  return Math.floor(cat.price * (needsRepair(item) ? 0.25 : 0.5));
 }
 // What selling pays after the fee (0 or less: no profit, so no sale).
 export const sellProfit = (item) => (sellValue(item) == null ? null : sellValue(item) - SELL_FEE);
@@ -911,11 +922,12 @@ export function sellItem(character, ref) {
   const item = ownedItem(character, ref);
   if (!item) return { ok: false, error: "You don't have that." };
   if (isInUse(character, item)) return { ok: false, error: `Take the ${item.name} off first.` };
-  if (item.couponed) return { ok: false, error: `Cart Mart won't buy back the ${item.name}: it was bought with a Coupon Exploit.` };
+  if (item.couponed || (couponLeft(item) && sellValue(item) == null && catalogItem(item.catalogId))) return { ok: false, error: `Cart Mart won't buy back the ${item.name}: it was bought with a Coupon Exploit.` };
   const profit = sellProfit(item);
   if (profit == null) return { ok: false, error: `Cart Mart doesn't buy the ${item.name}.` };
   if (profit <= 0) return { ok: false, error: `Selling the ${item.name} wouldn't make a profit (the fee is ${SELL_FEE} Karma).` };
-  takeOne(character, item);
+  if (item.ammo && couponLeft(item)) item.amount = item.couponAmt = couponLeft(item); // the Coupon Exploit rounds stay
+  else takeOne(character, item);
   character.karma = (character.karma || 0) + profit;
   return { ok: true, name: item.name, karma: profit };
 }

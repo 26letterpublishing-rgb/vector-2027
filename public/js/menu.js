@@ -548,7 +548,7 @@ function playClockBarHTML(h) {
     ${k.session ? `<button class="mini-btn" type="button" data-clock-toggle>${running ? "⏸ Pause" : "▶ Resume"}</button>` : ""}
     <button class="mini-btn go" type="button" data-clock-begin>Begin Session ${k.session + 1}</button>
     ${k.session ? `<button class="mini-btn" type="button" data-clock-end>End Session ${k.session}</button>` : ""}
-  </div>`;
+  </div>${k.stoppedAt && !running ? `<p class="fine">Vector was closed, so the play clock stopped on ${new Date(k.stoppedAt).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Tap Resume or Begin Session when you play again.</p>` : ""}`;
 }
 setInterval(() => {
   const el = document.querySelector("[data-play-clock]");

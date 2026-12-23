@@ -522,7 +522,7 @@ function damageFrom({ raw, strRating, attrMult = null, critical, targetPhase, at
   // A burst halves every multiplier the same way (Jason, 2026-12-08: "too many edge cases").
   const swing = h(strike);
   const bl = h(blast), sh = h(share), el = h(electric), st = h(stim), mk = h(mark);
-  const named = (mults || []).filter((m) => m && m.value !== 1).map((m) => ({ ...m, value: h(m.value) }));
+  const named = (mults || []).filter((m) => m && m.value !== 1).map((m) => ({ ...m, value: m.whole ? m.value : h(m.value) }));
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
   const phase = h(phaseMult ?? CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);

@@ -396,7 +396,8 @@ export function bmMissed(cb, attacker, target, pf) {
   if (pf?.bm?.flow && attacker.bm?.flow) { attacker.bm.flow = 0; cb.log(`${attacker.character.name} loses the Flow.`, { kind: "action", unitId: attacker.id }); }
 }
 // landDamage, after the hit landed.
-export function bmAfterHit(cb, attacker, target, p, pf, damage) {
+// shielded: a Riot Shield stopped it: only a push still lands (Jason, 2026-12-23).
+export function bmAfterHit(cb, attacker, target, p, pf, damage, shielded = false) {
   const b = pf?.bm;
   if (!b) return;
   const A = attacker.character;
@@ -408,17 +409,17 @@ export function bmAfterHit(cb, attacker, target, p, pf, damage) {
     cb.emit({ type: "erased", unitId: target.id });
   }
   if (target.defeated) return;
-  if (b.hound && !st.marks?.[target.id]) {
+  if (b.hound && !shielded && !st.marks?.[target.id]) {
     (st.marks ||= {})[target.id] = true;
     cb.log(`${target.character.name} is TAGGED by ${A.name}'s Bloodhound: those shots curve around cover now.`, { kind: "action", unitId: target.id });
   }
-  if (b.critFire && p.outcome?.critical) cb.setOnFire(target, Math.max(1, Math.floor((damage?.applied || 0) / FIRE_RULES.perDamage)), attacker.id);
+  if (b.critFire && !shielded && p.outcome?.critical) cb.setOnFire(target, Math.max(1, Math.floor((damage?.applied || 0) / FIRE_RULES.perDamage)), attacker.id);
   if (b.sonic) {
-    cb.stagger(target, attacker);
+    if (!shielded) cb.stagger(target, attacker);
     cb.pushBack(target, attacker.pos, Math.max(1, Math.floor((damage?.applied || 0) / 10)), attacker);
   }
   // Nanites: one infection at a time (a new hit doesn't stack*).
-  if (b.nanites && !(target.bm?.nanites)) {
+  if (b.nanites && !shielded && !(target.bm?.nanites)) {
     (target.bm ||= {}).nanites = { by: attacker.id, at: cb.state.time + b.nanites.every, n: 1, pf: { ...pf, damageDice: [], fire: undefined } };
     cb.log(`Nanites are in ${target.character.name}'s blood: every ${b.nanites.every}s they get worse, until someone passes a Medical check on them.`, { kind: "warn", unitId: target.id });
     cb.emit({ type: "nanites", unitId: target.id, on: true });

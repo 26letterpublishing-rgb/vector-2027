@@ -147,7 +147,7 @@ export function sellGear(ref, discard = false) {
       onYes: () => again({ kicker: "are you sure?", title: `Really throw away the ${one}?`, text: "This can't be undone.", yes: "Yes, throw it away", no: "No, keep it", color: "#ff3fa4", safe: true, onYes: go }) });
   } else {
     const value = sellValue(item);
-    confirmBox({ kicker: "sell", title: `Sell the ${one}?`, text: `Half its price is ${value} Karma, minus Cart Mart's ${SELL_FEE} Karma fee: you get ${value - SELL_FEE} Karma.`, yes: `Sell for ${value - SELL_FEE} Karma`, no: "Keep it", color: "#4ade80",
+    confirmBox({ kicker: "sell", title: `Sell the ${one}?`, text: `${needsRepair(item) ? "It's broken: a quarter of its price" : "Half its price"} is ${value} Karma, minus Cart Mart's ${SELL_FEE} Karma fee: you get ${value - SELL_FEE} Karma.`, yes: `Sell for ${value - SELL_FEE} Karma`, no: "Keep it", color: "#4ade80",
       onYes: () => again({ kicker: "are you sure?", title: `Really sell the ${one}?`, text: "A drone takes it away. You can't buy it back at this price.", yes: "Yes, sell it", no: "No, keep it", color: "#4ade80", onYes: go }) });
   }
 }
@@ -303,15 +303,15 @@ export function equipmentHTML(c) {
     if (!ref) return "";
     const profit = sellProfit(i);
     const sell = profit == null ? ""
-      : profit > 0 ? `<button type="button" class="chip-btn sell" data-sell="${ref}" title="Half price, minus the ${SELL_FEE} Karma fee">Sell · +${profit}</button>`
+      : profit > 0 ? `<button type="button" class="chip-btn sell" data-sell="${ref}" title="${needsRepair(i) ? "Broken: a quarter of the price" : "Half price"}, minus the ${SELL_FEE} Karma fee">Sell · +${profit}</button>`
         : `<span class="sell-off"><button type="button" class="chip-btn sell" disabled>Sell</button><small>(no profit)</small></span>`;
     return `<span class="equip-sell">${sell}<button type="button" class="chip-btn discard" data-discard="${ref}">Discard</button></span>`;
   };
   const spareRow = (i) => CARRY_WORD[i.slot]
     ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath", bag: "Bag" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}${amHTML(i)}</span>
-      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${unlocked && pocketFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${pocketFor(i)}" title="Smuggler's Pockets">Hide</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`
+      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${unlocked && pocketFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${pocketFor(i)}" title="Smuggler's Pockets">Hide</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${fenceBtn(i)}${sellButtons(i)}</div>`
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true, move: gearMoveOf(i) })}</span>`}</span>
-    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`;
+    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${fenceBtn(i)}${sellButtons(i)}</div>`;
   // Mech (Jason, 2026-11-29): the one you wear is the one you start a fight in.
   const mechItem = items.find((i) => i.uid && i.uid === view.worn?.mech);
   const mechRow = `<div class="equip-slot ${mechItem ? "on" : ""}"><span class="equip-slot-name">Mech</span>

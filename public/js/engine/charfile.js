@@ -196,6 +196,7 @@ export function cleanCharacter(raw) {
         if (Object.keys(am).length) item.aftermarket = am;
       }
       if (item.uid && i.couponed) item.couponed = true; // Coupon Exploit buy: no resale
+      if (!item.uid && i.couponAmt) item.couponAmt = int(i.couponAmt, 1, item.amount, 1);
       return item;
     });
   if (items.length) c.items = items;
@@ -239,6 +240,7 @@ export function cleanCharacter(raw) {
   if (raw.lazarusFusion) c.lazarusFusion = true;
   if (int(raw.thresholdMod, -99, 99, 0)) c.thresholdMod = int(raw.thresholdMod, -99, 99, 0);
   if (raw.coupon) c.coupon = true;
+  if (raw.deceased) { c.deceased = true; if (raw.diedHow) c.diedHow = text(raw.diedHow, 20); } // the dead stay dead (Jason, 2026-12-23)
   if (int(raw.deathSaves, 0, 99, 0)) c.deathSaves = int(raw.deathSaves, 0, 99, 0);
   if (/^[\w-]{1,40}$/.test(raw.trueSprite || "")) c.trueSprite = raw.trueSprite; // Draco Prime: their own look
   // How often each Ability was passed on (Ban Hammer's extra balls): known ones only.

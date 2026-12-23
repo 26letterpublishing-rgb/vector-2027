@@ -136,7 +136,7 @@ export function loadRequestHTML(ui, pid) {
   const c = req.character;
   const had = ui.host.characters[pid];
   return `<div class="load-request fade-in"><b>Wants to load ${escapeHtml(c.name)} from a saved file</b>
-    <small>${escapeHtml(c.race || "")} · ${escapeHtml(c.className || "")} · ${c.xp || 0} XP${had ? ` · replaces ${escapeHtml(had.name)}` : ""}</small>
+    <small>${escapeHtml(c.race || "")} · ${escapeHtml(c.className || "")} · ${c.xp || 0} XP${c.deceased ? " · dead, and stays dead" : ""}${had ? ` · replaces ${escapeHtml(had.name)}` : ""}</small>
     <div class="roster-actions"><button class="mini-btn" type="button" data-load-view="${pid}">View sheet</button><button class="mini-btn go" type="button" data-load-accept="${pid}">Accept</button><button class="mini-btn warn" type="button" data-load-decline="${pid}">Decline</button></div></div>`;
 }
 
@@ -333,7 +333,8 @@ function partyEntries(ui) {
 }
 
 // Who fights: everyone until the GM picks; a dead character only if they're ticked by hand.
-const chosenIn = (g, pid, c) => (g.enc.pcs && pid in g.enc.pcs ? Boolean(g.enc.pcs[pid]) : !c?.deceased);
+// Nobody is put in a fight during their first tour (Jason, 2026-12-23).
+const chosenIn = (g, pid, c) => !c?.touring && (g.enc.pcs && pid in g.enc.pcs ? Boolean(g.enc.pcs[pid]) : !c?.deceased);
 
 // Names and colors already in this fight (the Quick NPC card avoids them).
 function encounterTaken(ui) {
@@ -365,8 +366,8 @@ function encounterHTML(ui) {
       <small class="fine">Pick a file saved with Export Encounter on a fight's setup screen. Its NPCs, arena and map join the PCs you picked above.</small>`;
   const pcs = party.length
     ? party.map(({ pid, c, online }) => `<label class="enc-pick ${chosenPc(pid) ? "on" : ""}" style="--c:${escapeHtml(c.color || "#14b8a6")}">
-        <input type="checkbox" data-enc-pc="${pid}" ${chosenPc(pid) ? "checked" : ""}>
-        ${spriteHTML(c.sprite, 36)}<span><b>${escapeHtml(c.name)}</b><small><span class="dot ${online ? "on" : ""}"></span>${c.deceased ? "DECEASED" : online ? "player online" : "player offline: the GM can play them"}</small></span></label>`).join("")
+        <input type="checkbox" data-enc-pc="${pid}" ${chosenPc(pid) ? "checked" : ""} ${c.touring ? "disabled" : ""}>
+        ${spriteHTML(c.sprite, 36)}<span><b>${escapeHtml(c.name)}</b><small><span class="dot ${online ? "on" : ""}"></span>${c.deceased ? "DECEASED" : c.touring ? "still in the tutorial: can join when it's finished" : online ? "player online" : "player offline: the GM can play them"}</small></span></label>`).join("")
     : `<div class="empty">No characters yet. Players make one after joining. You can still run a fight with NPCs only.</div>`;
   const npcs = g.npcs.map((t) => {
     const n = g.enc.npcs[t.id] || 0;
@@ -1125,7 +1126,10 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     }));
     // Black Market drops.
     root.querySelectorAll("[data-drop-outcome]").forEach((sel) => sel.addEventListener("change", () => { h.bmSetOutcome(sel.dataset.dropOutcome, sel.value); say("Changed."); }));
-    root.querySelectorAll("[data-use-undo]").forEach((b) => b.addEventListener("click", () => say(h.undoItemUse(b.dataset.useUndo) ? "Undone: they have it back." : "That can't be undone any more.")));
+    root.querySelectorAll("[data-use-undo]").forEach((b) => b.addEventListener("click", () => {
+      const why = h.undoBlocked(b.dataset.useUndo);
+      say(why || (h.undoItemUse(b.dataset.useUndo) ? "Undone: they have it back." : "That can't be undone any more."));
+    }));
     root.querySelectorAll("[data-drop-send]").forEach((b) => b.addEventListener("click", () => {
       const form = b.closest("[data-drop-form]");
       const v = (k) => form.querySelector(`[data-drop="${k}"]`).value;

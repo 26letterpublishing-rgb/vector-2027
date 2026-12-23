@@ -3,8 +3,10 @@
 // to the GM's computer, which replays it (replayRun).
 import { newDiceRun, addThrow, fusePartners, tableDice, hasAbility } from "../engine/abilities.js";
 import { diceLabel } from "./playerui.js";
+import { keptThrow, keepThrow } from "./keptroll.js";
 
-export function diceRun(c, attr, pool) {
+// keep: this roll's name in ui/keptroll.js (a reload lands on the same faces).
+export function diceRun(c, attr, pool, keep = null) {
   const run = newDiceRun(pool, pool.map(() => attr));
   const fuses = hasAbility(c, "fusion", attr);
   return {
@@ -17,6 +19,8 @@ export function diceRun(c, attr, pool) {
     note: () => (run.throws.length ? `Dice Explosion! ${diceLabel(run.pending.sides)} joins ${run.values.join(", ")}` : null),
     // For roller.rollPool
     options: () => ({
+      onResolved: (results) => keepThrow(keep, run.throws.length, results),
+      showValues: keep && run.pending ? keptThrow(keep, run.throws.length, run.pending.sides) : null,
       fusion: fuses, fuseGroups: fuses ? run.pending.sides.map(() => attr) : null,
       holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
       table: tableDice(run), fusePartners: fusePartners(run, c),

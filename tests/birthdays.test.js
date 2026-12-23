@@ -17,7 +17,7 @@ test("other online PCs hear about a birthday once", async () => {
   h.code = `B${Math.random().toString(36).slice(2, 7)}`;
   h.sent = [];
   h.send = (m, to) => { h.sent.push({ ...m, to }); return Promise.resolve(); };
-  h.clock = { totalMs: 0, runningSince: null, session: 1, heldByFight: false, startDate: "2082-03-05" };
+  h.clock = { totalMs: 0, runningSince: null, session: 3, heldByFight: false, startDate: "2082-03-05" };
   const mk = (name, birthday) => createCharacter({ name, race: RACES[0], className: CLASSES[0], skills: ["Awareness", "Athletics", "Melee", "Firearms"], birthday });
   h.players = [{ id: "p1", online: true }, { id: "p2", online: true }, { id: "p3", online: false }, { id: "p4", online: true }];
   h.characters = { p1: mk("Rook", { month: 3, day: 5 }), p2: mk("Al", { month: 7, day: 1 }), p3: mk("Bo", { month: 1, day: 1 }), p4: mk("Cy", { month: 9, day: 9 }) };

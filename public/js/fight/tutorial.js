@@ -11,7 +11,7 @@ import { abilityInfo } from "../engine/abilities.js";
 import { attributeDice, moveSpeed, rollingDice } from "../engine/rules.js";
 import { diceText } from "../engine/combat.js";
 import { saveNote } from "../ui/playerui.js";
-import { $, app, lobbyClient, openSheet } from "../main.js";
+import { $, app, guest, lobbyClient, openSheet, tourOver } from "../main.js";
 import { readSeen, runCardQueue, showSomethingNew, writeSeenKey } from "./cards.js";
 import { renderSheet } from "./sheet.js";
 import { startAmbience, startBackground, typeScreen, swell, blip, tink } from "../ui/terminal.js";
@@ -106,7 +106,7 @@ export function startTutorial({ replay = false } = {}) {
   const c = me();
   if (!c) return;
   closeAll();
-  app.tut = { replay, list: steps(replay), i: -1 };
+  app.tut = { replay, list: steps(replay), i: -1, inFight: inFight() };
   // First run: the Attributes stay hidden until "Something new!" unlocks them.
   app.tutHideAttrs = !replay;
   // The menu's hum carries on through the first run (it starts on the first tap if sound wasn't on yet)
@@ -118,6 +118,7 @@ export function startTutorial({ replay = false } = {}) {
   setTimeout(next, replay ? 200 : 1200); // a moment on the home screen first
 }
 
+const inFight = () => Boolean(app.fightLive && guest?.seat);
 function closeAll() {
   document.querySelector("#scrim")?.click();
 }
@@ -264,6 +265,8 @@ function hide() {
 
 // Spotlight, arrow and note follow the target (panels slide, phones rotate).
 function place() {
+  // A replay from the inbox closes when they're put in a fight (Jason, 2026-12-23).
+  if (app.tut?.replay && !app.tut.inFight && inFight()) { closeAll(); finish(); return; }
   const s = cur();
   if (!els || !s?.target || els.note.style.display === "none") return;
   const t = s.target();
@@ -338,7 +341,8 @@ function finish() {
   removeEventListener("resize", place);
   for (const el of Object.values(els || {})) el.remove();
   els = null;
-  document.querySelector(".tut-welcome")?.remove();
+  document.querySelectorAll(".tut-welcome, .tut-flash").forEach((el) => el.remove());
+  if (document.body.classList.contains("tut-welcoming")) document.body.classList.remove("term");
   document.body.classList.remove("hum", "hush", "tut-welcoming");
   try { sessionStorage.removeItem("vector.tutorial"); } catch { /* storage blocked */ }
   app.tut = null;
@@ -346,6 +350,7 @@ function finish() {
   app.tutHideAttrs = false;
   const c = me();
   if (c && !t.replay) writeSeenKey(c, "introTutorial", "1");
+  if (!t.replay) tourOver();
   // Kept in the inbox, where it can be replayed.
   // The dice step already explained "top two" when there were 3+ dice: filed in the inbox, no popup later
   if (c && !t.replay && bigPools(c).length) saveNote({ key: "tut-keep-two", title: "Your top two dice", text: "When you roll 3 or more dice for a check, only your top 2 count.\nDamage is different: it still adds them all." });

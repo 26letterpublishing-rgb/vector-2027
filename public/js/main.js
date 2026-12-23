@@ -4,11 +4,11 @@
 import { firstArrival, cleanHeldId } from "./net/held.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import "./ui/magnifier.js";
-import { CARRY_RULES, LOOT_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GRENADES, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
+import { CARRY_RULES, LOOT_RULES, SLEEP_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GRENADES, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
-import { loadClock, saveClock, clockMs, clockView, followFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
+import { loadClock, saveClock, beatClock, clockMs, clockView, followFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
 import { COUPON_DISCOUNT } from "./engine/itemuse.js"; // the Coupon Exploit
 import { aftermarketRolls } from "./engine/aftermarket.js"; // Black Courier: Aftermarket
 import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
@@ -21,7 +21,7 @@ import { blackMarketError, blackMarketRefresh, showCounterfeit, bmArtURL } from 
 // Black Market weapons: the roster keeps what a fight changed on a weapon.
 import { syncWeaponItem, visibleMines } from "./engine/bmweapons.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
-import { Combat, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
+import { Combat, COMMAND_HOLD_SECONDS, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff, skillLevel, aimSecondsFor,
@@ -63,6 +63,7 @@ import { playShowAudio } from "./ui/showaudio.js";
 import { diceColorsOn, setDiceColors, colorsForRoll, tintTable } from "./ui/dicecolors.js";
 import { autoRollOn, setAutoRoll, rollWindowHasChoice, somethingNewButtonOn, setSomethingNewButton } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
+import { keptThrow, keepThrow, forgetRoll, clearKept } from "./ui/keptroll.js"; // a reload keeps the first roll
 import { playRollReveal, revealOn } from "./ui/rollreveal.js";
 import { startingHexes, loadNpcs, saveNpcs, buildNpc, buildEncounter, OP_JOHNSON } from "./engine/npcs.js";
 import { applyNpcGear } from "./engine/npcgear.js";
@@ -405,6 +406,9 @@ function setUpGmMenu() {
       const c = combat.unit(unitId)?.character;
       const rc = roster[playerId];
       if (!c || !rc || !sameCharacter(rc, c)) continue;
+      // (Reverence given during the fight stays theirs after Reset Combat.)
+      const vitals = combat.unit(unitId).startVitals;
+      if (vitals && rc.reverence !== undefined) { vitals.reverence = Math.max(0, (vitals.reverence || 0) + (rc.reverence || 0) - (c.reverence || 0)); if (rc.reverenceUnlocked && !c.reverenceUnlocked) vitals.reverenceUnlocked = true; }
       for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
       // Before the fight starts, or taken out of it: the GM Menu's Heal, Restore and Permanently Kill change the roster, so they come from there.
       if (combat.state.status === "setup" || combat.unit(unitId).left) {
@@ -589,6 +593,7 @@ if (playClock) {
     const t = combat.state.time || 0;
     const fightMs = fighting && lastFightTime != null ? (Math.max(0, t - lastFightTime) * 1000) / Math.max(0.1, app.clockScale || 1) : 0;
     lastFightTime = fighting ? t : null;
+    beatClock(ENCOUNTER.code, playClock);
     const wasHeld = Boolean(playClock.heldByFight);
     followFight(playClock, fighting, fightMs);
     if (fightMs > 0 || wasHeld !== Boolean(playClock.heldByFight)) {
@@ -616,6 +621,17 @@ export const pendingKey = (p) => (p ?`${p.type}:${p.step || ""}:${p.unitId || ""
 export const isMine = (c) => Boolean(guest && c && lobbyClient?.character && c.id === (app.fightLive && guest.seat ? guest.seat : lobbyClient.character.id));
 // The phone player sitting in this fighter's seat (GM side), if connected.
 export const remotePlayer = (unitId) => host?.remotePlayer(unitId) || null;
+// A phone that dropped out gets 10 s to come back before this computer rolls for it (Jason, 2026-12-23).
+export const PHONE_WAIT_MS = 10000;
+export const justDropped = (unitId, ms = PHONE_WAIT_MS) => Boolean(host?.justDropped(unitId, ms));
+export const roomCodeNow = () => guest?.code || host?.code || "";
+// The one choosing can't answer right now: their phone, or this computer, is reconnecting.
+function windowHeld() {
+  const p = combat.state.pending;
+  if (!host || p?.type !== "decision") return false;
+  return justDropped(p.unitId, COMMAND_HOLD_SECONDS * 1000) || Boolean(host.status === "connecting" && remotePlayer(p.unitId));
+}
+const keepKey = (p) => (guest || host ? `fight:${roomCodeNow()}:${pendingKey(p)}:${p.diceRun?.throws?.length || 0}:${combat.state.time.toFixed(4)}` : null);
 
 // GM side: a phone asked to do something for its own fighter. Returns an
 // error message for the phone, or null.
@@ -627,7 +643,7 @@ function handleIntent(seat, { action, args = {} }) {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
     else if (isDroneAction(choice.id)) error = answer(combat.choose(seat, cleanDroneChoice(choice))); // Drone Shepherd (fight/drones.js)
-    else if (!["hit-object", "throw-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "first-aid", "purge-nanites", "double-or-nothing", "critical-mass"].includes(choice.id)) error = "Unknown action.";
+    else if (!["hit-object", "throw-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "first-aid", "wake", "purge-nanites", "double-or-nothing", "critical-mass"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -785,7 +801,7 @@ export function maybeStartRoll() {
   const spec = combat.rollSpec();
   if (!spec) return;
   // Each player rolls their own fighter's dice on their own device.
-  if (remotePlayer(spec.roller)) return;
+  if (remotePlayer(spec.roller) || justDropped(spec.roller)) return;
   if (guest) {
     if (spec.roller !== guest.seat || app.rolledKey === pendingKey(p)) return;
     app.rolledKey = pendingKey(p);
@@ -805,7 +821,7 @@ export function maybeStartRoll() {
   const cost = () => rerollCost(roller_, { check: !spec.damage });
   // Second Guess: the second roll stands (no reroll, no dice tricks on it).
   const canReroll = () => isPlayer && p.rerollLocked !== p.step && (reverence() ?? 0) >= cost();
-  let finish = (results, opts) => { if (app.rollFor !== rollFor) return; app.rollFor = null; app.rolling = false; combat.submitRoll(results, opts); app.sig = ""; };
+  let finish = (results, opts) => { if (app.rollFor !== rollFor) return; app.rollFor = null; app.rolling = false; forgetRoll(keepKey(p)); combat.submitRoll(results, opts); app.sig = ""; };
   // The player chose "Enter Physical Dice": type in real dice instead (and
   // for any dice that explode from them).
   if (app.physicalRoll === rollKey(p)) {
@@ -865,7 +881,11 @@ export function maybeStartRoll() {
   showSpeedSwitch(npcRoll);
   // Ghost Eyes #25 Pathetic! plays while the damage dice are still on the table.
   const pathetic = spec.damage && patheticNow(spec.roller, p.targetId, { peek: true });
+  // The first roll stands after a reload (ui/keptroll.js); a paid reroll throws new dice.
+  const keep = keepKey(p);
+  const throwAgain = () => { forgetRoll(keep); throwDice(); };
   const throwDice = () => roller.rollPool({
+    showValues: keptThrow(keep, 0, spec.sides),
     speed,
     keepDice: reveal || pathetic,
     sides: spec.sides,
@@ -881,6 +901,7 @@ export function maybeStartRoll() {
     title,
     subtitle: combat.rollDescription(),
     onResolved: (results) => {
+      keepThrow(keep, 0, results);
       const total = combat.rollPreview(results);
       $("diceRollTitle").textContent = reveal ? spec.purpose : `${spec.purpose} ${total ?? ""}`;
     },
@@ -902,17 +923,17 @@ export function maybeStartRoll() {
         cost: cost(),
         kismet: ownsAbility(roller_, "ce:kismet"),
         lucky,
-        onLucky: () => { const r = combat.useLucky(spec.roller); if (r?.ok !== false) throwDice(); },
+        onLucky: () => { const r = combat.useLucky(spec.roller); if (r?.ok !== false) throwAgain(); },
         onConfirm: () => { roller.stop(); finish(results); },
         onReroll: () => {
           const n = cost();
           const spent = combat.spendReverence(spec.roller);
           // A phone's spend goes to the GM; its own count updates with the next sync.
           if (guest && roller_.reverence >= n) { roller_.reverence -= n; if (n === 1 && !ownsAbility(roller_, "ce:kismet")) roller_.practiceRollSpent = true; }
-          if (spent?.ok !== false) throwDice();
+          if (spent?.ok !== false) throwAgain();
         },
         tricks,
-        onTrick: (id) => ownTrick(id, { spec, results, throwDice, finish, reshow: confirmRow, stop: () => roller.stop() }),
+        onTrick: (id) => ownTrick(id, { spec, results, throwDice: throwAgain, finish, reshow: confirmRow, stop: () => roller.stop() }),
       });
       confirmRow();
     },
@@ -1321,6 +1342,7 @@ function joinCandidates() {
   if (ENCOUNTER) {
     for (const [playerId, c] of Object.entries(readRoster())) {
       if (units.some((u) => (u.id === c.id || u.id.startsWith(`${c.id}~`)) && sameCharacter(c, u.character))) continue;
+      if (c.touring) { list.push({ label: c.name, kind: "PC", touring: true }); continue; }
       // A new character made after the last one died has the same id: it joins under its own.
       let id = c.id;
       for (let k = 2; units.some((u) => u.id === id); k += 1) id = `${c.id}~${k}`;
@@ -1372,7 +1394,7 @@ function fighterMenuHTML() {
   if (app.adding) return `<span class="gm-hint">Tap a hex for <b>${escapeHtml(app.adding.label)}</b></span><button class="chip-btn" data-gm="cancel-add" type="button">Cancel</button>`;
   if (app.fighterMenu === "add") {
     const list = joinCandidates();
-    return `<div class="gm-fighter-menu"><button class="chip-btn qn-new" data-gm="quick-npc" type="button">＋ New NPC</button>${list.length ? list.map((c, i) => `<button class="chip-btn go" data-gm="pick-add" data-i="${i}" type="button">${escapeHtml(c.label)} <small>${c.kind}</small></button>`).join("") : ""}</div>`;
+    return `<div class="gm-fighter-menu"><button class="chip-btn qn-new" data-gm="quick-npc" type="button">＋ New NPC</button>${list.length ? list.map((c, i) => c.touring ? `<span class="gm-hint"><b>${escapeHtml(c.label)}</b> is still in the tutorial. They can join when it's finished.</span>` : `<button class="chip-btn go" data-gm="pick-add" data-i="${i}" type="button">${escapeHtml(c.label)} <small>${c.kind}</small></button>`).join("") : ""}</div>`;
   }
   if (app.fighterMenu === "remove") {
     const here = combat.state.units.filter((u) => !u.left);
@@ -1428,7 +1450,7 @@ function renderGmBar() {
     if (action === "cancel-add") { app.adding = null; app.fighterMenu = null; app.sig = ""; renderGmBar(); return; }
     if (action === "pick-add") {
       const cand = joinCandidates()[Number(n.dataset.i)];
-      if (cand) { app.adding = cand; app.fighterMenu = null; }
+      if (cand && !cand.touring) { app.adding = cand; app.fighterMenu = null; }
       app.sig = ""; renderGmBar(); return;
     }
     if (action === "pick-remove") {
@@ -1563,7 +1585,7 @@ document.addEventListener("toggle", (e) => {
   if (key) (app.abOpen ||= {})[key] = e.target.open;
 }, true);
 
-const ACTION_NAMES = { "hit-object": "Hit Object", "throw-object": "Throw", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "first-aid": "First Aid", "purge-nanites": "Purge Nanites", "double-or-nothing": "Double or Nothing", "critical-mass": "Critical Mass" };
+const ACTION_NAMES = { "hit-object": "Hit Object", "throw-object": "Throw", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "first-aid": "First Aid", wake: "Wake", "purge-nanites": "Purge Nanites", "double-or-nothing": "Double or Nothing", "critical-mass": "Critical Mass" };
 const actionName = (id) => ACTION_NAMES[id] || DRONE_ACTION_NAMES[id] /* Drone Shepherd */ || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1649,6 +1671,10 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "carry") hint = `<b>Tap Confirm</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at ${ownsAbility(unit.character, "pack-mule") ? "75%" : "half"} speed, or Put Down.`;
   if (app.sel.actionId === "put-down") hint = `<b>Tap Confirm</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
   if (app.sel.actionId === "loot") hint = `<b>Tap Confirm</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(combat.lootSeconds(unit), 1)}s, counts as Recovery). They go into your inventory.`;
+  if (app.sel.actionId === "wake") {
+    const who = combat.unit(actions.find((a) => a.id === "wake")?.targets?.[0]);
+    if (who) hint = `<b>Tap Confirm</b> to shake <b>${escapeHtml(who.character.name)}</b> awake (${fmt(SLEEP_RULES.wakeSeconds, 1)}s, counts as Recovery).`;
+  }
   if (app.sel.actionId === "first-aid") {
     const who = combat.unit(actions.find((a) => a.id === "first-aid")?.targets?.[0]);
     if (who) hint = `<b>Tap Confirm</b> to help <b>${escapeHtml(who.character.name)}</b>: roll INT + Medical against ${combat.deathDifficulty(who)}. Success makes their death save 1 easier (a critical success, 2). A critical failure makes it 1 harder. One try each.`;
@@ -2723,6 +2749,7 @@ combat.on((event) => {
     for (const u of combat.state.units) if (u.pos) app.startHexes[u.id] = combat.hexOf(u);
   }
   if (event.type === "reset" || event.type === "begin") damageShow.cancel();
+  if (event.type === "reset" || event.type === "begin") clearKept("fight:");
   if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = FIGHTER_IDS[0]; placeStartingHexes(); }
   if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("cabinet").classList.contains("open")) renderSheet();
   app.sig = "";
@@ -2776,7 +2803,7 @@ function waitingText() {
   if (p.type === "decision") {
     if (p.expired) return null; // the clock is running again (others at 0.2×)
     const secs = p.commandRemaining != null ? ` · ${Math.ceil(p.commandRemaining)}s` : "";
-    return { main: `WAITING · ${name(p.unitId)}`, sub: `CHOOSE ACTION${secs}` };
+    return { main: `WAITING · ${name(p.unitId)}`, sub: p.held ? `RECONNECTING${secs}` : `CHOOSE ACTION${secs}` };
   }
   const steps = {
     "attack-exertion": [p.attackerId, "ROLL TO-HIT"],
@@ -2836,7 +2863,7 @@ function frame(now) {
   // Only the GM's device runs the clock; guests mirror it.
   // The damage show holds the clock (and new roll prompts) until it ends.
   const show = damageShow.frame(now);
-  if (!app.rolling && !guest && !damageShow.active) combat.advance(dt, app.clockScale);
+  if (!app.rolling && !guest && !damageShow.active) { combat.windowHeld = windowHeld(); combat.advance(dt, app.clockScale); }
   host?.tick(now);
   if (!damageShow.active) {
     syncPcPills();
@@ -2981,6 +3008,17 @@ function showDeceased(c) {
     onYes: () => { try { sessionStorage.removeItem("vector.wizard"); } catch { /* storage blocked */ } lobbyClient.startOver(); } });
 }
 
+// Nobody joins a fight during their first tour (Jason, 2026-12-23): the GM's computer hears when it's over. Also when
+// this phone has no tour to give (the page was closed part-way), so nobody is kept out for good.
+let tourTold = null;
+export function tourOver() {
+  const c = lobbyClient?.character;
+  if (!c?.touring || app.tut || tourTold === c.created) return;
+  try { if (sessionStorage.getItem("vector.tutorial") && !readSeen(c, "introTutorial")) return; } catch { /* storage blocked */ }
+  tourTold = c.created;
+  lobbyClient.tourDone();
+}
+
 // A GM message waits while the first-run tutorial is on (or about to start), and while cards or a popup show.
 function messagesWait() {
   let tour = false;
@@ -3065,6 +3103,7 @@ async function startGuest(name) {
       if (!app.heldTimer) app.heldTimer = setInterval(() => { if (app.heldMessages.length && !messagesWait()) { const m = app.heldMessages.shift(); if (typeof m === "string") popups.onMessage(m); else popups.onMessage(m.text, m.msg); } }, 1000);
       // A new character's first visit: the tutorial (Jason, 2026-12-02); the cards wait for it.
       maybeStartTutorial(lobbyClient.character);
+      tourOver();
       // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
       checkRevealedAttributes(lobbyClient.character);
       loreCheck(); // before the home screen queues any award cards

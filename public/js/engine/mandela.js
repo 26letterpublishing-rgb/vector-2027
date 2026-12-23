@@ -3,7 +3,7 @@
 // Black Market for the Black Market). Never Cybernetics.
 // My calls*: worn or holstered items must come off first; ammo can't be changed (it's loose rounds); a
 // counterfeit stays counterfeit; the new item isn't the same item; Cart Mart only gives what it sells now.
-import { takeOne, CATALOG, catalogItem, addCatalogLine, cartMartSells } from "./shop.js";
+import { takeOne, CATALOG, catalogItem, addCatalogLine, cartMartSells, couponLeft } from "./shop.js";
 import { BM_ITEMS, bmItem } from "./blackmarket.js";
 
 export const MANDELA = { perSession: 5, id: "ge:mandela-catalog" };
@@ -40,11 +40,12 @@ export function mandelaSwap(c, index, { session = 0, stock = null, rng = Math.ra
   const pool = mandelaPool(c, item, { stock });
   if (!pool.length) return { ok: false, error: `The ${item.name} can't change.` };
   const pick = pool[Math.floor(rng() * pool.length)];
+  const coupon = item.couponed || (couponLeft(item) && couponLeft(item) >= (item.amount ?? 1)); // still no resale
   // Take one.
   takeOne(c, item); // a gun's attachments go back with your items
   c.items ||= [];
   if (pick.source === "bm") c.items.push({ kind: "Item", name: pick.name, amount: 1, blackMarket: pick.id, ...(item.dealer ? { dealer: item.dealer } : {}), ...(item.fake ? { fake: true } : {}) });
-  else addCatalogLine(c, { id: pick.id, name: pick.name, qty: 1, ...(item.couponed ? { coupon: true } : {}) });
+  else addCatalogLine(c, { id: pick.id, name: pick.name, qty: 1, ...(coupon ? { coupon: true } : {}) });
   c.mandela = { session, used: (c.mandela?.session === session ? c.mandela.used || 0 : 0) + 1 };
   return { ok: true, from: item.name, to: pick.name };
 }

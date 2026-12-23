@@ -13,7 +13,7 @@
 //   Command Window expired lets everyone else run at 0.2x speed.
 import { PRACTICE_RULES, isDummy, refillDummy, practiceSnapshot, practiceRefill } from "./practice.js";
 import { fmtDamage } from "./bignum.js";
-import { MINI_RULES, GUARD_RULES, COUNTER_RULES, CARRY_RULES, LOOT_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
+import { MINI_RULES, GUARD_RULES, COUNTER_RULES, CARRY_RULES, LOOT_RULES, SLEEP_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
   actionTiming, courierCut, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, coreThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -57,6 +57,7 @@ import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Di
 
 const HEX_LIMIT = 2; // characters standing on one hex (Jason, 2026-12-23)
 const EPS = 1e-9;
+export const COMMAND_HOLD_SECONDS = 30;
 const PHASES = ["preparation", "execution", "recovery"];
 
 export class Combat {
@@ -792,9 +793,11 @@ export class Combat {
 
   // A Riot Shield facing the attacker (within 60° of where the holder faces),
   // carried and not broken.
-  riotShield(target, attacker) {
-    if (!target?.pos || !attacker?.pos || target === attacker) return null;
+  // blast: an explosion is stopped from any side, their own too (Jason, 2026-12-23: turning isn't an action).
+  riotShield(target, attacker, blast = false) {
+    if (!target?.pos || (!blast && (!attacker?.pos || target === attacker))) return null;
     const g = this.guns(target).find((x) => x.weapon.riotShield && !x.item.broken);
+    if (g && blast) return g;
     if (!g || target.facing == null) return null;
     return turnBetween(target.facing, headingDegrees(target.pos, attacker.pos)) <= 60 ? g : null;
   }
@@ -1143,7 +1146,7 @@ export class Combat {
       if (ownsAbility(c, "first-off-the-line")) unit.atb = CONFIG.atbThreshold * (MINI_RULES.firstOffPercent / 100);
       // Remember the start, so Reset Combat (a rematch) can put it back.
       unit.startGear = gearSnapshot(c);
-      unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0, ...(c.deceased ? { deceased: true } : {}) };
+      unit.startVitals = startVitalsOf(c);
       if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       // …and the ammo: every magazine and every spare round (Jason, 2026-11-28:
       // "When you click reset combat, reset all the ammo as well").
@@ -1200,7 +1203,7 @@ export class Combat {
       delete c.stimThreshold;
       // (someone who left and came back: Reset Combat puts them back to how they first came in)
       if (first) unit.startGear = gearSnapshot(c);
-      if (first) unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0, ...(c.deceased ? { deceased: true } : {}) };
+      if (first) unit.startVitals = startVitalsOf(c);
       if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       if (first) unit.startAmmo = {
         mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
@@ -1375,6 +1378,11 @@ export class Combat {
       const c = unit.character, start = unit.startVitals;
       if (!start?.deceased) { delete c.deceased; delete c.diedHow; } // (dead before this fight: still dead)
       if (start) { if (start.deathSaves) c.deathSaves = start.deathSaves; else delete c.deathSaves; }
+      if (start?.uses) {
+        if (start.reverenceUnlocked || c.reverenceUnlocked) c.reverence = start.reverence;
+        if (!start.reverenceUnlocked) delete c.reverenceUnlocked;
+        for (const k of SESSION_USES) if (start.uses[k]) c[k] = JSON.parse(JSON.stringify(start.uses[k])); else delete c[k];
+      }
     }
     for (const unit of s.units) {
       // A rematch starts as the last fight did (fresh, outside encounters).
@@ -1396,7 +1404,7 @@ export class Combat {
     if ((s.objects || []).length) this.objectsChanged();
     this.dronesReset(); // Drone Shepherd (engine/drones.js)
     Courier.courierReset(this); // Black Courier (engine/couriertricks.js): Hot Delivery drops in the air are paid back
-    this.log("Combat reset (HP, Exertion, ammo and anyone who died back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
+    this.log("Combat reset (HP, Exertion, Reverence, ammo and anyone who died back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
     this.emit({ type: "reset" });
   }
 
@@ -1408,6 +1416,10 @@ export class Combat {
     if (s.turnLost) { delete s.turnLost; this.startNextPending(); } // someone went down on their own turn (defeat)
     const pending = s.pending;
     if (pending?.type === "decision" && pending.commandRemaining != null && !pending.expired) {
+      // Their phone or the GM's computer dropped out: the Command Window waits, 30 s at most for each turn (Jason,
+      // 2026-12-23). windowHeld: set by the page, every frame.
+      pending.held = Boolean(this.windowHeld) && (pending.heldSeconds || 0) < COMMAND_HOLD_SECONDS;
+      if (pending.held) { pending.heldSeconds = (pending.heldSeconds || 0) + realSeconds; return; }
       const used = Math.min(realSeconds, pending.commandRemaining);
       pending.commandRemaining -= used;
       realSeconds -= used; // only time after expiry moves the clock
@@ -1440,6 +1452,7 @@ export class Combat {
       BM.bmTick(this); // Black Market weapons: locks, beams, mines, nanites
       FT.tickTricks(this); // Ghost Eyes: Unobserved
       UN.tickUnseen(this); // Unseen Movement: its time runs out
+      this.tickSleep(); // someone asleep wakes up
       this.tickDeathSaves(); // a death save comes due
       if (this.deathWaiting()) break;
       const due = this.dueUnits(skipId);
@@ -1452,7 +1465,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), ST.nextStrikeDelay(this), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), UN.nextUnseenDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
+    let best = Math.min(this.nextRocketDelay(), ST.nextStrikeDelay(this), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, this.nextWakeDelay(), Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), UN.nextUnseenDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -1796,6 +1809,7 @@ export class Combat {
         if (a?.id === "carry") this.pickUpBody(unit, a.targetId);
         if (a?.id === "put-down") this.putDownBody(unit);
         if (a?.id === "loot") this.lootBody(unit, a.targetId);
+        if (a?.id === "wake") this.finishWake(unit);
         if (a?.id === "pack-up") { unit.deployedUid = null; this.log(`${unit.character.name} packs up.`, { kind: "action", unitId: unit.id }); }
         if (a?.id === "armor") this.finishArmor(unit, a);
         if (a?.id === "prone" && !unit.prone) {
@@ -2028,6 +2042,8 @@ export class Combat {
     if (usableNow.length) list.push({ id: "use-item", label: "Use Item", enabled: usableNow.some((i) => i.enabled), note: usableNow.some((i) => i.enabled) ? undefined : usableNow.every((i) => i.blocked) ? "Lazarus still waiting" : "no one to use it on", items: usableNow });
     // First Aid (engine/deathsave.js): an ally on your hex waiting for a death save.
     const dying = this.firstAidTargets(unit);
+    const asleep = this.wakeTargets(unit);
+    if (asleep.length) list.push({ id: "wake", label: "Wake", enabled: true, targets: asleep.map((u) => u.id) });
     if (dying.length) list.push({ id: "first-aid", label: "First Aid", enabled: true, targets: dying.map((u) => u.id) });
     // Tripod: while prone, set it up on a gun that has one.
     const tripods = unit.prone ? this.guns(unit).filter((g) => g.weapon.tripod && unit.tripodUid !== g.uid) : [];
@@ -2152,6 +2168,7 @@ export class Combat {
     if (actionId === "grab") return recoveryOnlyTiming(1, "Grab Spear");
     if (actionId === "carry") return recoveryOnlyTiming(CARRY_RULES.pickUpSeconds, "Pick up");
     if (actionId === "put-down") return recoveryOnlyTiming(CARRY_RULES.putDownSeconds, "Put down");
+    if (actionId === "wake") return recoveryOnlyTiming(SLEEP_RULES.wakeSeconds, "Wake");
     if (actionId === "loot") return recoveryOnlyTiming(this.lootSeconds(unit), "Loot");
     if (actionId === "deploy" || actionId === "pack-up") {
       const g = actionId === "deploy" ? this.guns(unit).find((x) => x.weapon.deploy) : this.gun(unit, unit.deployedUid);
@@ -2408,6 +2425,18 @@ export class Combat {
       this.emit({ type: "grenade-drop", unitId: unit.id, hex: r.hex });
     }
   }
+  // A miss drifts hex by hex, any way. A wall or closed door stops it on the near side (Jason, 2026-12-23).
+  driftFrom(hex, steps) {
+    let at = { ...hex }, moved = 0;
+    for (; moved < steps; moved += 1) {
+      const options = neighbors(this.board, at);
+      if (!options.length) break;
+      const next = options[Math.floor(this.rng() * options.length) % options.length];
+      if (!punchClear(this.board, hexCenter(this.board, at), hexCenter(this.board, next), this.state.openedDoors || {})) return { hex: at, moved, wall: true };
+      at = next;
+    }
+    return { hex: at, moved, wall: false };
+  }
   // The throw lands (or drifts). Impact Grenades explode on landing.
   launchGrenade(attacker, p, check) {
     const pf = this.profileOf(p);
@@ -2421,14 +2450,11 @@ export class Combat {
     let steps = p.returned ? 0 : margin >= 0 ? 0 : -margin >= GRENADE_RULES.driftFarMiss ? 2 : 1; // Return to Sender: exactly on the thrower
     // Impact Grenade: a critical fail lands it on your own hex.
     if (g.impact && check.total * 2 <= need) { hex = { ...this.hexOf(attacker) }; steps = 0; }
-    for (let i = 0; i < steps; i += 1) {
-      const options = neighbors(this.board, hex);
-      if (!options.length) break;
-      hex = options[Math.floor(this.rng() * options.length) % options.length];
-    }
+    const drift = this.driftFrom(hex, steps);
+    ({ hex, moved: steps } = drift);
     this.log(`${A.name} throws: ${check.total} vs ${need}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
     const own = sameHex(hex, this.hexOf(attacker));
-    this.log(steps ? `The ${g.name} bounces ${steps} hex${steps === 1 ? "" : "es"} off target!` : own && g.impact && !sameHex(hex, p.targetHex) ? `Critical fail: the ${g.name} lands at ${A.name}'s own feet!` : check.total >= need * 2 ? "A perfect throw: right on the mark." : "Right on target.", { kind: steps || own ? "warn" : "hit", unitId: A.id });
+    this.log(drift.wall ? `The ${g.name} goes off target and bounces off a wall.` : steps ? `The ${g.name} bounces ${steps} hex${steps === 1 ? "" : "es"} off target!` : own && g.impact && !sameHex(hex, p.targetHex) ? `Critical fail: the ${g.name} lands at ${A.name}'s own feet!` : check.total >= need * 2 ? "A perfect throw: right on the mark." : "Right on target.", { kind: steps || own || drift.wall ? "warn" : "hit", unitId: A.id });
     if (rec) {
       const seconds = Math.max(0.1, GRENADE_RULES.flightPerHex * hexDistance(p.returned ? hexAt(this.board, p.returned.from) : this.hexOf(attacker), hex));
       rec.held = null;
@@ -2788,6 +2814,14 @@ export class Combat {
       unit.action = { id: "throw-spear", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
       this.log(`${unit.character.name} → Throw Spear → ${target.character.name}`, { kind: "action", unitId, detail: [timed(timing)] });
+    } else if (choice.id === "wake") {
+      const targets = this.wakeTargets(unit).map((u) => u.id), targetId = choice.targetId || targets[0];
+      if (!targets.includes(targetId)) return { ok: false, error: "No one asleep on your hex to wake." };
+      const timing = recoveryOnlyTiming(SLEEP_RULES.wakeSeconds, "Wake");
+      unit.action = { id: "wake", targetId, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      startPhase = "recovery";
+      this.log(`${unit.character.name} → Wake → ${this.unit(targetId).character.name}`, { kind: "action", unitId, detail: [timed(timing)] });
     } else if (choice.id === "carry" || choice.id === "loot") {
       const option = this.availableActions(unitId).find((a) => a.id === choice.id);
       const targetId = choice.targetId || option?.targets?.[0];
@@ -3729,7 +3763,7 @@ export class Combat {
     if (am) mults.push(am);
     // Killing Edge I–V: ×1.25 each on Punches and melee weapon hits, each its own multiplier.
     if (pf.kind === "punch" || pf.kind === "melee") for (let i = 1; i <= killingEdgeLevels(A); i += 1) mults.push({ key: `killing-edge-${i}`, label: `Killing Edge ${["I", "II", "III", "IV", "V"][i - 1]}`, value: KILLING_EDGE.mult });
-    if (p.pairShare) mults.push({ key: "detain", label: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%", value: p.pairShare });
+    if (p.pairShare) mults.push({ key: "detain", label: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%", value: p.pairShare, whole: true }); // whole: a burst doesn't soften the split (100% in all; Jason, 2026-12-23)
     if (mults.length) zap.mults = mults;
     if (p.markMult > 1) zap.mark = p.markMult; // Signal Hunter: Mark (its own multiplier, so the Amp scales it on its own)
     Object.assign(zap, this.armAmpFor(A, pf));
@@ -4416,11 +4450,13 @@ export class Combat {
     // A homing rocket or a Sticky Bomb is a blast on its way: the blast takes the Mark and the Overwrite when it goes off,
     // and The Opening stays ready, as with any rocket.
     const blastLater = Boolean(pf.lockOn || pf.stickTo);
-    if (!blastLater && SH.openingCritical(attacker, outcome)) this.log(`${attacker.character.name}: The Opening! A critical hit.`, { kind: "action", unitId: attacker.id });
+    // (A hidden character's old spot isn't a hit: it stays ready; Jason, 2026-12-23.)
+    const oldSpot = outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker;
+    if (!blastLater && !oldSpot && SH.openingCritical(attacker, outcome)) this.log(`${attacker.character.name}: The Opening! A critical hit.`, { kind: "action", unitId: attacker.id });
     // Called Shot: only a critical hits.
-    if (pf.called && outcome?.winner === "attacker" && !outcome.critical) { outcome.winner = "defender"; outcome.calledMiss = true; }
+    if (pf.called && outcome?.winner === "attacker" && !outcome.critical && !(oldSpot && attacker.openingArmed)) { outcome.winner = "defender"; outcome.calledMiss = true; }
     // Unseen Movement: a hit on a hidden character's old spot deals no damage and shows where they really are.
-    if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target);
+    if (oldSpot && outcome.winner === "attacker") return UN.hitOldSpot(this, attacker, target);
     // A Called Shot uses no multipliers, so it leaves both ready (Jason, 2026-12-23: "They stay ready").
     const spends = outcome?.winner === "attacker" && !pf.called && !blastLater;
     p.markMult = spends ? SH.takeMark(target, attacker, this) : 1;
@@ -4519,7 +4555,7 @@ export class Combat {
       this.log(`3-Round Burst: missed the Dodge by ${margin} → ${hits} hit${hits === 1 ? "" : "s"} land${hits === 1 ? "s" : ""}.`, { kind: "action", unitId: A.id });
     }
     const opts = { results, raw, pf, critical: p.outcome.critical, targetPhase: p.phaseIgnored ? null : p.targetPhase };
-    let reachedHp = false, nullified = false;
+    let reachedHp = false, nullified = false, shielded = null; // shielded: a Riot Shield stopped all of it
     let dealt = null; // what one hit on the target came to in the end (Double or Nothing, Critical Mass, Vector)
     // Detain (Jason): a hit lands on both, 25% to the holder, 75% to the held.
     const pair = this.detainPair(target) && !this.detainPair(target).includes(attacker) ? this.detainPair(target) : null;
@@ -4532,6 +4568,7 @@ export class Combat {
         if (u !== target) continue;
         reachedHp = reachedHp || r.reachedHp;
         nullified = nullified || Boolean(r.nullified);
+        shielded = shielded !== false && Boolean(r.shielded);
         if (whole && r.dealt != null) dealt ??= r.dealt;
         if (first) p.damage = { results, damage: whole ? dmg : damage, applied: r.applied, armor: r.armor };
       }
@@ -4553,7 +4590,8 @@ export class Combat {
     } else {
       for (let i = 0; i < hits && standing(); i += 1) land(results, raw, hits > 1 ? `hit ${i + 1}/${hits}` : "", i === 0, true);
     }
-    const landed = !target.defeated && !nullified; // still up, and the attack touched them: what it carries lands too
+    const touched = !target.defeated && !nullified; // still up, and the attack touched them: a push lands
+    const landed = touched && !shielded; // what else it carries (fire, Knockdown, Stagger...) lands too
     const force = dealt ?? damage.applied;
     // Flamethrower: any critical hit against the wielder hits the tank.
     if (p.outcome.critical && landed) {
@@ -4561,13 +4599,15 @@ export class Combat {
       if (tank) { this.log(`The hit punctures ${target.character.name}'s fuel tank!`, { kind: "crit", unitId: target.id }); this.setOnFire(target, tank.weapon.tankBurst, attacker.id); }
     }
     // Thunder Maul: a Shockwave, half the damage (same roll) to everyone else
-    // within 1 hex of the target, pushing them 1 hex away.
+    // within 1 hex of the target, pushing them 1 hex away. After a critical, half of the critical's damage; past the
+    // armor it interrupts (Jason, 2026-12-23).
     if (pf.shockwave) {
       const around = this.state.units.filter((u) => u !== attacker && u !== target && !u.defeated && u.pos && hexDistance(this.hexOf(u), this.hexOf(target)) <= 1);
       for (const u of around) {
-        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...FT.withOverwrite(this.armAmpFor(A, pf), p.overwriteAmp), ...this.splashMults(attacker, u), joker: ownsAbility(A, "joker") });
+        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, critExtra: pf.critExtra || 1, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...FT.withOverwrite(this.armAmpFor(A, pf), p.overwriteAmp), ...this.splashMults(attacker, u), joker: ownsAbility(A, "joker") });
         const r = this.dealDamage(attacker, u, half, { ...opts, label: "shockwave" });
         if (!u.defeated && !r.nullified) this.pushBack(u, target.pos, 1, attacker);
+        if (!u.defeated && r.reachedHp && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) this.interrupt(u);
       }
     }
     // Tranquilizer: a dart through the armor sedates; a second puts them to sleep.
@@ -4575,6 +4615,7 @@ export class Combat {
       if ((target.sedatedUntil || 0) > this.state.time) {
         this.log(`${target.character.name} falls asleep!`, { kind: "crit", unitId: target.id });
         target.asleep = true;
+        target.sleepUntil = this.state.time + SLEEP_RULES.seconds;
         this.defeat(target, attacker.id);
       } else {
         target.sedatedUntil = this.state.time + pf.sedate.seconds;
@@ -4593,9 +4634,9 @@ export class Combat {
     // On Fire: the hit's total damage (before armor) ÷ 10, at least 1.
     if (pf.fire && landed && !target.defeated) this.setOnFire(target, Math.max(1, Math.floor(force / FIRE_RULES.perDamage)), attacker.id);
     // Knockback (.600 Nitro Express): pushed away; a critical knocks them prone.
-    if (pf.knockback && landed && !target.defeated) this.pushBack(target, attacker.pos, pf.knockback, attacker);
+    if (pf.knockback && touched) this.pushBack(target, attacker.pos, pf.knockback, attacker);
     if (pf.critProne && p.outcome.critical && landed && !target.defeated && !target.prone) this.knockProne(target);
-    if (!nullified) BM.bmAfterHit(this, attacker, target, p, pf, { ...damage, applied: force }); // Black Market weapons: Tag, laser fire, Shockwave, Nanites, Flow, Erase
+    if (!nullified) BM.bmAfterHit(this, attacker, target, p, pf, { ...damage, applied: force }, Boolean(shielded)); // Black Market weapons: Tag, laser fire, Shockwave, Nanites, Flow, Erase
     // Only damage that reaches HP interrupts (Jason, 2026-11-28): a hit
     // the armor fully absorbs doesn't stop the target's action.
     const offer = [];
@@ -4680,6 +4721,28 @@ export class Combat {
   // Pickpocket (mini Ability): Loot takes 1 s.
   lootSeconds(unit) {
     return ownsAbility(unit?.character, "pickpocket") ? MINI_RULES.pickpocketSeconds : LOOT_RULES.seconds;
+  }
+  // Asleep (Tranquilizer): allies on your hex you can shake awake.
+  wakeTargets(unit) {
+    if (!unit?.pos || unit.defeated) return [];
+    const here = this.hexOf(unit);
+    return this.state.units.filter((u) => u !== unit && this.sleeping(u) && u.pos && !this.isEnemy(unit, u) && sameHex(here, this.hexOf(u)));
+  }
+  sleeping(u) { return Boolean(u.asleep && u.defeated && !u.left && !u.character.deceased && u.character.hp.core > 0); }
+  finishWake(unit) {
+    const target = this.unit(unit.action?.targetId);
+    if (target && this.wakeTargets(unit).includes(target)) this.wakeUp(target, unit);
+    else this.log(`${unit.character.name} can't wake ${target?.character.name || "them"} any more.`, { kind: "warn", unitId: unit.id });
+  }
+  wakeUp(target, by = null) {
+    this.log(by ? `${by.character.name} shakes ${target.character.name} awake.` : `${target.character.name} wakes up.`, { kind: "action", unitId: target.id });
+    this.revive(target);
+  }
+  nextWakeDelay() {
+    return this.state.units.reduce((best, u) => (this.sleeping(u) && u.sleepUntil != null ? Math.min(best, Math.max(0, u.sleepUntil - this.state.time)) : best), Infinity);
+  }
+  tickSleep() {
+    for (const u of this.state.units) if (this.sleeping(u) && u.sleepUntil != null && u.sleepUntil <= this.state.time + EPS) this.wakeUp(u);
   }
   pickUpBody(unit, bodyId) {
     const body = this.unit(bodyId);
@@ -5021,13 +5084,13 @@ export class Combat {
     const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
     // Laser Sword: skips every △ Shield (□ Shells still block it).
     // Riot Shield: its △ Shield (Threshold 35) stops hits from in front first.
-    const riot = this.riotShield(target, attacker);
+    const riot = this.riotShield(target, attacker, isBlast(pf));
     if (riot && damage.applied > 0) {
       const w = riot.weapon.riotShield;
       if (damage.applied >= w.threshold) { riot.item.broken = true; this.log(`${T.name}'s Riot Shield breaks, stopping the hit! It needs a repair.`, { kind: "warn", unitId: target.id }); }
       else this.log(`${T.name}'s Riot Shield takes the hit.`, { kind: "action", unitId: target.id });
       this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
-      return nothing;
+      return { ...nothing, shielded: true }; // what the hit carries stops there too, except a push (Jason, 2026-12-23)
     }
     // Nullification (Ghost Eyes; engine/fightabilities.js): armed, it cancels every hit of the next attack.
     const nulled = { ...nothing, nullified: true };
@@ -5162,7 +5225,7 @@ export class Combat {
     const hit = outcome.winner === "attacker";
     this.log(hit ? `Locked on! The rocket follows ${target.character.name}.` : `${target.character.name} shakes the lock: the rocket veers off.`, { kind: hit ? "hit" : "miss", unitId: attacker.id, detail: [vs] });
     let hex = { ...this.hexOf(target) };
-    if (!hit) { const n = neighbors(this.board, hex); if (n.length) hex = n[Math.floor(this.rng() * n.length) % n.length]; }
+    if (!hit) hex = this.driftFrom(hex, 1).hex;
     const seconds = rocketFlightSeconds(this.board, attacker.pos, hexCenter(this.board, hex)) / pf.lockOn.speed;
     (this.state.rockets ||= []).push({ id: ++this.state.seq, attackerId: attacker.id, hex, follow: hit ? target.id : null, critical: outcome.critical, profile: pf, explodeAt: this.state.time + seconds, stats: { ...(p.attackStats || {}) } });
     this.emit({ type: "rocket-flight", attackerId: attacker.id, from: { ...attacker.pos }, to: hexCenter(this.board, hex), drift: hit ? 0 : 1, seconds });
@@ -5183,15 +5246,9 @@ export class Combat {
     const margin = check.total - need;
     const critical = check.total >= need * 2;
     this.snowball(attacker, critical);
-    const steps = p.returned ? 0 : margin >= 0 ? 0 : -margin >= ROCKET_RULES.driftFarMiss ? 2 : 1; // Return to Sender: exactly on the thrower
-    let hex = { ...p.targetHex };
-    for (let i = 0; i < steps; i += 1) {
-      const options = neighbors(this.board, hex);
-      if (!options.length) break;
-      hex = options[Math.floor(this.rng() * options.length) % options.length];
-    }
+    const { hex, moved: steps, wall } = this.driftFrom(p.targetHex, p.returned ? 0 : margin >= 0 ? 0 : -margin >= ROCKET_RULES.driftFarMiss ? 2 : 1); // Return to Sender: exactly on the thrower
     this.log(`${A.name} To-Hit ${check.total} vs ${need}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : "DEX", pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
-    this.log(steps ? `The rocket drifts ${steps} hex${steps === 1 ? "" : "es"} off target!` : critical ? "Direct hit: CRITICAL!" : "The rocket flies true.", { kind: critical ? "crit" : steps ? "warn" : "hit", unitId: A.id });
+    this.log(wall ? "The rocket goes off target and hits a wall!" : steps ? `The rocket drifts ${steps} hex${steps === 1 ? "" : "es"} off target!` : critical ? "Direct hit: CRITICAL!" : "The rocket flies true.", { kind: critical ? "crit" : steps || wall ? "warn" : "hit", unitId: A.id });
     const to = hexCenter(this.board, hex);
     const seconds = rocketFlightSeconds(this.board, p.returned?.from || attacker.pos, to);
     (this.state.rockets ||= []).push({
@@ -5329,7 +5386,9 @@ export class Combat {
     const raw = damageSum(results);
     const center = hexCenter(this.board, p.blast.hex);
     const overwrite = p.overwriteAmp || FT.takeOverwrite(attacker); // Overwrite (Ghost Eyes): the whole blast
-    const core = this.rollPenalty(A, p.attack); // one roll, one penalty: a thrower hurt by their own blast doesn't weaken the rest of it
+    // Grenades and rockets take no Core penalty on damage (Jason, 2026-12-23: "the character isn't really 'aiming' that
+    // attack"). *The Kamikaze Drone neither. *Hurt Me More's bonus stays.
+    const core = Math.min(0, this.rollPenalty(A, p.attack));
     for (const v of p.blast.victims) {
       const unit = this.unit(v.id);
       if (!unit || unit.defeated) continue;
@@ -5339,10 +5398,10 @@ export class Combat {
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       if (r.nullified) continue; // it never touched them
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
-      if (pf.fire && !unit.defeated) this.setOnFire(unit, Math.max(1, Math.floor((r.dealt ?? damage.applied) / FIRE_RULES.perDamage)), attacker.id);
+      if (pf.fire && !unit.defeated && !r.shielded) this.setOnFire(unit, Math.max(1, Math.floor((r.dealt ?? damage.applied) / FIRE_RULES.perDamage)), attacker.id);
       if (pf.concussion && !unit.defeated) {
         this.pushBack(unit, center, pf.concussion.push, attacker);
-        if (!unit.prone) this.knockProne(unit);
+        if (!unit.prone && !r.shielded) this.knockProne(unit);
       } else if (!pf.noPush && !unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker); // pushed back 1 hex per 25% the damage was reduced
       if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
@@ -5487,6 +5546,7 @@ export class Combat {
     if (carrier) this.dropBody(carrier, `${unit.character.name} gets up`);
     unit.defeated = false;
     unit.asleep = false;
+    unit.sleepUntil = null;
     this.clearDeathSave(unit); // healed before the death save: no roll
     this.toDecision(unit, 0);
     this.stepOff(unit); // two others already stand there
@@ -5502,6 +5562,7 @@ export class Combat {
     if (op === "kill") {
       c.deceased = true; // (so no Lazarus and no death save)
       c.hp.core = Math.min(0, c.hp.core);
+      unit.asleep = false;
       if (!unit.defeated) this.defeat(unit);
       this.clearDeathSave(unit);
       this.die(unit, "instant");
@@ -5572,7 +5633,7 @@ export class Combat {
   // by: who did it (their Takedown, engine/record.js).
   defeat(unit, by = null) {
     if (isDummy(unit)) { refillDummy(unit.character); return; } // the Training Dummy can't go down (fire, sleep...)
-    if (this.lazarusRevive(unit)) return;
+    if (!unit.asleep && this.lazarusRevive(unit)) return; // (sleep isn't dying: Lazarus waits for the real thing; Jason, 2026-12-23)
     if (unit.carrying) this.dropBody(unit, `${unit.character.name} goes down`);
     if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is down`);
     this.dropGrenade(unit);
@@ -5737,7 +5798,7 @@ function freshCombatFields() {
   // recoilDodge: a big gun's kick on the next action.
   return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, planSwitch: false, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0, unseen: null, imageOf: null,
     // Holds, carried bodies, and what the Abilities keep for one fight.
-    detaining: null, detainedBy: null, carrying: null, carriedBy: null, asleep: false, empUntil: 0, mark: null, predicted: null, openingArmed: false, overwriteAmp: null, attackedBy: {}, taggedBy: null, counterReady: false, turnPaid: false };
+    detaining: null, detainedBy: null, carrying: null, carriedBy: null, asleep: false, sleepUntil: null, empUntil: 0, mark: null, predicted: null, openingArmed: false, overwriteAmp: null, attackedBy: {}, taggedBy: null, counterReady: false, turnPaid: false };
 }
 
 // The state of each piece of gear at the start of the fight, and what was worn where (Reset Combat puts it back).
@@ -5783,6 +5844,15 @@ function signed(value) {
 }
 
 // Terminal-style roll math, e.g. "DEX+MEL=3/1~Ttwo=3+1,MEL=1,ADV=+2,CORE=-0 → 7"
+// Explosions: grenades, rockets, Special Delivery, the Kamikaze Drone, map objects going up.
+const isBlast = (pf) => Boolean(pf && (pf.rocket || ["grenade", "blast", "object-blast"].includes(pf.kind) || pf.drone === "kamikaze"));
+// Reset Combat puts these back. Reverence and once-a-session uses too (Jason, 2026-12-23).
+const SESSION_USES = ["practiceRollSpent", "diceTricks", "criticalMassUses"];
+const startVitalsOf = (c) => ({
+  hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0, ...(c.deceased ? { deceased: true } : {}),
+  reverence: c.reverence || 0, reverenceUnlocked: Boolean(c.reverenceUnlocked),
+  uses: JSON.parse(JSON.stringify(Object.fromEntries(SESSION_USES.filter((k) => c[k]).map((k) => [k, c[k]])))),
+});
 function rollMath(attr, skill, results, check, extras, coreNegated = false) {
   const parts = [`${attr}+${skill}=${results.join("/")}`];
   if (check.discarded.length) parts.push(`,DROP=${check.discarded.join("")}`);

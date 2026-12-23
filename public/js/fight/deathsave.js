@@ -7,7 +7,7 @@
 // - That same screen plays the death save scene (ui/deathscene.js; Jason, 2026-12-13): it glitches more and more as the
 //   countdown runs, melts when it's up, and the roll happens in the black. On the GM's computer, which shows everyone,
 //   the slow glitch is only on that fighter's own tab*.
-import { combat, app, guest, roller, remotePlayer, $ } from "../main.js";
+import { combat, app, guest, roller, remotePlayer, justDropped, roomCodeNow, $ } from "../main.js";
 import { openModal, diceLabel } from "../ui/playerui.js";
 import { escapeHtml } from "../ui/history.js";
 import { music } from "../ui/music.js";
@@ -15,13 +15,16 @@ import { showResultText } from "../ui/resulttext.js";
 import { showRollConfirm } from "../ui/rollconfirm.js";
 import { rerollCost, ownsAbility } from "../engine/abilities.js";
 import { diceRun } from "../ui/dicerun.js";
+import { forgetRoll } from "../ui/keptroll.js";
 import { gameOverSeen } from "./fightmusic.js";
 import * as scene from "../ui/deathscene.js";
 import { deathSaveTotal } from "../engine/deathsave.js";
 
 const MAGENTA = "#ff5fa2";
 // This screen rolls (and sees the Game Over) for the fighter.
-export const dyingHere = (unitId) => (guest ? guest.seat === unitId : !remotePlayer(unitId));
+// (A phone that just dropped out gets a moment to come back first.)
+export const dyingHere = (unitId) => (guest ? guest.seat === unitId : !remotePlayer(unitId) && !justDropped(unitId));
+const keepKey = (unit) => `fight:${roomCodeNow()}:death:${unit.id}:${unit.character.deathSaves || 0}:${unit.deathSave?.at ?? ""}`;
 
 // The open cards: { id, layer }. A card closed without an answer (Escape) comes back next frame.
 let choiceOpen = null;
@@ -65,6 +68,7 @@ export function deathReroll(unit) {
   return {
     cost, have: c.reverence, kismet,
     spend: () => {
+      forgetRoll(keepKey(unit)); // paid for: new dice
       const r = combat.spendReverence(unit.id);
       // A phone's spend goes to the GM; its own count updates with the next sync
       if (guest) { c.reverence -= cost; if (cost === 1 && !kismet) c.practiceRollSpent = true; }
@@ -101,14 +105,15 @@ async function playScene(unitId) {
       const spec = combat.deathSaveSpec(unitId);
       if (!spec) throw DROPPED;
       const c = combat.unit(unitId).character;
-      await live(scene.prompt({ title: `${c.name}\nRoll to live`, text: `Roll Willpower (${diceLabel(spec.sides)}${best(spec.sides)}) + Resist Death ${spec.resistDeath} × 2. You need ${spec.difficulty} or more.` }));
+      await live(scene.prompt({ title: `${c.name}\nRoll to live`, text: `Roll Willpower (${diceLabel(spec.sides)}${best(spec.sides)}) + Resist Death ${spec.resistDeath} × 2${stims(spec)}. You need ${spec.difficulty} or more.` }));
       let dice = null;
       const run = await live(scene.roll(roller, {
-        makeRun: () => (dice = diceRun(c, "WIL", spec.sides)), difficulty: spec.difficulty,
-        total: (values) => deathSaveTotal(c, values, dice.sevens()), reroll: () => deathReroll(combat.unit(unitId)),
-        subtitle: `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2`,
+        makeRun: () => (dice = diceRun(c, "WIL", spec.sides, keepKey(combat.unit(unitId)))), difficulty: spec.difficulty,
+        total: (values) => deathSaveTotal(c, values, dice.sevens(), spec.modifier), reroll: () => deathReroll(combat.unit(unitId)),
+        subtitle: `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2${stims(spec)}`,
       }));
       me.sent = true;
+      forgetRoll(keepKey(combat.unit(unitId)));
       combat.rollDeathSave(unitId, run.throws());
       end = await outcome(unitId, run.throws());
       if (end === "lived") await scene.revive();
@@ -144,16 +149,16 @@ function openRoll(unit) {
   if (!spec) return;
   const c = unit.character;
   let run = null;
-  const start = () => { run = diceRun(c, "WIL", spec.sides); throwDice(); };
+  const start = () => { run = diceRun(c, "WIL", spec.sides, keepKey(unit)); throwDice(); };
   const throwDice = () => { throwing = unit.id; roller.rollPool({
     sides: run.dice(), ...run.options(),
     title: "Death save",
-    subtitle: run.note() || `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2 · need ${spec.difficulty}`,
+    subtitle: run.note() || `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2${stims(spec)} · need ${spec.difficulty}`,
     onSettled: (results) => {
       run.take(results);
       if (run.dice()) { throwDice(); return; } // Dice Explosions!
-      const finish = () => { roller.stop(); throwing = null; combat.rollDeathSave(unit.id, run.throws()); app.sig = ""; };
-      const total = deathSaveTotal(c, run.values(), run.sevens()), again = total < spec.difficulty ? deathReroll(unit) : null;
+      const finish = () => { roller.stop(); throwing = null; forgetRoll(keepKey(unit)); combat.rollDeathSave(unit.id, run.throws()); app.sig = ""; };
+      const total = deathSaveTotal(c, run.values(), run.sevens(), spec.modifier), again = total < spec.difficulty ? deathReroll(unit) : null;
       if (!again) { finish(); return; }
       showRollConfirm({
         host: $("diceRollActions"), total, label: "Death save", reverence: again.have, cost: again.cost, kismet: again.kismet,
@@ -163,7 +168,7 @@ function openRoll(unit) {
   }); };
   const { layer } = card({
     kicker: "DEATH SAVE", title: `${c.name}: roll to live`,
-    text: `Roll Willpower (${diceLabel(spec.sides)}${best(spec.sides)}) + Resist Death ${spec.resistDeath} × 2. You need ${spec.difficulty} or more.`,
+    text: `Roll Willpower (${diceLabel(spec.sides)}${best(spec.sides)}) + Resist Death ${spec.resistDeath} × 2${stims(spec)}. You need ${spec.difficulty} or more.`,
     buttons: [{ label: "Roll", primary: true, onClick: start }],
   });
   rollOpen = { id: unit.id, layer };
@@ -191,6 +196,8 @@ function openAid(unit) {
   });
   aidOpen = { id: unit.id, layer };
 }
+
+const stims = (spec) => (spec.modifier ? ` ${spec.modifier > 0 ? "+" : "−"} Stims ${Math.abs(spec.modifier)}` : "");
 
 function strip() {
   let el = $("deathStrip");
@@ -228,6 +235,7 @@ export function syncDeathSaves() {
   for (const id of s.deathChoices || []) lines.push(`💀 ${combat.unit(id)?.character.name}: down, the GM is deciding`);
   for (const u of s.units) {
     if (u.firstAid && combat.firstAidSpec(u.id)) lines.push(`🩹 ${u.character.name}: rolling First Aid on ${combat.unit(u.firstAid.targetId).character.name}`);
+    if (combat.sleeping(u) && u.sleepUntil != null && s.status === "running") lines.push(`💤 ${u.character.name}: asleep, ${Math.ceil(Math.max(0, u.sleepUntil - s.time - 1e-6))} s`);
     if (!u.deathSave) continue;
     lines.push(u.deathSave.due ? `💀 ${u.character.name}: rolling the death save` : `💀 ${u.character.name}: death save (${combat.deathDifficulty(u)}) in ${Math.ceil(Math.max(0, u.deathSave.at - s.time - 1e-6))} s · heal them!`);
   }

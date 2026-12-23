@@ -25,7 +25,7 @@ import { buy, addBigDice } from "../engine/advancement.js";
 import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
 const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
 import { cleanCharacter } from "../engine/charfile.js";
-import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, realViewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
+import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, realViewMs, isRunning, beatClock, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
 import { cleanLore, releaseLore } from "../engine/lorevideos.js";
 import { streamSettings, saveStreamPlayers, setStreamId, streamShow, setStreamShow } from "../engine/streamlayout.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
@@ -37,7 +37,8 @@ import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cl
 const storyKey = (code) => `vector.story.${code}`;
 const inboxKey = (code) => `vector.inbox.${code}`;
 const bdayKey = (code) => `vector.bdays.${code}`; // birthday notes already sent: "year:birthdayPid:toPid"
-export const birthdayNote = (name) => `Today is ${name}'s birthday.`;
+export const birthdayNote = (name, daysAgo = 0) => (daysAgo ? `You missed ${name}'s birthday, ${daysAgo} day${daysAgo === 1 ? "" : "s"} ago.` : `Today is ${name}'s birthday.`);
+export const BIRTHDAY_LATE_DAYS = 14;
 const netKey = (code) => `vector.netroom.${code}`;
 const checksKey = (code) => `vector.checks.${code}`; // checks sent out, and the last results
 const loadsKey = (code) => `vector.loads.${code}`; // saved characters waiting for the GM's yes
@@ -48,7 +49,7 @@ import { NET_RULES, cleanNetRoom, cleanWords, networkTick, playerTasksView, clai
 import { inboxEntry, cleanInbox, addToInbox, stillWaiting, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { aftermarketRolls } from "../engine/aftermarket.js"; // Black Courier: Aftermarket (the whole party's purchases)
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
-import { useItem, undoUse, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
+import { useItem, undoUse, undoBlocked, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { mandelaSwap } from "../engine/mandela.js";
 import { fenceItem, exchange } from "../engine/courier.js";
 import { skillFamily } from "../engine/creation.js";
@@ -196,6 +197,7 @@ export class LobbyHost {
     });
     // Cart Mart deliveries arrive on the play clock: check every second.
     this.clock = newClock();
+    setInterval(() => { if (this.code && this.clockOf === this.code) beatClock(this.code, this.clock); }, 1000);
     setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.noteBirthdays(); } }, 1000);
   }
 
@@ -204,6 +206,7 @@ export class LobbyHost {
 
   saveClock() {
     saveClock(this.code, this.clock);
+    this.clockOf = this.code;
     this.deliverAll();
     this.broadcast();
     this.onChange();
@@ -473,6 +476,7 @@ export class LobbyHost {
     this.onChange();
   }
   // The GM undoes a use (a misclick): the item and the numbers go back.
+  undoBlocked(entryId) { return undoBlocked(this.characters, this.inbox.find((e) => e.id === entryId)?.use); }
   undoItemUse(entryId) {
     const entry = this.inbox.find((e) => e.id === entryId && e.kind === "item-use" && e.use && !e.use.undone);
     if (!entry || !undoUse(this.characters, entry.use)) return false;
@@ -1048,6 +1052,7 @@ export class LobbyHost {
   }
   loadRoster() {
     this.clock = loadClock(this.code);
+    this.clockOf = this.code; // (whose clock this is: beatClock)
     try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
     for (const c of Object.values(this.characters)) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); applyRaceStart(c); } // Vector Score counts up; "Greys" is "Grey"; Race starting Abilities
     // Characters made before the Network Profile existed get the defaults.
@@ -1087,6 +1092,7 @@ export class LobbyHost {
     this.newWeapons = draw.picks;
     // Players aren't told (Jason, 2026-11-30): they find the NEW! sticker in Cart Mart.
     for (const c of Object.values(this.characters)) {
+      if (c.deceased) continue; // (Jason, 2026-12-23)
       // The first Milestone unlocks Hold (its unlock card shows on the phone).
       if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }
       if (hasGhostEyes(c)) fadePenalty(c, attributeRating(c, "NUL")); // hallucinations' -30% fades by their Null
@@ -1541,12 +1547,20 @@ export class LobbyHost {
       this.onChange();
       return;
     }
+    if (message.type === "tour-done") {
+      const c = this.characters[playerId];
+      if (!c?.touring) return;
+      delete c.touring;
+      this.save(); this.broadcast(); this.onChange();
+      return;
+    }
     if (message.type === "set-backstory") return this.setBackstory(playerId, message.text);
     if (message.type !== "create") return;
     if (this.characters[playerId]) return this.send({ type: "error", text: "You already have a character in this room. Ask the GM if you need a new one." }, playerId);
     const others = Object.entries(this.characters).filter(([pid]) => pid !== playerId).map(([, c]) => c);
     const { character, error } = buildRoomCharacter(playerId, message.choices, this.setup, others, { built: Boolean(message.built) });
     if (error) return this.send({ type: "error", text: error }, playerId);
+    if (message.choices?.answers) character.touring = true; // their first tour comes next: no fights until it's done
     this.characters[playerId] = character;
     this.save();
     this.send({ type: "created" }, playerId);
@@ -1691,7 +1705,8 @@ export class LobbyHost {
   // ---- GM tools: Prompt / Give / Message ----
   // `to` is a player id or "all" (every player with a character).
   targets(to) {
-    return to === "all" ? Object.keys(this.characters) : this.characters[to] ? [to] : [];
+    // The dead are left out of "All" (Jason, 2026-12-23); picked by name they still get it.
+    return to === "all" ? Object.keys(this.characters).filter((pid) => !this.characters[pid].deceased) : this.characters[to] ? [to] : [];
   }
 
   // Ask for an Attribute (+ Skill) check. A hidden Attribute is revealed at
@@ -1973,18 +1988,24 @@ export class LobbyHost {
     return this._bdays;
   }
   noteBirthdays() {
-    if (!this.clock?.startDate) return;
-    const date = gameDate(this.clock.startDate, this.clockNow), year = date.getUTCFullYear();
+    // Not until session 2 is over: "The characters wouldn't even know each other session one." Time skipped past one: a
+    // late note, up to 2 weeks after (both Jason, 2026-12-23).
+    if (!this.clock?.startDate || !((this.clock.session || 0) >= 3 || (this.clock.ended || 0) >= 2)) return;
+    const date = gameDate(this.clock.startDate, this.clockNow), start = gameDate(this.clock.startDate, 0);
     const here = this.onlineIds.filter((id) => this.characters[id] && !this.characters[id].deceased);
     for (const pid of here) {
       const c = this.characters[pid];
-      if (!isBirthday(c.birthday, date)) continue;
+      let ago = 0;
+      const dayOf = (n) => new Date(date.getTime() - n * 86400000);
+      while (ago <= BIRTHDAY_LATE_DAYS && !isBirthday(c.birthday, dayOf(ago))) ago += 1;
+      if (ago > BIRTHDAY_LATE_DAYS || (ago && dayOf(ago) < start)) continue;
+      const year = dayOf(ago).getUTCFullYear();
       for (const to of here) {
         const key = `${year}:${pid}:${to}`;
         if (to === pid || this.birthdaysTold.includes(key)) continue;
         this._bdays = [...this.birthdaysTold, key].slice(-500);
         try { localStorage.setItem(bdayKey(this.code), JSON.stringify(this._bdays)); } catch { /* storage full or blocked */ }
-        this.send({ type: "message", from: "network", text: birthdayNote(c.name) }, to);
+        this.send({ type: "message", from: "network", text: birthdayNote(c.name, ago) }, to);
       }
     }
   }
@@ -2323,6 +2344,9 @@ export class LobbyGuest {
       this.handlers.onKicked?.();
     }
   }
+
+  // The first tour is over: the GM can put this character in a fight.
+  tourDone() { return this.sendLater({ type: "tour-done" }, { apply: (c) => { delete c.touring; return { ok: true }; }, fail: () => {} }); }
 
   // Save an edited backstory (Network Profile).
   setBackstory(text) {

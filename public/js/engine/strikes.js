@@ -39,6 +39,7 @@ function landPackage(cb, unit, { hex }) {
   const results = Array.from({ length: PACKAGE.dice }, () => 1 + Math.floor(cb.rng() * PACKAGE.sides));
   const raw = results.reduce((a, b) => a + b, 0);
   const pf = { kind: "blast", name: "Special Delivery", damageAttr: "INT" };
+  const objects = cb.objectsInBlast(hex, [1, PACKAGE.nearShare]); // barrels, tanks and cars too (Jason, 2026-12-23)
   const caught = cb.state.units.filter((u) => u.pos && !u.defeated && !u.left && hexDistance(hex, cb.hexOf(u)) <= 1).map((u) => ({ u, d: hexDistance(hex, cb.hexOf(u)) }));
   cb.emit({ type: "explosion", attackerId: unit.id, at: hexCenter(cb.board, hex), hex, reach: 1 });
   cb.log(`BOOM! ${unit.character.name}'s Special Delivery lands on hex ${hex.col + 1},${hex.row + 1}: ${PACKAGE.dice}d${PACKAGE.sides} = ${raw}${caught.length ? `, catching ${caught.map(({ u }) => u.character.name).join(", ")}` : " (no one there)"}.`, { kind: "crit", unitId: unit.id, detail: [results.join(" + ")] });
@@ -48,5 +49,7 @@ function landPackage(cb, unit, { hex }) {
     const r = cb.dealDamage(unit, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: d ? "package, 1 hex away" : "package, same hex" });
     if (!u.defeated && r?.reachedHp && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) cb.interrupt(u);
   }
+  cb.blastObjects(objects, (v) => computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: "decision", blast: v.share, ...cb.redline(unit) }).applied, unit.id);
+  if (objects.length) cb.objectsChanged();
   return false;
 }

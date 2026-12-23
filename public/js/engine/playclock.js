@@ -67,6 +67,7 @@ export function resumeClock(clock, now = Date.now()) {
   if (isRunning(clock) || !clock.session) return clock; // nothing runs before session 1 begins
   clock.runningSince = now;
   clock.heldByFight = false;
+  delete clock.stoppedAt;
   return clock;
 }
 
@@ -74,6 +75,7 @@ export function resumeClock(clock, now = Date.now()) {
 export function beginSession(clock, now = Date.now()) {
   clock.session = (clock.session || 0) + 1;
   clock.heldByFight = false;
+  delete clock.stoppedAt;
   if (!isRunning(clock)) clock.runningSince = now;
   return clock.session;
 }
@@ -140,9 +142,29 @@ export function formatCountdown(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+// The clock stops when the GM closes Vector (Jason, 2026-12-23): it used to run on all week. While a GM page is open it
+// writes the time down (beatClock); a page that opens later finds the gap and pauses the clock where it was last seen.
+// *A gap under 2 minutes (a refresh, a sleeping tab) changes nothing.
+export const CLOCK_GAP_MS = 2 * 60 * 1000;
+const SEEN_KEY = (code) => `vector.clockSeen.${code}`;
+export function stopIfAway(clock, seen, now = Date.now()) {
+  if (!isRunning(clock) || !(seen > 0) || now - seen < CLOCK_GAP_MS) return false;
+  const at = Math.max(seen, clock.runningSince);
+  pauseClock(clock, at);
+  clock.stoppedAt = at;
+  return true;
+}
+export function beatClock(code, clock) {
+  if (code && isRunning(clock)) try { localStorage.setItem(SEEN_KEY(code), String(Date.now())); } catch { /* storage may be blocked */ }
+}
 export function loadClock(code) {
-  try { return { ...newClock(), ...JSON.parse(localStorage.getItem(CLOCK_KEY(code)) || "null") }; } catch { return newClock(); }
+  try {
+    const clock = { ...newClock(), ...JSON.parse(localStorage.getItem(CLOCK_KEY(code)) || "null") };
+    if (stopIfAway(clock, Number(localStorage.getItem(SEEN_KEY(code))))) saveClock(code, clock);
+    return clock;
+  } catch { return newClock(); }
 }
 export function saveClock(code, clock) {
+  beatClock(code, clock);
   try { localStorage.setItem(CLOCK_KEY(code), JSON.stringify(clock)); } catch { /* storage may be blocked */ }
 }

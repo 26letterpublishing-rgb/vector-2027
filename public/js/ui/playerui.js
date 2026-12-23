@@ -27,6 +27,7 @@ import { flipCoin } from "./coinflip.js";
 import { escapeHtml } from "./history.js";
 import { openPrompt, openPhysicalDice, openManualTotal, isPromptOpen, promptKey } from "./rollprompt.js";
 import { showRollConfirm, REROLL_COST } from "./rollconfirm.js";
+import { keptRoll, keptThrow, keepThrow, forgetRoll } from "./keptroll.js";
 import { checkTrickOptions, markTrick, maxFaces, invertTotal, WEIGHTED_DICE, PROBABILITY_BEND, LUCKY_GLITCH, INVERTED_OUTCOME, INVERT_COST } from "../engine/dicetricks.js"; // Dice tricks
 import { pickDieFace, listenForTrickOffers, styleTricks } from "./dicetricks.js";
 import { abilityDetails } from "../engine/abilitydetails.js";
@@ -820,8 +821,10 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     let inverted = false;
     // The extra die (hallucination #76, engine/extradie.js): one that isn't theirs joins once their dice have settled.
     const extraDie = () => { const e = getCharacter()?.extraDie; return e?.sides && !inFight() && !extraUsed.has(e.id) && !slotTaken() ? e : null; }; // (never while another hallucination is active)
+    const keepKey = `check:${check.id}`; // a reload keeps the first roll (ui/keptroll.js)
     const submit = () => {
       turn.done = true;
+      forgetRoll(keepKey);
       lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted, extra: Boolean(run.extra), exertion: paid(), inFight: inFight() });
       const t = inverted ? invertTotal(runTotal(run), check.dc) ?? runTotal(run) : runTotal(run);
       const verdict = verdictText(t, check.dc, check.secret) || "Sent to the GM";
@@ -853,13 +856,14 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       const visitor = extraDie();
       if (visitor) loadImpLaugh();
       r.rollPool({
+        showValues: keptThrow(keepKey, run.throws.length, sides),
         keepDice: reveal || Boolean(visitor),
         sides, colors: checkColors(), fusion: fuses, fuseGroups: fuses ? [...run.pending.owners] : null, title: throwTitle(),
         holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
         table: diceColorsOn() ? tintTable(tableDice(run)) : tableDice(run),
         fusePartners: fusePartners(run, c),
         subtitle: run.throws.length ? `Dice Explosion! ${poolText(sides)} sprouted` : describe,
-        onResolved: (results) => { $("diceRollTitle").textContent = reveal && !visitor ? title : `${title} ${runTotal(peek(results))}`; },
+        onResolved: (results) => { keepThrow(keepKey, run.throws.length, results, exertion); $("diceRollTitle").textContent = reveal && !visitor ? title : `${title} ${runTotal(peek(results))}`; },
         onSettled: async (results) => {
           // The roll reveal (Jason, 2026-12-04), on the last throw (not while Dice Explosions! are still coming)
           const after = addThrow(JSON.parse(JSON.stringify(run)), c, results);
@@ -908,11 +912,11 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
           const confirmRow = () => showRollConfirm({
             host: $("diceRollActions"), total: runTotal(after), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(),
             onConfirm: () => keep(),
-            onReroll: () => { spend(); rollForMe(); }, // (the extra die comes back after a reroll)
+            onReroll: () => { forgetRoll(keepKey, run.throws.length); spend(); rollForMe(); }, // (the extra die comes back after a reroll)
             tricks,
             onTrick: async (id) => {
               const use = () => { markTrick(me, id, tSession); tricksUsed.push(id); };
-              if (id === LUCKY_GLITCH) { use(); rollForMe(); return; }
+              if (id === LUCKY_GLITCH) { use(); forgetRoll(keepKey, run.throws.length); rollForMe(); return; }
               if (id === WEIGHTED_DICE) { use(); r.stop(); take(maxFaces(run.pending.sides), rollForMe); return; }
               if (id === PROBABILITY_BEND) {
                 const pick = await pickDieFace({ host: $("diceRollActions"), sides: extra == null ? run.pending.sides : [...run.pending.sides, visitor.sides], results: extra == null ? results : [...results, extra] });
@@ -984,6 +988,9 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       lobby.sendCheckResult(check.id, null, null, t, { coin: heads ? "heads" : "tails" });
       showNotice(`${title}: ${heads ? "Heads" : "Tails"}`, verdictText(t, check.dc, check.secret) || "Sent to the GM", heads ? "#4ade80" : "#ff3fa4", c.name);
     };
+    // The page reloaded while this check's dice showed: the same roll again.
+    const kept = keptRoll(keepKey);
+    if (kept?.throws.length) { useExertion(kept.extra); rollForMe(); return; }
     openPrompt({
       kind: "check", key: `check:${check.id}`, urgent: false,
       extraHTML: canCoin ? `<div class="vector-roll-actions"><button class="secondary" type="button" data-prompt-extra>🪙 Coin Flip (${coinFlipsLeft(c, session)} left)</button></div>` : "",

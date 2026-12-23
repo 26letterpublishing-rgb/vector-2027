@@ -16,7 +16,8 @@
 //     when the result is critical), or another player's critical check (an offer on the owner's phone).
 // Uses per session live on the character: c.diceTricks = { session, used: [ids] } (the GM's computer counts them;
 // a new session starts them over). Second Guess is per fight (unit.used, like engine/fightabilities.js).
-import { ownsAbility } from "./abilities.js";
+import { ownsAbility, luckSnowball } from "./abilities.js";
+import { addRecord } from "./record.js";
 import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
 import { checkVerdict } from "./dice.js";
 import { applyKeywordEffects } from "./story.js";
@@ -301,6 +302,9 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
   if (spent.glitch) h.send({ type: "rev-glitch", before: spent.before, after: spent.after }, pid);
   Object.assign(entry, { total: flipped, ...checkVerdict(flipped, entry.dc), inverted: c.name });
   entry.text = `${entry.text ? `${entry.text} ` : ""}(Inverted Outcome: ${c.name})`;
+  // Luck Snowball counts a critical success someone else turned your check into (Jason, 2026-12-23).
+  const owner = h.characters?.[entry.playerId];
+  if (entry.critical === "success" && owner) { addRecord(owner, "crits"); if (luckSnowball(owner)) h.send({ type: "message", text: "🍀 Luck Snowball: +1 Reverence." }, entry.playerId); }
   const word = entry.critical === "success" ? "Critical Success" : "Critical Failure";
   const title = `${entry.attr}${entry.skill ? ` + ${entry.skill}` : ""}`;
   // A Keyword check that now succeeds earns its reward (one already given stays given)*.

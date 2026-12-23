@@ -41,8 +41,9 @@ export function deathSaveWait(c) {
   return Math.max(DEATH_SAVE.minSeconds, base - rolled(c));
 }
 export const deathSaveDice = (c) => rollingDice(c, "WIL");
-export function deathSaveTotal(c, results, sevens = undefined) {
-  return checkTotal({ results, skill: skillLevel(c, "Resist Death") * DEATH_SAVE.skillTimes, modifier: checkBonus(c, results, { inFight: true, sevens }) }).total;
+// modifier: Stims (Overclock); Jason, 2026-12-23.
+export function deathSaveTotal(c, results, sevens = undefined, modifier = 0) {
+  return checkTotal({ results, skill: skillLevel(c, "Resist Death") * DEATH_SAVE.skillTimes, modifier: modifier + checkBonus(c, results, { inFight: true, sevens }) }).total;
 }
 
 // The dice as thrown: one throw [5, 3], or several when dice exploded [[6, 3], [4]]. Die Fusion and Dice Explosions! of
@@ -161,7 +162,7 @@ export const deathSaveMethods = {
     if (!unit?.deathSave?.due) return null;
     if (this.state.units.some((u) => u.firstAid?.targetId === unitId && this.firstAidSpec(u.id))) return null; // the medic rolls first
     const c = unit.character;
-    return { roller: unit.id, sides: deathSaveDice(c), resistDeath: skillLevel(c, "Resist Death"), difficulty: this.deathDifficulty(unit) };
+    return { roller: unit.id, sides: deathSaveDice(c), resistDeath: skillLevel(c, "Resist Death"), modifier: this.stimRollMod(unit), difficulty: this.deathDifficulty(unit) };
   },
   rollDeathSave(unitId, results) {
     const spec = this.deathSaveSpec(unitId);
@@ -170,11 +171,12 @@ export const deathSaveMethods = {
     const run = replay(unit.character, "WIL", spec.sides, results);
     if (!run) return { ok: false, error: "Those dice don't match the roll." };
     const c = unit.character;
-    const total = deathSaveTotal(c, run.values, run.sevens);
+    const total = deathSaveTotal(c, run.values, run.sevens, spec.modifier);
     c.deathSaves = rolled(c) + 1;
     unit.deathSave = null;
     const ok = total >= spec.difficulty;
-    this.log(`${c.name}'s death save: WIL ${run.values.join("+")}${run.values.length >= 3 ? " (best two)" : ""}${run.fused.length ? ", Die Fusion" : ""}${run.throws.length > 1 ? ", Dice Explosion" : ""} + Resist Death ${spec.resistDeath} × 2 = ${total} vs ${spec.difficulty}: ${ok ? "they hang on. Still down, but alive." : "it fails."}`, { kind: ok ? "action" : "defeat", unitId });
+    this.snowball(unit, checkVerdict(total, spec.difficulty).critical === "success"); // Luck Snowball counts it (Jason, 2026-12-23)
+    this.log(`${c.name}'s death save: WIL ${run.values.join("+")}${run.values.length >= 3 ? " (best two)" : ""}${run.fused.length ? ", Die Fusion" : ""}${run.throws.length > 1 ? ", Dice Explosion" : ""} + Resist Death ${spec.resistDeath} × 2${spec.modifier ? ` ${spec.modifier > 0 ? "+" : "−"} Stims ${Math.abs(spec.modifier)}` : ""} = ${total} vs ${spec.difficulty}: ${ok ? "they hang on. Still down, but alive." : "it fails."}`, { kind: ok ? "action" : "defeat", unitId });
     this.emit({ type: "death-save", unitId, total, difficulty: spec.difficulty, ok, throws: run.throws.map((t) => ({ sides: [...t.sides], values: [...t.results] })) }); // the dice: the stream overlay throws them again
     if (!ok) this.die(unit, "save");
     return { ok: true, total, difficulty: spec.difficulty, success: ok };

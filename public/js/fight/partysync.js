@@ -40,6 +40,12 @@ export function syncVitals({ reset = false } = {}) {
     const c = combat.unit(unitId).character;
     copyVitals(rc, c);
     syncRecord(rc, c);
+    // Reset Combat: Reverence and once-a-session uses as they were, not added together (Jason, 2026-12-23).
+    if (reset) {
+      rc.reverence = c.reverence || 0;
+      if (!c.reverenceUnlocked) delete rc.reverenceUnlocked;
+      for (const k of ["practiceRollSpent", "diceTricks", "criticalMassUses"]) if (c[k]) rc[k] = JSON.parse(JSON.stringify(c[k])); else delete rc[k];
+    }
     if (reset) { if (c.deceased) rc.deceased = true; else { delete rc.deceased; delete rc.diedHow; } } // Reset Combat undoes a death, the GM's too
   }
   if (JSON.stringify(roster) !== before) writeRoster(roster);

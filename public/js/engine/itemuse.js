@@ -301,7 +301,13 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
 }
 
 // The GM undoes a use: the item comes back and the numbers go back.
+// Why the GM can't undo this use ("": they can). A Coupon Exploit whose discount is spent (Jason, 2026-12-23).
+export function undoBlocked(party, use) {
+  const pid = use?.playerId, a = use?.after?.[pid], b = use?.before?.[pid];
+  return a?.coupon && !b?.coupon && party?.[pid] && !party[pid].coupon ? "The discount was already used, so it can't be undone." : "";
+}
 export function undoUse(party, use) {
+  if (undoBlocked(party, use)) return false;
   const user = party?.[use?.playerId];
   const other = (pid) => Boolean(use.made?.[pid] && party[pid].created && party[pid].created !== use.made[pid]); // a new character since then
   if (!user || use.undone || other(use.playerId)) return false;

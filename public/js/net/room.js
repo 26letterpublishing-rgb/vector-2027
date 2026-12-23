@@ -46,6 +46,7 @@ export class HostRoom {
     this.code = null;
     this.token = null;
     this.players = [];        // [{ id, name, online }]
+    this.wentOff = {};        // player id -> when their phone dropped out
     this.watchers = 0;        // stream overlays watching (stream-overlay.html)
     this.seats = {};          // unitId -> playerId
     this.events = [];
@@ -166,6 +167,7 @@ export class HostRoom {
       // got here first) need the whole game, not just the next update.
       const before = new Set(this.players.filter((p) => p.online).map((p) => p.id));
       this.players = msg.players;
+      for (const p of this.players) if (p.online) delete this.wentOff[p.id]; else if (before.has(p.id)) this.wentOff[p.id] = Date.now();
       // This computer was the one that dropped out: everyone gets the whole game again, and what never left it.
       const back = this.cameBack;
       this.cameBack = false;
@@ -219,6 +221,12 @@ export class HostRoom {
     const id = this.seats[unitId];
     if (!id) return null;
     return this.players.find((p) => p.id === id && p.online) || null;
+  }
+
+  // This fighter's phone dropped out less than ms ago (it may well be coming back).
+  justDropped(unitId, ms) {
+    const id = this.seats[unitId], at = id && this.wentOff[id];
+    return Boolean(at && !this.remotePlayer(unitId) && Date.now() - at < ms);
   }
 
   kick(playerId) {

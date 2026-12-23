@@ -841,7 +841,7 @@ export const WEAPONS = {
   "tranquilizer-rifle": gun("tranquilizer-rifle", "Tranquilizer Rifle", {
     type: "Hunting Rifle", strange: true, ammo: "HNT", toHit: 1, range: 10, aimBonus: 2, damageDice: [4], magazine: 1, noMult: true,
     sedate: { seconds: 30, factor: 0.5 }, phases: PISTOL_PHASES(4, 1, 2),
-    special: "Sedate: if a dart gets through armor to Stability/Core, the target's Decision meter fills at half speed for 30 s; a second dart that gets through puts them to sleep. 1d4, not × PER. Armor stops it; Mechs are immune.",
+    special: "Sedate: if a dart gets through armor to Stability/Core, the target's Decision meter fills at half speed for 30 s; a second dart that gets through puts them to sleep for up to 30 s (an ally on their hex can wake them). 1d4, not × PER. Armor stops it; Mechs are immune.",
   }),
   "marker-spotter-rifle": gun("marker-spotter-rifle", "Marker Spotter Rifle", {
     type: "Sniper Rifle", strange: true, ammo: "SNP", toHit: -3, range: 20, minRange: 2, aimBonus: 4, damageDice: [10], magazine: 5,
@@ -1008,6 +1008,8 @@ export const WRESTLE_NEEDS = { detain: { skill: "Break Free", level: 2 }, disarm
 // shoulders, or special non-holstered weapons like the Katana."
 // Times are Claude Code's (Jason asleep): each counts as Recovery.
 export const CARRY_RULES = { speedShare: 0.5, pickUpSeconds: 1, putDownSeconds: 1 };
+// Two Tranquilizer darts: asleep 30 s at most; an ally on the hex can wake them (Jason, 2026-12-23). *Counts as Recovery.
+export const SLEEP_RULES = { seconds: 30, wakeSeconds: 1 };
 export const LOOT_RULES = { seconds: 2, slots: ["back", "sheath", "bag"] };
 export const DETAIN_RULES = { holderShare: 0.25, heldShare: 0.75, breakFreeSeconds: 0.1 };
 // Mini Abilities (Jason, 2026-12-01): rare (2 balls, Quick Recovery 1),

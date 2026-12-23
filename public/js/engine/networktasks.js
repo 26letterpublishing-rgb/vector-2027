@@ -91,7 +91,8 @@ export function makeTask(spec, { now, words, rng = Math.random, key = null, forY
     id: uid(rng), key, teaser: str(spec.teaser, 120), info: str(spec.info, 400), text: fillWords(str(spec.text, 1200), words, rng),
     karma: Math.max(0, Math.round(Number(spec.karma) || 0)), status: "open", liveAt, endsAt: null, at: now,
   };
-  if (spec.midnight) t.endsAt = nextMidnight(liveAt);
+  // "By midnight": an hour at least (Jason, 2026-12-23); found at 11:40 PM, it runs to the next day's midnight.
+  if (spec.midnight) t.endsAt = nextMidnight(liveAt + 60 * MIN - 1);
   else if (Number(spec.limit) > 0) t.endsAt = liveAt + Number(spec.limit) * MIN;
   if (spec.exact) t.exact = true;
   if (spec.answer === "number" || spec.answer === "text") t.answer = spec.answer;

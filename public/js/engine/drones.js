@@ -22,7 +22,7 @@ import { CONFIG } from "./config.js";
 import { autoCheck } from "./autocheck.js";
 import * as BM from "./bmweapons.js"; // Black Market weapons
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket
-import { realPos } from "./unseen.js";
+import { realPos, isUnseen } from "./unseen.js";
 
 const EPS = 1e-9;
 const spec = (base, attribute, skill) => ({ base, attribute, skill });
@@ -305,7 +305,7 @@ export const droneMethods = {
   // Rolled out of sight: no windows, no dice. To-Hit 4D8 + 4 + the Shepherd's Computers vs the enemy's Defense;
   // 2D8 + Computers damage (Gun Drone: × INT). Computers: Jason, 2026-12-13; *it joins the dice, so multipliers scale it.
   droneShoot(owner, d) {
-    const targets = this.state.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(owner, u) && !this.inSmoke(u));
+    const targets = this.state.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(owner, u) && !this.inSmoke(u) && !isUnseen(u)); // (nobody they can't see; Jason, 2026-12-23)
     if (!targets.length) return;
     const T = targets[Math.floor(this.rng() * targets.length) % targets.length];
     const roll = (dice) => dice.map((s) => 1 + Math.floor(this.rng() * s));
@@ -701,11 +701,12 @@ export const droneMethods = {
     this.log(`BOOM! ${name}'s Kamikaze Drone hits hex ${hex.col + 1},${hex.row + 1}${victims.length ? `, catching ${victims.map((v) => this.unit(v.id).character.name).join(", ")}` : " (no one there)"}.`, { kind: "crit", unitId: attacker.id });
     this.emit({ type: "drone-kamikaze", ownerId: attacker.id, n, hex, at });
     this.emit({ type: "explosion", attackerId: attacker.id, at, hex, reach: 1 });
-    if (!victims.length) return false;
+    const objects = this.objectsInBlast(hex, [1, K.nearShare]); // barrels, tanks and cars too (Jason, 2026-12-23)
+    if (!victims.length && !objects.length) return false;
     s.pending = {
       type: "resolution", attackerId: attacker.id, targetId: null, batchId, step: "damage-confirm",
       attack: { exertion: 0 }, defense: null, damage: null, targetPhase: null, profile: { ...KAMIKAZE_PROFILE }, attackStats: {},
-      outcome: { winner: "attacker", critical: false }, blast: { hex: { ...hex }, victims },
+      outcome: { winner: "attacker", critical: false }, blast: { hex: { ...hex }, victims, objects },
     };
     s.pending.step = this.afterHitStep(s.pending);
     this.emit({ type: "pending", pending: s.pending });
