@@ -49,11 +49,14 @@ export function drawStats(zone, c, { calm = false } = {}) {
   const corners = statCorners(c), t = statTiles(c), sig = JSON.stringify([c.id, corners, t, calm, ATTRIBUTE_COLORS]);
   if (sig === drawn && zone.firstChild) return;
   drawn = sig;
+  live = { corners, calm };
   cancelAnimationFrame(frame);
   zone.innerHTML = `<div class="stat-chart"></div><div class="stat-legend"><span><i></i>Attributes</span><span><i class="s"></i>Skills</span></div>
     <div class="stat-head">Right now</div>${tiles(t.now, "now")}<div class="stat-head">Record</div>${tiles(t.record, "rec")}`;
   const box = zone.firstChild, to = {};
   for (const o of corners) for (const part of ["ratingPart", "skillPart"]) if (o[part] != null) to[part + o.key] = past(o[part]);
+  const was = base; base = to;
+  if (lie) { for (const k in to) lie[k] = lie[k] == null || lie[k] === was[k] ? to[k] : Math.min(lie[k], to[k]); drawLie(zone); return; } // still lowered
   const from = shown || {};
   const put = (q) => { shown = Object.fromEntries(Object.entries(to).map(([k, v]) => [k, (from[k] || 0) + (v - (from[k] || 0)) * q])); box.innerHTML = chart(corners, shown, calm); };
   if (calm || document.hidden) { put(1); return; }
@@ -63,4 +66,27 @@ export function drawStats(zone, c, { calm = false } = {}) {
   frame = requestAnimationFrame(step);
 }
 // The map is back: the next time, the chart grows from the middle again.
-export function clearStats(zone) { if (!drawn) return; cancelAnimationFrame(frame); zone.innerHTML = ""; shown = null; drawn = ""; }
+export function clearStats(zone) { if (!drawn) return; cancelAnimationFrame(frame); zone.innerHTML = ""; shown = null; drawn = ""; lie = null; }
+
+// The spider on the web (ui/webspider.js, hallucination #90) pulls the points in: the chart, its numbers too, shows `lie` (where
+// each point is now) until the chart is cleared, so leaving the Stats view puts it right. The character itself never changes.
+let lie = null, base = {}, live = null;
+export const chartLies = () => Boolean(lie);
+// The number a pulled point shows: its share of the real one.
+export const lowered = (value, at, home, least = 0) => (value && home > 0 ? Math.max(Math.min(least, value), Math.round(value * Math.min(1, at / home))) : value);
+function drawLie(zone) {
+  const said = live.corners.map((c) => (c.hidden ? c : { ...c, rating: lowered(c.rating, lie["ratingPart" + c.key], base["ratingPart" + c.key], 1), ...(c.max ? { level: lowered(c.level, lie["skillPart" + c.key], base["skillPart" + c.key]) } : {}) }));
+  zone.firstChild.innerHTML = chart(said, lie, live.calm);
+}
+export function holdChart(zone) {
+  if (!drawn || !live || lie) return null;
+  cancelAnimationFrame(frame);
+  const mine = lie = { ...base }; shown = { ...base };
+  return {
+    at: mine, held: () => lie === mine && Boolean(zone.firstChild), corners: () => live.corners, base: () => base,
+    draw: () => drawLie(zone),
+    free: () => { if (lie === mine) lie = null; }, // (it took nothing)
+    // The chart's middle and its rim, on the screen.
+    place() { const r = zone.querySelector(".stat-chart svg")?.getBoundingClientRect(), k = r ? r.width / W : 0; return k ? { x: r.left + CX * k, y: r.top + CY * k, R: R * k } : null; },
+  };
+}

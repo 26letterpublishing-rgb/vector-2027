@@ -59,6 +59,9 @@ import { armExtraDie } from "../engine/extradie.js";
 import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
 import { antsMarch } from "./ants.js";
+import { webSpider } from "./webspider.js";
+import { holdChart, chartLies } from "./statsview.js";
+import { hasStatsView } from "../engine/statsview.js";
 import { hideSpiderHead, spiderHeadSpot } from "./spiderhead.js";
 import { skullFlyBy } from "./skullflyby.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing, helloVoice, impLaugh, loadImpLaugh } from "./hallucinations-extra.js";
@@ -447,6 +450,18 @@ function armCrying() {
     w.level(hush ? 0 : see ? 1.1 : $("cabinet").classList.contains("open") ? 0.5 : 0.2, see ? 0 : Math.min(25, (Date.now() - since) / 10000));
   });
   w.done.then(() => { unensure("h88"); pic.remove(); weeper = null; });
+}
+// #90: the Stats view, with nothing over it.
+const statsInView = () => showing() && document.body.classList.contains("stats-view") && !$("cabinet").classList.contains("open") && !document.querySelector(`${POPUPS}, .practice-layer`) && !app.cardOpen;
+function playWeb() {
+  const demo = explore();
+  if (demo) { app.statsPreview = me(); app.showStats(); }
+  const chart = holdChart($("statsZone")), out = bus();
+  const back = () => { if (demo) { app.statsPreview = null; app.showStats(); } };
+  if (!chart) { back(); return false; }
+  if (demo) scrollTo({ top: 0 });
+  return leavable((signal) => webSpider({ chart, signal, audio: out ? { ctx: sound.ctx, out } : null }), { fight: true })
+    .then(() => demo && !inFight() && new Promise((r) => setTimeout(r, 5000))).catch((e) => console.warn("hallucination 90", e)).finally(back);
 }
 // #89: the session after #88 was found (clock.maze, watched every tick): the maze. Like #87 it plays ahead of the line, stays in
 // the queue until 096 has caught them, and one cut short comes back: from the start, without the Karma already taken.
@@ -1042,6 +1057,9 @@ const H = [
   // #88 and #89 (Jason, 2026-12-22; approved on 096-preview.html). #89 only ever follows #88: it's never drawn from the pool.
   { n: 88, name: "096 crying in their profile picture (its maze comes the session after)", fight: "out", run() { return armCrying(); } },
   { n: 89, name: "A horror game: run from 096 (the Karma they find in it is real)", fight: "out", follows: 88, ok: mazeReady, run() { hold(playMaze().catch((e) => console.warn("hallucination 89", e))); } },
+  // #90 (Jason, 2026-12-23; approved on "Stats Web Spider Preview.html"): the spider-legged head on the Stats view (INT 4).
+  // It plays as they come to it; what it lowered stays low until they leave it. Explore Features shows the view for it.
+  { n: 90, name: "The spider turns their Stats chart into a web and drags their numbers down (they're back once they leave it)", fight: "out", where: () => statsInView(), ok: () => (explore() ? Boolean(me()) : hasStatsView(me())) && !chartLies(), run() { return playWeb(); } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1194,7 +1212,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"], 88: ["crying-096", "096 is crying"], 89: ["maze-096", "The 096 maze"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"], 88: ["crying-096", "096 is crying"], 89: ["maze-096", "The 096 maze"], 90: ["web-spider", "Spider on the Stats web"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; h.kind = kindOf(h.n); }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

@@ -8031,3 +8031,11 @@ Approved on `03 Other Resources/Stats Spider Chart Preview.html` ("I like all of
 - Right now: Stability, Core, Exertion, Reverence (once unlocked). Record: Milestones, XP spent ("total milestones and total xp spent need to be somewhere"), Takedowns, Biggest hit, Critical successes, Deaths cheated.
 - My picks, not yet approved*: Takedowns count enemies only (sleep darts too); Biggest hit leaves out hits on yourself; Critical successes are the ones Luck Snowball counts, in fights and on the GM's checks; Reset Combat takes the fight's numbers back; Milestones = the party's plus the character's own (own ones count from today); INT 4's Insight card has one more sentence about it; the tour, the cheeseburger puck, the drones and the black cat bring the map back, because they need it.
 - The Network thinks a high Vector Score is bad; players want a high one (Jason, 2026-12-23).
+
+## Hallucination #90: the spider on the Stats web (Jason, 2026-12-23: "add the spider")
+- Jason: "its a given we need to use the zoom spider hallucination creature somehow with this new spiderweb stats screen." Approved on `../03 Other Resources/Stats Web Spider Preview.html`.
+- "Instead [of] the spider moving closer to the camera, have it lower the players stats and then simply go away. Only after exiting the stats do they return to normal."
+- The chart becomes a web, the spider comes down, drags up to four* of the highest Attributes (their Skills too) to the middle and wraps them. Only the chart is wrong: the character, rolls, prices and sheet never change.
+- Leaving the Stats view = the stats pill, Practice, a fight, or a reload*. Opening the sheet over it isn't leaving*.
+- *A finger on the web brings it running and it drops what it holds; a tap on a wrapped point frees it; three taps on the spider scare it off (what it wrapped stays low).
+- *Change category (it plays as they come to the Stats view), only for characters with the view, and one of the middle ones: from session 2 or Milestone 10. A check or a fight ends it at once.

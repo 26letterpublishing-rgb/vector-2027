@@ -103,7 +103,7 @@ import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, d
 import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
 import { topDamageKey, withHit } from "./engine/topdamage.js";
 import { hasStatsView } from "./engine/statsview.js";
-import { drawStats, clearStats } from "./ui/statsview.js";
+import { drawStats, clearStats, chartLies } from "./ui/statsview.js";
 import { syncDeathSaves, deathEvent } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
 import { checkAttributeAwards, checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 keepAwake(); // the screen stays on, everywhere in Vector
@@ -3231,6 +3231,7 @@ function openPractice() {
   practiceLayer.className = "gm-menu-layer practice-layer";
   practiceLayer.innerHTML = `<iframe title="Practice" src="./duel.html?practice"></iframe>`;
   document.body.append(practiceLayer);
+  if (chartLies()) { clearStats($("statsZone")); statsPill(); } // (they left the Stats view: #90 is over)
 }
 export function closePractice() {
   practiceLayer?.remove();
@@ -3291,7 +3292,7 @@ function practicePill() {
 // The Stats view (Jason, 2026-12-23): INT 4's Insight gives the home screen a chart of their Attributes and Skills instead of
 // the Turn Puck and the map. The pill beside Practice switches between them; a fight always has the map.
 function statsPill() {
-  const me = atHome() ? lobbyClient.character : null, open = hasStatsView(me);
+  const me = app.statsPreview || (atHome() ? lobbyClient.character : null), open = Boolean(app.statsPreview) || hasStatsView(me);
   let pill = document.getElementById("statsOpen");
   if (!open) pill?.remove();
   else if (!pill && document.getElementById("practiceOpen")) {
@@ -3311,6 +3312,7 @@ function statsPill() {
   if (on) drawStats(zone, me, { calm: document.body.classList.contains("reduced") }); else clearStats(zone);
 }
 // For what needs the puck or the map on screen: the tour, some hallucinations.
+app.showStats = () => statsPill();
 app.showMap = () => { if (document.body.classList.contains("stats-view")) { app.statsOff = true; statsPill(); } };
 function homeHTML() {
   const me = lobbyClient.character;

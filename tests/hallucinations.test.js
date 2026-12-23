@@ -220,7 +220,7 @@ test("a question mark nobody taps goes back in line, until it has been ignored 3
 });
 
 // Jason, 2026-12-22: the five categories.
-test("categories: every hallucination, 1 to 89, in exactly one", async () => {
+test("categories: every hallucination, 1 to 90, in exactly one", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   const all = [...src.matchAll(/^  \{ n: (\d+), name/gm)].map((m) => Number(m[1])).sort((a, b) => a - b);
@@ -242,7 +242,7 @@ test("the elaborate ones wait for session 4 or Milestone 20, either", async () =
     for (const at of [{ session: 4 }, { milestone: 20 }]) assert.equal(tooEarly(n, at), false);
   }
   // The ones in between: 10 Milestones or 2 sessions, either.
-  assert.equal(MIDDLE.length, 21);
+  assert.equal(MIDDLE.length, 22);
   assert.ok(MIDDLE.every((n) => !ELABORATE.includes(n) && kindOf(n)));
   for (const n of MIDDLE) {
     for (const at of [undefined, { session: 1, milestone: 9 }]) assert.equal(tooEarly(n, at), true);

@@ -76,3 +76,14 @@ test("Milestones: the party's and their own; deaths cheated; the boxes", () => {
   assert.deepEqual(t.now.map((x) => x[0]), ["7○", "10✕", "1/4"]); // no Reverence before it's unlocked
   assert.deepEqual(t.record.slice(0, 2), [[5, "Milestones"], [120, "XP spent"]]);
 });
+
+// Hallucination #90: the numbers follow a pulled-in point; the character is never touched.
+test("the web spider's lowered numbers: the point's share of the real one, never more, never under 1 for a Rating", async () => {
+  const { lowered } = await import("../public/js/ui/statsview.js");
+  assert.equal(lowered(12, 0.75, 0.75, 1), 12);
+  assert.equal(lowered(12, 0.16, 0.75, 1), 3);
+  assert.equal(lowered(12, 0.8, 0.75, 1), 12); // springing past home shows no more than the real one
+  assert.equal(lowered(4, 0.01, 0.25, 1), 1);
+  assert.equal(lowered(13, 0.01, 0.54), 0);
+  assert.equal(lowered(0, 0.1, 0, 1), 0);
+});
