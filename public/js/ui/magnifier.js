@@ -143,12 +143,28 @@ let startDist = 0, pinching = false;
 const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
 let quietUntil = 0;
+// Screens that use two fingers themselves: the whiteboard's own pinch, the games with a thumb on each side, the jelly
+// screen and the wheel. No lens there, and they hear every finger (2026-12-23: the whiteboard couldn't be zoomed, and
+// after a try nobody could draw).
+const TWO_FINGERS = ".jelly-layer, .misfortune-layer, .wb-view, .en-layer, .h9-maze, .claw-layer";
+// Fingers the page has seen go down and not lift yet: id -> where.
+const down = new Map();
+const lifted = (e) => {
+  if (e.touches.length < 2 && quietUntil === Infinity) { pinching = false; close(); quietUntil = performance.now() + 450; }
+};
 document.addEventListener("touchstart", (e) => {
-  if (e.touches.length < 2 || e.target.closest?.(".jelly-layer, .misfortune-layer")) return; // (the jelly screen and the wheel take every finger)
+  // Both fingers lifted without the page hearing it: this tap counts.
+  if (e.touches.length < 2 && quietUntil === Infinity) { pinching = false; close(); quietUntil = 0; }
+  if (e.touches.length < 2 || e.target.closest?.(TWO_FINGERS)) return;
   if (e.cancelable) e.preventDefault(); // no zoom, no tap from these fingers
   quietUntil = Infinity;
-  // The first finger may already have started a drag on the map: call it off.
-  try { e.touches[0].target.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch", isPrimary: true })); } catch { /* old browser */ }
+  // They may already have started a drag (the map, the icon strip): call it off, by its own finger's number.
+  for (const [pointerId, d] of down) {
+    try { d.target.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch", isPrimary: d.isPrimary, pointerId, clientX: d.x, clientY: d.y })); } catch { /* old browser */ }
+  }
+  down.clear();
+  // A redraw can take away what's under a finger: its lift is then heard only there, not by the page.
+  for (const t of e.touches) for (const type of ["touchend", "touchcancel"]) t.target?.addEventListener?.(type, lifted, { passive: true });
   if (e.touches.length !== 2) return;
   startDist = dist(e.touches); pinching = true;
   const m = mid(e.touches);
@@ -159,9 +175,13 @@ document.addEventListener("touchmove", (e) => {
   const m = mid(e.touches);
   magnifyAt(m.x, m.y, LENS * (dist(e.touches) / startDist));
 }, { passive: true });
-for (const type of ["touchend", "touchcancel"]) document.addEventListener(type, (e) => {
-  if (e.touches.length < 2 && quietUntil === Infinity) { pinching = false; close(); quietUntil = performance.now() + 450; }
-}, { passive: true });
+for (const type of ["touchend", "touchcancel"]) document.addEventListener(type, lifted, { passive: true });
+for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) window.addEventListener(type, (e) => {
+  if (e.pointerType !== "touch") return;
+  if (type === "pointerdown") down.set(e.pointerId, { target: e.target, x: e.clientX, y: e.clientY, isPrimary: e.isPrimary });
+  else if (type === "pointermove") { const d = down.get(e.pointerId); if (d) { d.x = e.clientX; d.y = e.clientY; } }
+  else down.delete(e.pointerId);
+}, { capture: true, passive: true });
 // While two fingers are down, and just after, the page doesn't see them as taps or drags.
 const quiet = () => performance.now() < quietUntil;
 for (const type of ["pointerdown", "pointermove", "pointerup", "click"]) {

@@ -8063,6 +8063,9 @@ My picks, not yet approved\*:
 - \*A move, dash or Sky Lift cut short settles on the hex they're over; if they can't stand there, they step to the nearest hex they can stand on.
 - \*Overwrite, a weapon's Amp and Redline count for objects in a blast too.
 
+- Round nine (wild tapping, 2026-12-23): \*a new popup ignores taps for its first 0.3 s. \*A second tap within 0.6 s doesn't count on Fence, Give, Send Check, Message and Pass Time (1 s on the typed-dice reroll).
+- \*The whiteboard, Escape the Network, the 096 maze and the claw machine use both fingers themselves, so the magnifier stays away there.
+
 ## Two characters per hex (Jason, 2026-12-23)
 Jason: "only two characters are allowed per hex. Its an old rule i must have accidentally skipped. If someone is pushed to a full hex they slide to the next left or right hex. if thats not possible they simply don't get pushed".
 Jason: "Test issues where three players attempt to enter the same hex at the same time. Make sure there's a way the app handles that".

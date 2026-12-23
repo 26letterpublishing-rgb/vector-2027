@@ -270,7 +270,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
   let turn = 0, drag = null;
   stage.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, turn }; stage.setPointerCapture?.(e.pointerId); });
   stage.addEventListener("pointermove", (e) => { if (drag) turn = Math.max(-0.9, Math.min(0.9, drag.turn + (e.clientX - drag.x) / 200)); });
-  stage.addEventListener("pointerup", () => { drag = null; });
+  for (const type of ["pointerup", "pointercancel"]) stage.addEventListener(type, () => { drag = null; });
 
   let shake = 0, frame = 0, last = performance.now();
   const start = last;

@@ -44,6 +44,7 @@ import { defaultDifficulty } from "./engine/story.js";
 import { clockMs, formatPlayTime, cleanStartDate, formatGameDate, gameDate } from "./engine/playclock.js";
 import { TRUE_VALUES_AT, NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_FROM, CLEAR_AT, SESSION_RISE, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
 import { clearDrafts } from "./ui/drafts.js";
+import { doubleTap } from "./ui/doubletap.js";
 
 const creditChangeText = (d) => (d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "no change");
 // Latest change as a small green up / red down arrow (Jason, 2026-11-28).
@@ -842,6 +843,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   }));
   const pass = (ms, label) => { h.passTime(ms, label); say(`${label} passed. Play time ${formatPlayTime(clockMs(h.clock))}.`); };
   root.querySelector("[data-pass-time]")?.addEventListener("click", () => {
+    if (doubleTap("pass-time")) return; // (the box is back at 1 after the first)
     const n = Math.max(1, Math.min(9999, Math.floor(Number(root.querySelector('[data-pass="amount"]').value) || 1)));
     const sel = root.querySelector('[data-pass="unit"]');
     const unit = sel.options[sel.selectedIndex].text;
@@ -1223,6 +1225,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   // Prompt & Give & Message
   const val = (sel) => root.querySelector(sel)?.value;
   root.querySelector("[data-send-check]")?.addEventListener("click", () => {
+    if (doubleTap("send-check")) return;
     const n = h.sendCheck(val('[data-p="to"]'), { attr: val('[data-p="attr"]'), skill: val('[data-p="skill"]'), dc: Number(val('[data-p="dc"]')), text: val('[data-p="text"]') });
     if (n) clearDrafts('[data-p]');
     say(n ? `Check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
@@ -1249,6 +1252,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
       giveNote.focus();
       return;
     }
+    if (doubleTap("give")) return;
     const kind = val('[data-g="kind"]');
     const n = h.give(val('[data-g="to"]'), kind, Number(val('[data-g="amount"]')), val('[data-g="text"]'));
     const full = !n && kind === "Reverence" && h.targets(val('[data-g="to"]')).length;
@@ -1256,6 +1260,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     say(n ? `${kind} given to ${n} character${n === 1 ? "" : "s"}.` : full ? "Already at 10 Reverence." : "Nobody to give it to.");
   });
   root.querySelector("[data-message]")?.addEventListener("click", () => {
+    if (doubleTap("message")) return;
     const n = h.message(val('[data-m="to"]'), val('[data-m="text"]'));
     if (n) clearDrafts('[data-m]');
     say(n ? "Message sent." : "Type a message first.");

@@ -12,6 +12,7 @@ import { isSwitchOn, switchName } from "./engine/switches.js";
 import { switchDatalist, switchLine, bindSwitchLines, switchBarHTML, switchOffPopup, SWITCH_LIST_ID } from "./ui/switchui.js";
 import { openFileKeyword } from "./gmkeywordfiles.js";
 import { clearDrafts } from "./ui/drafts.js";
+import { doubleTap } from "./ui/doubletap.js";
 
 const attrOptions = (sel) => [...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
 const skillOptions = (sel) => `<option value="">No Skill</option>${ALL_SKILLS.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
@@ -333,6 +334,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     render();
   }));
   root.querySelectorAll("[data-kw-send]").forEach((b) => b.addEventListener("click", () => {
+    if (doubleTap(`kw:${b.dataset.kwSend}`)) return;
     const n = h.sendKeyword(st.to || "all", b.dataset.kwSend);
     say(n ? `Keyword check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
   }));
@@ -386,7 +388,7 @@ export function bindQuickCheck(root, ui, g, { render, say }) {
   const dc = () => qc.dc ?? defaultDifficulty(h.milestones);
   root.querySelectorAll("[data-qc-send]").forEach((b) => b.addEventListener("click", () => {
     const { col, q } = find(b.dataset.qcSend);
-    if (!q) return;
+    if (!q || doubleTap(`qc:${b.dataset.qcSend}`)) return;
     const n = h.sendCheck(col, { attr: q.attr, skill: q.skill, dc: q.dc, text: q.name });
     say(n ? `${q.name} check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
   }));
@@ -414,6 +416,7 @@ export function bindQuickCheck(root, ui, g, { render, say }) {
   });
   root.querySelectorAll("[data-secret-dc]").forEach((b) => b.addEventListener("click", () => { h.secretDc = !h.secretDc; render(); })); // also on Prompt & Give
   root.querySelector("[data-qc-now]")?.addEventListener("click", () => {
+    if (doubleTap("qc-now")) return;
     read();
     const n = h.sendCheck(qc.col, { attr: qc.attr, skill: qc.skill || "", dc: dc(), text: qc.name });
     say(n ? `Check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");

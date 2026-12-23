@@ -1,6 +1,7 @@
 // Roll prompt popup in the style of the Codex Vector prototype's roll dialog:
 // kicker, title, target line, a green-edged summary of what will be rolled,
 // an optional Exertion checkbox, and Cancel / Roll for Me buttons.
+import { doubleTap } from "./doubletap.js";
 import { escapeHtml } from "./history.js";
 
 let current = null;
@@ -219,7 +220,7 @@ export function openManualTotal(config) {
   const rerollButton = node.querySelector("[data-reroll]");
   rerollButton?.addEventListener("click", () => {
     const cost = costOf(config);
-    if (reverence < cost) return;
+    if (reverence < cost || doubleTap("reroll", { ms: 1000 })) return; // (a double tap paid twice for one reroll)
     reverence -= cost;
     config.onReroll?.();
     input.value = "";
@@ -296,7 +297,7 @@ export function openPhysicalDice(config) {
   const rerollButton = node.querySelector("[data-reroll]");
   rerollButton?.addEventListener("click", () => {
     const cost = costOf(config);
-    if (reverence < cost) return;
+    if (reverence < cost || doubleTap("reroll", { ms: 1000 })) return; // (a double tap paid twice for one reroll)
     reverence -= cost;
     config.onReroll?.();
     inputs.forEach((input) => { input.value = ""; });

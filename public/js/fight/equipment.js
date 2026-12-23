@@ -10,6 +10,7 @@ import { clockMs, formatCountdown, gameDate, isBirthday } from "../engine/playcl
 import { SELL_FEE, discardItem, sellItem, sellProfit, sellValue, CARRY_SLOTS, HOLSTER_NAMES, needsRepair, repairCost, repairItem, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
+import { doubleTap } from "../ui/doubletap.js";
 import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmRotate, bmLeave, bmState, bmPlayerRoom, bmPlayerOrders, bmDealer, cheatChance, burnDealer, bmInsight, exposeFake, bmItem } from "../engine/blackmarket.js";
 import { aftermarketRolls, aftermarketTags, aftermarketDice, diceText as amDice } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { openBlackMarket, blackMarketRefresh, blackMarketError, bmArtURL, showCounterfeit } from "../ui/blackmarket.js";
@@ -371,6 +372,7 @@ function blackMarketHTML(view, shopper) {
 }
 // Fence and Exchange Rate: the GM's computer does it (Explore Features: here).
 export function courierAct(op, args) {
+  if (op === "fence" && doubleTap("fence")) return; // the next identical item slides into its place
   if (guest) { lobbyClient.bmTell({ type: "courier", op, ...args }); return; }
   const c = sheetUnit()?.character;
   if (!c) return;

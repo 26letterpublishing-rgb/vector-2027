@@ -31,13 +31,25 @@ import { checkTrickOptions, markTrick, maxFaces, invertTotal, WEIGHTED_DICE, PRO
 import { pickDieFace, listenForTrickOffers, styleTricks } from "./dicetricks.js";
 import { abilityDetails } from "../engine/abilitydetails.js";
 
+const POPUP_GRACE_MS = 300;
 export function openModal(html, { onClose } = {}) {
   const layer = document.createElement("div");
   layer.className = "modal-layer";
   layer.innerHTML = html;
   document.body.appendChild(layer);
+  // One answer per window (2026-12-23): taps on a window that is closing do nothing (mashing Yes used to do it
+  // four times, and No then Yes still did it). Nor do taps in its first moment: a double tap on the window
+  // before would answer this one unread.
+  const born = performance.now();
+  let closing = false;
+  const guard = (e) => {
+    const early = e.isTrusted && performance.now() - born < POPUP_GRACE_MS;
+    if (closing || (e.type === "click" && early) || (e.key === "Enter" && e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  };
+  for (const type of ["click", "submit", "keydown"]) layer.addEventListener(type, guard, true);
   const close = () => {
-    if (!layer.isConnected) return;
+    if (closing || !layer.isConnected) return;
+    closing = true;
     layer.classList.add("closing");
     document.removeEventListener("keydown", onKey);
     setTimeout(() => { layer.remove(); onClose?.(); }, 180);

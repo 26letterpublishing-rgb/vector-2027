@@ -418,15 +418,24 @@ async function hostGame({ reopenCode = null } = {}) {
   ui.host.onMilestone = () => takeSnapshot(ui.host, "milestone").then(() => { gmState(ui).snaps = null; });
   ui.host.onItemUse = showItemUse;
   // No answer from the server: keep quietly trying for about 30 seconds (it may be waking up or restarting)
-  const started = Date.now();
+  const started = Date.now(), from = ui.screen;
+  // Tapped on to another screen (Join a Game) while the room was opening: leave them there (2026-12-23). The room
+  // is kept, so the menu offers to return to it.
+  const movedOn = () => {
+    if (ui.host !== mine) return true; // Host was tapped again meanwhile
+    if ([from, "title", "gm"].includes(ui.screen)) return false;
+    mine.close({ keep: true });
+    ui.host = null;
+    return true;
+  };
   for (;;) {
     try {
       await mine.open({ reopenCode });
-      if (ui.host !== mine) return; // Host was tapped again meanwhile
+      if (movedOn()) return;
       go("gm");
       return;
     } catch (error) {
-      if (ui.host !== mine) return;
+      if (movedOn()) return;
       if (error.offline && Date.now() - started < 30000) { go("title", "Connecting to the server…"); await new Promise((r) => setTimeout(r, 3000)); continue; }
       go("title", error.offline ? error.message : `Couldn't create a room: ${error.message}`);
       return;
@@ -1002,6 +1011,7 @@ function bind() {
     const submit = () => {
       document.activeElement?.blur();
       setTimeout(() => {
+        if (!$("joinCode")) return; // BACK was tapped right after ENTER
         const code = $("joinCode").value.toUpperCase().replace(/[^A-Z]/g, ""), name = $("joinName").value.trim();
         ui.joinDraft = { code, name };
         if (code.length !== 4) { const m = root.querySelector(".term-msg"); if (m) m.textContent = "Room codes are 4 letters."; return; }
