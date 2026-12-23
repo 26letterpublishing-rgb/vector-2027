@@ -28,6 +28,7 @@ let choiceOpen = null;
 let rollOpen = null;
 let throwing = null; // the unit whose death save dice are rolling
 let aidOpen = null;
+let aidSent = null; // { id, at }: a phone's First Aid roll on its way to the GM
 let aidThrowing = null; // the medic whose First Aid dice are rolling
 
 function card({ kicker, title, text, buttons }) {
@@ -181,7 +182,7 @@ function openAid(unit) {
     onSettled: (results) => {
       run.take(results);
       if (run.dice()) { throwDice(); return; } // Dice Explosions!
-      roller.stop(); aidThrowing = null; combat.rollFirstAid(unit.id, run.throws()); app.sig = ""; },
+      roller.stop(); aidThrowing = null; if (guest) aidSent = { id: unit.id, at: Date.now() }; combat.rollFirstAid(unit.id, run.throws()); app.sig = ""; },
   }); };
   const { layer } = card({
     kicker: "FIRST AID", title: `${unit.character.name} helps ${who}`,
@@ -213,7 +214,8 @@ export function syncDeathSaves() {
   const medic = s.units.find((u) => u.firstAid && dyingHere(u.id) && combat.firstAidSpec(u.id));
   if (aidOpen && (!aidOpen.layer.isConnected || aidOpen.id !== medic?.id)) { if (aidOpen.layer.isConnected) aidOpen.layer.remove(); aidOpen = null; }
   if (aidThrowing && aidThrowing !== medic?.id) aidThrowing = null;
-  if (medic && !aidOpen && !aidThrowing && !document.querySelector(".modal-layer")) openAid(medic);
+  if (aidSent && (aidSent.id !== medic?.id || Date.now() - aidSent.at > 6000)) aidSent = null; // it arrived, or it got lost: ask again
+  if (medic && !aidOpen && !aidThrowing && !aidSent && !document.querySelector(".modal-layer")) openAid(medic);
   // A death save comes due on the dying fighter's own screen.
   const due = s.units.find((u) => u.deathSave?.due && dyingHere(u.id));
   if (rollOpen && (!rollOpen.layer.isConnected || rollOpen.id !== due?.id)) { if (rollOpen.layer.isConnected) rollOpen.layer.remove(); rollOpen = null; }

@@ -316,7 +316,7 @@ const WATCH_CODE = (new URLSearchParams(location.search).get("watch") || "").toU
 const roomCode = WATCH_CODE || (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
 export let guest = null;
 export const host = roomCode ? null : new HostRoom({
-  combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); if (gmMenuReady) toGmMenu({ type: "players", players: host.players }); gmCameBack(); },
+  combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); if (gmMenuReady) toGmMenu({ type: "players", players: host.players }); },
   onOther: (playerId, message) => {
     if (!ENCOUNTER) return;
     // A held change from a phone (net/held.js): Cart Mart and equipment are handled here, once, then confirmed.
@@ -342,6 +342,7 @@ export const host = roomCode ? null : new HostRoom({
   onReopen: (code, token) => {
     if (!ENCOUNTER) return;
     ENCOUNTER.token = token;
+    toGmMenu({ type: "token", code, token });
     try {
       sessionStorage.setItem("vector.encounter", JSON.stringify(ENCOUNTER));
       const lobby = JSON.parse(sessionStorage.getItem("vector.host") || "null");
@@ -361,13 +362,6 @@ if (ENCOUNTER && !roomCode) answerAsGm(() => ENCOUNTER.code);
 // lobby messages are handled even while it's hidden. The fight keeps running.
 var gmMenuFrame = null; // var: the room callbacks above may ask before this line runs
 var gmMenuReady = false;
-// This computer's own connection dropped and came back mid-fight: the GM Menu sends the checks and messages that never left.
-var gmWasLive = false;
-function gmCameBack() {
-  const live = host?.status === "live";
-  if (live && !gmWasLive && gmMenuReady) for (const p of host.players || []) if (p.online !== false) toGmMenu({ type: "hello", from: p.id });
-  gmWasLive = live;
-}
 var gmMenuQueue = [];
 // Exertion spent on a check while the fight page is open (before or after the fight): this page's fighter pays too, or its
 // next save would give the points back. Once per check (a phone may send its result again).
@@ -498,6 +492,7 @@ function returnToLobby() {
   } catch { /* keep going: returning matters more */ }
   app.fightDone = true;
   const go = () => { sessionStorage.removeItem(FIGHT_SAVE); sessionStorage.removeItem("vector.encounter"); sessionStorage.removeItem("vector.encounterHost"); location.href = "./"; };
+  host.over = true;
   host.toPlayers({ type: "encounter-over" }).finally(go);
 }
 // ---------- play clock and Cart Mart during an encounter (GM side) ----------
@@ -776,6 +771,11 @@ export function maybeStartRoll() {
     if (isPromptOpen()) closePrompt();
     app.rolling = false; app.physicalRoll = null; app.rolledKey = null;
   }
+  // The roll these dice were for was settled another way (a phone came back and rolled its own): they count for nothing.
+  if (app.rolling && !app.manualKey && app.rollFor && app.rollFor.key !== pendingKey(p)) {
+    app.rollFor = null; app.rolling = false;
+    roller.stop(); $("diceRollActions").innerHTML = ""; $("diceRollShell").hidden = true;
+  }
   if (!app.rolling) app.manualKey = null;
   if (checkRolling()) return; // the GM's check finishes first
   if (app.rolling || app.revealHold || combat.state.paused || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
@@ -789,6 +789,7 @@ export function maybeStartRoll() {
     app.rolledAt = 0; // set when the result is sent
   }
   app.rolling = true;
+  const rollFor = app.rollFor = { key: pendingKey(p) };
   const roller_ = combat.unit(spec.roller).character;
   const title = `${roller_.name} · ${spec.purpose}`;
   // A player who can afford a reroll (2+ Reverence) confirms the result
@@ -801,7 +802,7 @@ export function maybeStartRoll() {
   const cost = () => rerollCost(roller_, { check: !spec.damage });
   // Second Guess: the second roll stands (no reroll, no dice tricks on it).
   const canReroll = () => isPlayer && p.rerollLocked !== p.step && (reverence() ?? 0) >= cost();
-  let finish = (results, opts) => { app.rolling = false; combat.submitRoll(results, opts); app.sig = ""; };
+  let finish = (results, opts) => { if (app.rollFor !== rollFor) return; app.rollFor = null; app.rolling = false; combat.submitRoll(results, opts); app.sig = ""; };
   // The player chose "Enter Physical Dice": type in real dice instead (and
   // for any dice that explode from them).
   if (app.physicalRoll === rollKey(p)) {
@@ -885,6 +886,7 @@ export function maybeStartRoll() {
       if (spec.damage && patheticNow(spec.roller, p.targetId)) await playPathetic({ total: combat.rollPreview(results), title: $("diceRollTitle"), actions: $("diceRollActions"), purpose: spec.purpose });
       const readout = reveal ? combat.rollReadout(results) : null;
       if (readout) await playRollReveal({ host: $("diceRollShell"), ...readout, speed, silent: app.quietDice });
+      if (app.rollFor !== rollFor) return; // settled another way meanwhile
       // Lucky (Family Heirloom): a free To-Hit reroll once per fight.
       const lucky = p.rerollLocked !== p.step && combat.luckyAvailable(spec.roller);
       const tricks = ownTricks(spec.roller); // Dice tricks (fight/dicetricks.js)
@@ -3125,7 +3127,11 @@ async function startGuest(name) {
   });
   guest = new GuestRoom({
     code: roomCode, name, playerId,
-    onOther: (msg) => lobbyClient.receive(msg),
+    onOther: (msg) => {
+      // The GM's lobby says no fight is running: this phone was away when it ended.
+      if (msg.type === "lobby" && msg.fight === false && app.fightLive && !app.leaving) { app.leaving = true; location.reload(); return; }
+      lobbyClient.receive(msg);
+    },
     onFull: (msg) => {
       app.fightLive = true;
       closeLoreVideo();
@@ -3163,7 +3169,7 @@ async function startGuest(name) {
     },
     onError: (text) => {
       app.answeredKey = null;
-      app.rolledKey = null;
+      if (!app.rolling) app.rolledKey = null; // (dice still on the table: no second throw)
       setTimeout(() => { app.autoRolledKey = null; app.sig = ""; }, 1500); // Auto-roll tries again too (not at once: the GM may refuse it every time)
       app.purchase = null;
       if (app.lobbyRoom && !app.fightLive) showNotice("Not this time", text, "#ff3fa4");
@@ -3367,6 +3373,7 @@ function startWatch() {
     onOther: (msg) => {
       if (msg.type === "stream") app.stream = msg.stream;
       else if (msg.type === "stream-event") (app.streamEvents ||= []).push(msg); // checks and cards: the overlay plays them
+      else if (msg.type === "lobby" && msg.fight === false && app.fightLive) { app.fightLive = false; app.streamParty = { players: msg.players || [], characters: msg.characters || {} }; }
       else if (msg.type === "lobby") app.streamParty = { players: msg.players || [], characters: msg.characters || {} };
     },
     onEncounterOver: () => { app.fightLive = false; combat.log("The fight is over.", { kind: "system" }); },

@@ -1003,7 +1003,7 @@ export class LobbyHost {
   // Get a room from the server, asking for `wanted` back. If that code went
   // to someone else, the party (and play clock) move to the new code.
   async claimRoom(wanted) {
-    const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
+    const { code, gmToken } = await post("/api/room", wanted ? { code: wanted, token: this.code === wanted ? this.token : undefined } : {}); // (the old key: asked twice, it's still our room)
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
@@ -2020,7 +2020,7 @@ export class LobbyHost {
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
     // Numbered, so an older one that arrives late is ignored (LobbyGuest).
     this.boot ||= `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    this.send({ type: "lobby", boot: this.boot, seq: (this.seq = (this.seq || 0) + 1), players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore, newbie: this.newbie || undefined }, to);
+    this.send({ type: "lobby", boot: this.boot, seq: (this.seq = (this.seq || 0) + 1), fight: Boolean(this.embedded), players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore, newbie: this.newbie || undefined }, to);
   }
 }
 

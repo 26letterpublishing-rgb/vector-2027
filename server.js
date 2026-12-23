@@ -176,11 +176,14 @@ async function handleApi(request, response, url) {
   if (parts[1] === "room" && parts.length === 2 && request.method === "POST") {
     // A GM can ask for a room code back (the server restarted or slept, so
     // its rooms were forgotten): same code, same party, same invite links.
-    let wanted = "";
-    try { wanted = String((await readBody(request)).code || "").toUpperCase(); } catch { /* no body: a new code */ }
+    // With the room's own key: asked twice (the first answer got lost), it's the same room.
+    let wanted = "", key = "";
+    try { const body = await readBody(request); wanted = String(body.code || "").toUpperCase(); key = String(body.token || ""); } catch { /* no body: a new code */ }
+    if (!/^[0-9a-f]{32}$/.test(key)) key = "";
+    if (key && rooms.get(wanted)?.gmToken === key) return json(response, 200, { code: wanted, gmToken: key });
     const reopen = /^[A-Z]{4}$/.test(wanted) && [...wanted].every((ch) => CODE_LETTERS.includes(ch)) && !rooms.has(wanted);
     const code = reopen ? wanted : newCode();
-    const room = { code, gmToken: randomBytes(16).toString("hex"), gm: null, players: new Map(), touched: Date.now() };
+    const room = { code, gmToken: (reopen && key) || randomBytes(16).toString("hex"), gm: null, players: new Map(), touched: Date.now() };
     rooms.set(code, room);
     return json(response, 200, { code, gmToken: room.gmToken });
   }
@@ -400,7 +403,11 @@ setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
     const live = room.gm || [...room.players.values()].some((p) => p.streams.size);
-    if (!live && now - room.touched > ROOM_IDLE_MS) rooms.delete(code);
+    if (!live && now - room.touched > ROOM_IDLE_MS) {
+      rooms.delete(code);
+      // A stream overlay left open would go on listening to a room that's gone: let it connect again.
+      for (const set of watchersOf(room).values()) for (const s of [...set]) s.end();
+    }
   }
 }, 10 * 60 * 1000).unref();
 

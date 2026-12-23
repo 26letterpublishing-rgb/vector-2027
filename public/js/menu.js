@@ -374,7 +374,8 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
     onStatus: () => { if (ui.screen === "player") renderPlayerSoft(); },
     onKicked: () => { forgetJoin(); render(); },
     // The GM started a fight: go to the fight screen, seated as our character.
-    onEncounter: goHome,
+    // Without one yet they stay here and finish making it.
+    onEncounter: () => { if (ui.guest?.character) goHome(); },
     // The GM accepted (the character then arrives with the lobby, which goes
     // home) or declined a character loaded from a file.
     onLoadDone: (msg) => { if (!msg.ok) { ui.message = msg.text; render(); } },
@@ -498,7 +499,8 @@ function startEmbedded() {
   addEventListener("message", (e) => {
     if (e.origin !== location.origin || !e.data) return;
     if (e.data.type === "from-player") ui.host.fromPlayer(e.data.from, e.data.message || {});
-    else if (e.data.type === "hello") ui.host.resendChecks(e.data.from); // a phone came back mid-fight
+    else if (e.data.type === "hello") { ui.host.loadRoster(); ui.host.broadcast(e.data.from); ui.host.resendChecks(e.data.from); } // a phone came (back) mid-fight
+    else if (e.data.type === "token") { if (e.data.code === ui.host.code) ui.host.token = e.data.token; } // the server restarted: the room's new key
     // Fights (2026-12-06): an item used mid-fight goes in the Inbox, already read (no Undo: the fight has moved on*).
     else if (e.data.type === "fight-item-use") ui.host.toInbox({ kind: "item-use", from: e.data.from, fromName: e.data.fromName, to: "gm", toName: "GM", text: String(e.data.text || ""), unread: false });
     else if (e.data.type === "players") { ui.host.players = e.data.players || []; if (ui.screen === "gm") render(); }

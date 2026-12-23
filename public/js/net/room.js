@@ -99,7 +99,7 @@ export class HostRoom {
     this.source = source;
     this.dog ||= watchStream(() => { if (this.code && this.token && this.status !== "replaced" && this.status !== "closed" && !this.reopening) this.connect(); });
     this.dog.fresh();
-    source.onopen = () => { this.status = "live"; this.onChange(); };
+    source.onopen = () => { this.status = "live"; this.cameBack = true; this.onChange(); };
     source.onerror = () => {
       // The server forgot this room (it was restarted). Ignore the error a
       // page reload causes: the room should survive a GM refresh.
@@ -124,7 +124,7 @@ export class HostRoom {
     this.status = "connecting";
     this.onChange();
     try {
-      const { code, gmToken } = await post("/api/room", { code: this.code });
+      const { code, gmToken } = await post("/api/room", { code: this.code, token: this.token }); // (the old key: asked twice, it's still our room)
       this.reopening = false;
       if (code !== this.code) {
         // Someone else has the code now: this room really is gone.
@@ -166,8 +166,12 @@ export class HostRoom {
       // got here first) need the whole game, not just the next update.
       const before = new Set(this.players.filter((p) => p.online).map((p) => p.id));
       this.players = msg.players;
-      for (const p of this.players) if (p.online && !before.has(p.id)) this.sendFull(p.id);
+      // This computer was the one that dropped out: everyone gets the whole game again, and what never left it.
+      const back = this.cameBack;
+      this.cameBack = false;
+      for (const p of this.players) if (p.online && (back || !before.has(p.id))) this.sendFull(p.id);
       this.onChange();
+      if (back) for (const p of this.players) if (p.online) this.onHello?.(p.id);
     } else if (msg.type === "watchers") {
       this.watchers = msg.count || 0;
     } else if (msg.type === "hello") {
@@ -245,7 +249,7 @@ export class HostRoom {
 
   // Called every animation frame.
   tick(now) {
-    if (!this.code || this.status !== "live") return;
+    if (!this.code || this.status !== "live" || this.over) return; // over: the fight has ended, a late update would bring it back
     if (!this.players.some((p) => p.online) && !this.watchers) { this.events = []; return; }
     if (this.inFlight || now - this.lastSync < SYNC_MS) return;
     this.lastSync = now;
@@ -253,7 +257,12 @@ export class HostRoom {
     this.events = [];
     this.inFlight = true;
     const message = { type: "sync", state: snapshotOf(this.combat.state), events, seats: this.seatInfo() };
-    this.toPlayers(message).finally(() => { this.inFlight = false; });
+    this.toPlayers(message).then((sent) => {
+      this.inFlight = false;
+      // An update that couldn't be sent took its log lines with it: the next one that gets through is followed by the whole game.
+      if (!sent) this.missed = true;
+      else if (this.missed && !this.over) { this.missed = false; this.sendFull(); }
+    });
   }
 }
 
