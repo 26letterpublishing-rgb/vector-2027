@@ -3313,7 +3313,13 @@ function statsPill() {
 }
 // For what needs the puck or the map on screen: the tour, some hallucinations.
 app.showStats = () => statsPill();
-app.showMap = () => { if (document.body.classList.contains("stats-view")) { app.statsOff = true; statsPill(); } };
+// Returns what puts the Stats view back, unless the player has switched views since.
+app.showMap = () => {
+  if (!document.body.classList.contains("stats-view")) return () => {};
+  const mine = app.statsOff = {};
+  statsPill();
+  return () => { if (app.statsOff === mine) { app.statsOff = false; statsPill(); } };
+};
 function homeHTML() {
   const me = lobbyClient.character;
   const others = Object.values(lobbyClient.characters).filter((c) => c.id !== me.id);

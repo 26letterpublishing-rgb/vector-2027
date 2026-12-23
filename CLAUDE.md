@@ -97,6 +97,8 @@ the working build; `../Vector 2027/` is Codex's old build.
 - Script chips: change a chapter's text through `setText` in gmstory.js (it calls `moveSentMarks`, so each ✓ stays with its chip).
 - Stats view (2026-12-23): `engine/statsview.js` (numbers), `ui/statsview.js` (chart), `statsPill` in main.js (`body.stats-view` hides the puck and the map between fights). Anything that needs the puck or the map at home calls `app.showMap?.()` first.
 - The spider on the Stats web (2026-12-23): hallucination #90, `ui/webspider.js` (a canvas over the page). `holdChart` in ui/statsview.js lends it the chart: what it lowers stays in `lie` until `clearStats`. Explore Features shows the view through `app.statsPreview` / `app.showStats`.
+- The fly in the Stats web (2026-12-23): hallucination #91, `ui/webfly.js`; the web, its shaking and sounds are shared with #90 in `ui/silkweb.js`, the fly's drawing is `drawHousefly` in ui/housefly.js.
+- `app.showMap()` returns what puts the Stats view back; a hallucination that borrows the map calls it when it ends, and ends if the player switches to the Stats view (`onStats`).
 - A character's Record (2026-12-23): `engine/record.js`. Fights count in `combat.state.tally`; `syncRecord` (fight/partysync.js) moves it into the roster, safely any number of times. New damage calls `tallyHit`, and `defeat(unit, by)` needs `by` for a Takedown.
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").

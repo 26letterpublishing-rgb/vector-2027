@@ -8039,3 +8039,10 @@ Approved on `03 Other Resources/Stats Spider Chart Preview.html` ("I like all of
 - Leaving the Stats view = the stats pill, Practice, a fight, or a reload*. Opening the sheet over it isn't leaving*.
 - *A finger on the web brings it running and it drops what it holds; a tap on a wrapped point frees it; three taps on the spider scare it off (what it wrapped stays low).
 - *Change category (it plays as they come to the Stats view), only for characters with the view, and one of the middle ones: from session 2 or Milestone 10. A check or a fight ends it at once.
+
+## Hallucination #91: the fly in the Stats web (Jason, 2026-12-23: "yes, add the fly and push it live")
+- "The fly returns. This time in the stats screen. It flys around and eventually gets caught in the spiderweb. After a long period of it struggling (20 seconds?) the spider comes down, cocoons it, and drags it away." Approved on `../03 Other Resources/Fly in the Web - slow fade.html`.
+- "I want the spiderweb to slowly fade in and out over the course of 15 seconds so the player doesn't notice it showing/going." The fly comes 5 s* into the fade and can't be caught before the web is all there.
+- The stats never change in this one*. *A tap on the web shakes it. *Same category, need for the Stats view, and start (session 2 or Milestone 10) as #90.
+- Jason, 2026-12-23: "players can't look at the stats screen during combat." The Stats view and its pill are gone while a fight runs; #90 and #91 end when one starts.
+- *The black cat, the drones and the cheeseburger puck borrow the map from the Stats view and give the Stats view back when they end. Switching to the Stats view partway ends the cat and the burger.

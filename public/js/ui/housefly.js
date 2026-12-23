@@ -75,19 +75,25 @@ function housefly() {
     if (cur.do === "groom") { groomPh += dt * 16; if (curT >= cur.sec) next(); }
     if (cur.do === "rest" && curT >= cur.sec) next();
   }
-  // ---- drawing (seen from above; +x is the fly's front) ----
-  function legs(grooming) {
+  const draw = () => drawHousefly(ctx, { x, y, S, heading, air: flying, buzz: flying, walkPh, groomPh, wingPh, grooming: cur?.do === "groom" });
+  return { step, draw, get done() { return done; } };
+}
+
+// The drawing, seen from above; +x is its front. air: off the ground (legs tucked, a soft shadow). buzz: wings going.
+// (Also the fly in the Stats web, ui/webfly.js.)
+export function drawHousefly(ctx, { x, y, S, heading, air = false, buzz = false, walkPh = 0, groomPh = 0, wingPh = 0, grooming = false }) {
+  function legs(rubbing) {
     ctx.strokeStyle = "#0c0c0c"; ctx.lineCap = "round"; ctx.lineJoin = "round";
     // [base x, base y, knee angle, length] per side; tripod gait: legs 0,2 of one side move with leg 1 of the other
     const L = [[3, 2.2, -0.55, 1.0], [0.5, 2.6, 0.05, 1.05], [-2.4, 2.4, 0.7, 1.25]];
     for (const sd of [-1, 1]) L.forEach(([bx, by, ang, len], i) => {
       const tri = (i % 2 === 0) === (sd > 0) ? 1 : -1;
-      let sw = flying ? 0.35 : Math.sin(walkPh) * 0.28 * tri;
+      let sw = air ? 0.35 : Math.sin(walkPh) * 0.28 * tri;
       let a = (Math.PI / 2 + ang + sw) * sd;
-      let reach = (flying ? 0.75 : 1) * len;
-      if (i === 0 && grooming) { a = sd * (0.25 + Math.sin(groomPh) * 0.12); reach = 0.85; } // front legs rubbing together
+      let reach = (air ? 0.75 : 1) * len;
+      if (i === 0 && rubbing) { a = sd * (0.25 + Math.sin(groomPh) * 0.12); reach = 0.85; } // front legs rubbing together
       const kx = bx * S + Math.cos(a) * 5.5 * S * reach, ky = by * S * sd + Math.sin(a) * 5.5 * S * reach;
-      const b2 = a + sd * (i === 0 ? -0.5 : i === 2 ? 0.5 : 0.1) * (grooming && i === 0 ? -1.4 : 1);
+      const b2 = a + sd * (i === 0 ? -0.5 : i === 2 ? 0.5 : 0.1) * (rubbing && i === 0 ? -1.4 : 1);
       const fx = kx + Math.cos(b2) * 6 * S * reach, fy = ky + Math.sin(b2) * 6 * S * reach;
       ctx.lineWidth = 1.3 * S; ctx.beginPath(); ctx.moveTo(bx * S, by * S * sd); ctx.lineTo(kx, ky); ctx.stroke();
       ctx.lineWidth = 0.9 * S; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
@@ -104,16 +110,15 @@ function housefly() {
     for (const k of [0.8, 2, 3.2]) { ctx.beginPath(); ctx.moveTo(0, 0.5 * S * sd); ctx.quadraticCurveTo(-7 * S, k * 1.1 * S * sd, -14 * S, k * 0.75 * S * sd); ctx.stroke(); }
     ctx.restore();
   }
-  function draw() {
-    const lift = flying ? 1 : 0;
+    const lift = air ? 1 : 0;
     // shadow: tight when it's standing, soft and further off while it flies
     ctx.save(); ctx.translate(x + (3 + lift * 9) * S, y + (4 + lift * 14) * S); ctx.rotate(heading);
-    ctx.filter = `blur(${(1.5 + lift * 3) * S}px)`; ctx.fillStyle = `rgba(0,0,0,${flying ? 0.25 : 0.5})`;
+    ctx.filter = `blur(${(1.5 + lift * 3) * S}px)`; ctx.fillStyle = `rgba(0,0,0,${air ? 0.25 : 0.5})`;
     ctx.beginPath(); ctx.ellipse(-2 * S, 0, 9 * S, 4.2 * S, 0, 0, 7); ctx.fill(); ctx.restore(); ctx.filter = "none";
     ctx.save(); ctx.translate(x, y); ctx.rotate(heading);
-    legs(cur?.do === "groom");
+    legs(grooming);
     // wings: folded back in a V when standing, a fast blur when flying
-    if (flying) { for (let k = 0; k < 5; k++) { const o = 0.35 + 0.9 * (0.5 + 0.5 * Math.sin(wingPh + k * 1.2)); for (const sd of [-1, 1]) wing(sd, o, 0.32); } }
+    if (buzz) { for (let k = 0; k < 5; k++) { const o = 0.35 + 0.9 * (0.5 + 0.5 * Math.sin(wingPh + k * 1.2)); for (const sd of [-1, 1]) wing(sd, o, 0.32); } }
     // abdomen: grey and black checkered, slight shine
     const ab = ctx.createRadialGradient(-6 * S, -1.5 * S, 0.5, -6 * S, 0, 6.5 * S);
     ab.addColorStop(0, "#6b6a66"); ab.addColorStop(0.6, "#3a3936"); ab.addColorStop(1, "#141413");
@@ -121,7 +126,7 @@ function housefly() {
     ctx.fillStyle = "rgba(0,0,0,.45)";
     for (const [px, py] of [[-4, -1.8], [-7.5, 1.6], [-4, 1.8], [-7.5, -1.6], [-10, 0]]) { ctx.beginPath(); ctx.ellipse(px * S, py * S, 1.4 * S, 1.1 * S, 0, 0, 7); ctx.fill(); }
     ctx.fillStyle = "rgba(200,180,140,.12)"; ctx.beginPath(); ctx.ellipse(-6 * S, -1.6 * S, 3.5 * S, 1 * S, 0, 0, 7); ctx.fill();
-    if (!flying) { wing(-1, 0.22, 1); wing(1, 0.22, 1); }
+    if (!buzz) { wing(-1, 0.22, 1); wing(1, 0.22, 1); }
     // thorax: grey with four dark stripes, bristly
     ctx.fillStyle = "#4d4c48"; ctx.beginPath(); ctx.ellipse(1.4 * S, 0, 4.3 * S, 3.5 * S, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = "rgba(10,10,10,.75)"; ctx.lineWidth = 0.75 * S;
@@ -137,8 +142,6 @@ function housefly() {
       ctx.fillStyle = "rgba(150,235,225,.45)"; ctx.beginPath(); ctx.arc(6.9 * S, sd * 1.5 * S, 0.45 * S, 0, 7); ctx.fill();
     }
     ctx.restore();
-  }
-  return { step, draw, get done() { return done; } };
 }
 
 export function buzzAround() {
