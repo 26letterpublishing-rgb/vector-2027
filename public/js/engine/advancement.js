@@ -19,6 +19,23 @@ import { skillFamily } from "./creation.js";
 export const DIE_ADD_COST = 4;
 export const DIE_UPGRADE_COST = { 4: 6, 6: 8, 8: 10 };
 const MAX_DICE = 4;
+
+// Growing a die to a d8 or d10 is limited (Jason, 2026-12-22): "Players can buy up to two D8/D10 per attribute per XP
+// milestone." Rewards add up only if no XP was spent in between (three in a row: 6), and never carry over otherwise.
+// character.bigDice = { allow, used: { STR: 1 }, spent }. Before a first XP reward everyone has the usual two.*
+export const BIG_DICE_PER_REWARD = 2;
+export const isBigDie = (sides) => sides >= 8;
+export const bigDiceLeft = (character, key) => Math.max(0, (character?.bigDice?.allow ?? BIG_DICE_PER_REWARD) - (character?.bigDice?.used?.[key] || 0));
+export const BIG_DICE_FULL = "No D8/D10 upgrades left for this Attribute until your next Milestone XP.";
+// A Milestone's XP was taken. (XP from anywhere else never raises the limit.)
+export function addBigDice(character) {
+  const now = character.bigDice;
+  character.bigDice = now && !now.spent ? { ...now, allow: now.allow + BIG_DICE_PER_REWARD } : { allow: BIG_DICE_PER_REWARD, used: {}, spent: false };
+}
+function noteSpending(character, key = null) {
+  const now = character.bigDice || { allow: BIG_DICE_PER_REWARD, used: {} };
+  character.bigDice = { ...now, spent: true, used: key ? { ...now.used, [key]: (now.used?.[key] || 0) + 1 } : { ...now.used } };
+}
 const MAX_RATING = 16;
 
 // Which Attribute prices a Skill: its governing Attribute. Melee and
@@ -65,7 +82,7 @@ export function attributeOptions(character, key) {
   if (rating >= MAX_RATING) return [];
   const off = raceDiscount(character, key);
   const options = a.dice.map((sides, index) => (DIE_UPGRADE_COST[sides]
-    ? { type: "die-up", attr: key, index, from: sides, to: sides + 2, cost: DIE_UPGRADE_COST[sides] - off }
+    ? { type: "die-up", attr: key, index, from: sides, to: sides + 2, cost: DIE_UPGRADE_COST[sides] - off, ...(isBigDie(sides + 2) && !bigDiceLeft(character, key) ? { blocked: true } : {}) }
     : null)).filter(Boolean);
   if (a.dice.length < MAX_DICE) options.push({ type: "die-add", attr: key, cost: DIE_ADD_COST - off });
   return options;
@@ -97,10 +114,13 @@ export function buy(character, purchase) {
   }
   const cost = costOf(character, purchase);
   if (cost == null) return { ok: false, error: "That can't be bought right now." };
+  const growing = purchase.type === "die-up" ? character.attributes[purchase.attr].dice[purchase.index] + 2 : 0;
+  if (isBigDie(growing) && !bigDiceLeft(character, purchase.attr)) return { ok: false, error: BIG_DICE_FULL };
   const xp = character.xp || 0;
   if (xp < cost) return { ok: false, error: `Needs ${cost} XP (you have ${xp}).` };
   character.xp = xp - cost;
   character.xpSpent = (character.xpSpent || 0) + cost;
+  noteSpending(character, isBigDie(growing) ? purchase.attr : null);
   if (purchase.type === "skill") {
     const from = skillLevel(character, purchase.skill);
     character.skills[purchase.skill] = from + 1;

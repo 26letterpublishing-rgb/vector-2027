@@ -145,3 +145,4 @@
 /* Null (Ghost Eyes, 2026-12-06): the 9th card on its own row, with a faint pale-blue glow. */
 .character-attribute.null-attr { box-shadow: 0 0 14px rgba(125, 211, 252, .28), inset 0 0 0 1px rgba(125, 211, 252, .35); }
 .character-attribute-grid .attr-gap { display: block; }
+.big-dice-full { display: block; margin-top: 6px; padding: 0 8px 8px; font-size: 11px; line-height: 1.35; color: #f3b75c; }

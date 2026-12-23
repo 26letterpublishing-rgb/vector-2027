@@ -7919,9 +7919,17 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - Small text under the cards, only with Jidōhanbaiki: "x8 = 8 balls in your pool. The higher the number, the more common
   the pick! Choose an Ability and all its balls are removed." with 玉 (ball) and 運 (luck)* right beside it.
 - Machine tapped away before the balls come out: they're on the cards at once.*
-- Not decided yet: a limit on D8/D10 purchases per Milestone XP reward.
 
 ## Vector from Milestone 10, Overwrite every 12 (Jason, 2026-12-22)
 - "Let's change Vector to Milestone 10, and Overwrite gets 1 ball every 12 Milestones." Vector's ball can first come up in
   the Milestone 10 award (it was 6). Overwrite: floor(Milestones ÷ 12), so first in the Milestone 13 award; 2 balls after 24.
   Characters who already have either keep it.*
+
+## D8/D10 limit (Jason, 2026-12-22: "let's make the D8/D10 mechanic official")
+- "Players can buy up to two D8/D10 per attribute per XP milestone. These do not stack over time". The approved wording:
+  each Milestone XP reward lets you buy up to two D8/D10 upgrades per Attribute; rewards add up only if you haven't spent
+  any XP in between. Three rewards in a row: 6 in one Attribute. Six rewards spent as they came: 2.
+- d6 to d8 and d8 to d10 each count as one. Adding a d4 and d4 to d6 are never limited.
+- XP from anywhere else (the 6 / 8 Attribute awards, starting XP, the GM) can be spent but doesn't raise the limit.
+- Before their first Milestone XP, and for characters already in a campaign, everyone has the usual two.* Superior
+  Reverence's XP and Well Rounded Master's bonus XP count as a Milestone's XP.*

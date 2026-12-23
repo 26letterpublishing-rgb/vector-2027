@@ -20,7 +20,7 @@ import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestone
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
-import { buy } from "../engine/advancement.js";
+import { buy, addBigDice } from "../engine/advancement.js";
 import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
 const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
 import { cleanCharacter } from "../engine/charfile.js";
@@ -1885,10 +1885,11 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
   const xp = milestoneXp(worth);
   if (pick === "xp") {
     c.xp = (c.xp || 0) + xp;
+    addBigDice(c); // two more D8/D10 upgrades per Attribute
     text = `+${xp} XP`;
   } else {
     text = gainAbility(c, pick, worth).name;
-    if (bonusXp) { c.xp = (c.xp || 0) + xp; text += ` and +${xp} XP`; }
+    if (bonusXp) { c.xp = (c.xp || 0) + xp; addBigDice(c); text += ` and +${xp} XP`; }
   }
   c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
   refreshOffers(c); // here, so a phone on its own does it too (it offered Lock-On twice; Jason, 2026-12-22)

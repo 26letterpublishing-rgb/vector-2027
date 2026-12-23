@@ -115,6 +115,12 @@ export function cleanCharacter(raw) {
   };
   if (raw.xpSpent) c.xpSpent = int(raw.xpSpent, 0, 1e9, 0);
   if (Array.isArray(raw.attrAwards)) c.attrAwards = [6, 8].filter((n) => raw.attrAwards.includes(n)); // had the 6 / 8 Attribute XP (engine/attrawards.js)
+  // D8/D10 upgrades left from the last Milestone XP (engine/advancement.js)
+  if (raw.bigDice && typeof raw.bigDice === "object") {
+    const used = {};
+    for (const k of [...ATTRIBUTES, "NUL"]) { const n = int(raw.bigDice.used?.[k], 0, 99, 0); if (n) used[k] = n; }
+    c.bigDice = { allow: int(raw.bigDice.allow, 0, 999, 2), used, spent: Boolean(raw.bigDice.spent) };
+  }
   if (raw.raceStart) c.raceStart = true; // the Race starting Ability was applied (creation.js applyRaceStart)
   if (raw.karma) c.karma = int(raw.karma, 0, 1e7, 0);
   // Cart Mart items bought so far (Prime unlocks at 10). A Prime membership

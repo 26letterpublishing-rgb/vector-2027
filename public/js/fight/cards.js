@@ -291,7 +291,7 @@ export function checkTutorials(c, { inFight }) {
   if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",
     `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nSpent Exertion stays spent from fight to fight until you rest.`);
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
-    `Open the Stats tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
+    `Open the Stats tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating. Growing a die to a d8 or d10 is limited to two per Attribute for each Milestone's XP.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
   // (Reverence is explained by its REVERENCE UNLOCKED card instead.)
   // Later tutorials (Jason, 2026-12-02). Keep-two waits while the first-run tour runs (its dice step covers it).
   const ORDER = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];

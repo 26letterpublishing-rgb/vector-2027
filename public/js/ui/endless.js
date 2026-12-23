@@ -11,7 +11,7 @@
 import { ATTRIBUTES, ALL_SKILLS, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { PLAYABLE_RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../engine/creation.js";
 import { NINJA_CLASS, randomNinjaPicks } from "../engine/cybernetics.js";
-import { attributeOptions, skillOption, buy } from "../engine/advancement.js";
+import { addBigDice, attributeOptions, skillOption, buy } from "../engine/advancement.js";
 import { attributeRating, skillLevel } from "../engine/rules.js";
 import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo, TIER_WORD, wellRoundedXp, milestoneXp } from "../engine/abilities.js";
 import { ATTRIBUTE_COLORS, POOL_COLORS, abilityColor } from "./attrcolors.js";
@@ -48,7 +48,7 @@ export function spendXp(state) {
   state.spent ||= { attr: 0, skill: 0 };
   const focus = state.focus || [];
   const bought = [];
-  const affordable = (list) => list.filter((o) => o.cost <= (c.xp || 0));
+  const affordable = (list) => list.filter((o) => !o.blocked && o.cost <= (c.xp || 0));
   for (let guard = 0; guard < 200; guard += 1) {
     // Drop `from` (the die size on a die upgrade): buy() reads `from` as the Rating seen, and would refuse it.
     const attrs = affordable(ATTRIBUTES.flatMap((k) => attributeOptions(c, k))).map(({ from, ...o }) => o);
@@ -80,14 +80,14 @@ export function takeReward(state, n, pickId, { options, locks, bans } = {}) {
   c.milestonesSeen = n; // Guard Up's balls go down Milestone by Milestone
   if (options) applyMilestoneMarks(c, options, pickId, { locks, bans });
   if (pickId === "xp") {
-    c.xp = (c.xp || 0) + milestoneXp(n);
+    c.xp = (c.xp || 0) + milestoneXp(n); addBigDice(c);
     const bought = spendXp(state);
     state.log.unshift(`Milestone ${n}: +${milestoneXp(n)} XP${bought.length ? ` → ${bought.join(", ")}` : " (saved)"}`);
   } else {
     const info = abilityInfo(pickId);
     (c.abilities ||= []).push({ id: info.id, name: info.name, milestone: n });
     if (bonusXp) {
-      c.xp = (c.xp || 0) + milestoneXp(n);
+      c.xp = (c.xp || 0) + milestoneXp(n); addBigDice(c);
       const bought = spendXp(state);
       state.log.unshift(`Milestone ${n}: took ${info.name} and +${milestoneXp(n)} XP${bought.length ? ` → ${bought.join(", ")}` : " (saved)"}`);
     } else state.log.unshift(`Milestone ${n}: took ${info.name}`);
