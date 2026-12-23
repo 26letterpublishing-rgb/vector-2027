@@ -321,7 +321,7 @@ export function equipmentHTML(c) {
   // Mandela Catalog (Ghost Eyes): change an item, between fights.
   const mandelaBtn = (i) => (mine && between && ownsAbility(view, MANDELA.id) && mandelaPool(view, i).length ? `<button type="button" class="chip-btn" data-mandela="${items.indexOf(i)}" title="Mandela Catalog">Mandela</button>` : "");
   // Fence (Black Courier): sell it on the Black Market for Yomi.
-  const fenceBtn = (i) => (mine && between && canFence(view) && fenceValue(i) ? `<button type="button" class="chip-btn" data-fence="${items.indexOf(i)}" title="Sell on the Black Market">Fence · +${fenceValue(i)} ¥</button>` : "");
+  const fenceBtn = (i) => (mine && between && canFence(view) && fenceValue(i) ? `<button type="button" class="chip-btn" data-fence="${items.indexOf(i)}" data-name="${escapeHtml(i.name)}" title="Sell on the Black Market">Fence · +${fenceValue(i)} ¥</button>` : "");
   const charges = (i) => (i.charges != null ? ` · ${i.charges} charge${i.charges === 1 ? "" : "s"}` : "");
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${mandelaBtn(i)}${fenceBtn(i)}${sellButtons(i)}</div>`;
   // The warning (Jason: "There should be a warning to the players about this").
@@ -374,7 +374,7 @@ export function courierAct(op, args) {
   if (guest) { lobbyClient.bmTell({ type: "courier", op, ...args }); return; }
   const c = sheetUnit()?.character;
   if (!c) return;
-  const result = op === "fence" ? fenceItem(c, args.index) : exchange(c, args.dir, 1);
+  const result = op === "fence" ? fenceItem(c, args.index, args.name) : exchange(c, args.dir, 1);
   if (!result.ok) { showNotice(op === "fence" ? "Fence" : "Exchange Rate", result.error, "#ff3fa4"); return; }
   itemUsed({ name: op === "fence" ? "Fence" : "Exchange Rate", text: op === "fence" ? `Sold the ${result.name} for ${result.yomi} Yomi.` : result.text });
 }

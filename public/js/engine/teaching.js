@@ -4,7 +4,8 @@
 // On the characters: student.taught = [{ n, skill, by }] and teacher.teaching = [{ n, skill, to }] (the cards on
 // their screens, fight/cards.js).
 import { ALL_SKILLS } from "./config.js";
-import { skillLevel } from "./rules.js";
+import { exertionMax, growExertion, skillLevel } from "./rules.js";
+import { skillFamily } from "./creation.js";
 import { ownsAbility } from "./abilities.js";
 
 export const MENTOR = "mentor";
@@ -23,6 +24,9 @@ export function teachAtMilestone(characters, n, rng = Math.random) {
     const skills = teachable(teacher, student);
     const skill = skills[Math.floor(rng() * skills.length)];
     (student.skills ||= {})[skill] = skillLevel(student, skill) + 1;
+    // Like buying the Skill: its Attribute is revealed too.
+    const family = student.attributes?.[skillFamily(skill)];
+    if (family) { const had = exertionMax(student); family.visible = true; growExertion(student, had); }
     (student.taught ||= []).push({ n, skill, by: teacher.name });
     (teacher.teaching ||= []).push({ n, skill, to: student.name });
     out.push({ teacher: tid, student: sid, skill });

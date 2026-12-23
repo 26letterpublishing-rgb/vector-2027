@@ -12,8 +12,8 @@ import { CYBERNETICS, GHOST_PENALTY, revealNull, giveGhostwalkerEyes } from "./c
 import { cleanBackstory } from "./backstory.js";
 import { raceName, splitBrutal, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
-import { abilityInfo } from "./abilities.js";
-import { CARRY_SLOTS, carryFits, RENAMED_ITEMS, fixMovedSlots } from "./shop.js";
+import { abilityInfo, savedStrikes, BAN_LIMIT } from "./abilities.js";
+import { CARRY_SLOTS, HOLSTER_SLOTS, carryFits, RENAMED_ITEMS, fixMovedSlots } from "./shop.js";
 import { cleanDrones, cleanDroneAwards } from "./drones.js"; // Drone Shepherd
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 // (Vector Score files from before 2026-12-01 counted down; they're turned around on load.)
@@ -151,7 +151,7 @@ export function cleanCharacter(raw) {
   if (raw.lensHeadSeen) c.lensHeadSeen = true; // found #67 (for #79)
   if (raw.extraDie?.id) c.extraDie = { id: int(raw.extraDie.id, 1, 1e15, 1), sides: raw.extraDie.sides === 20 ? 20 : 12 }; // the extra die, waiting (#76)
   if (raw.deathSaveHarder) c.deathSaveHarder = int(raw.deathSaveHarder, 1, 99, 1); // the wheel of misfortune's skull (#75)
-  const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)
+  const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 500)
     .map((i) => {
       const item = { kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) };
       if (Number.isFinite(i?.charges)) item.charges = int(i.charges, 0, 999, 0); // a Defibrillator's shocks left
@@ -188,6 +188,10 @@ export function cleanCharacter(raw) {
       else if (typeof i?.grenade === "string" && GRENADES[i.grenade]) item.grenade = i.grenade;
       else if (typeof i?.attachment === "string" && ATTACHMENTS[i.attachment]) item.attachment = i.attachment;
       else if (i?.knuckles) item.knuckles = true;
+      if (item.uid && item.weapon && i.aftermarket && typeof i.aftermarket === "object") { // Aftermarket buffs are for good
+        const am = Object.fromEntries(["mult", "amp", "dice", "bigger"].filter((k) => i.aftermarket[k]).map((k) => [k, true]));
+        if (Object.keys(am).length) item.aftermarket = am;
+      }
       if (item.uid && i.couponed) item.couponed = true; // Coupon Exploit buy: no resale
       return item;
     });
@@ -204,7 +208,9 @@ export function cleanCharacter(raw) {
   }
   for (const slot of CARRY_SLOTS) {
     const uid = raw.worn?.[slot];
-    if (items.some((it) => it.uid && it.uid === uid && carryFits(slot, it)) && !Object.values(worn).includes(uid)) worn[slot] = uid;
+    const it = items.find((x) => x.uid && x.uid === uid && carryFits(slot, x));
+    // An Akimbo pair sits on both hips; anything else is in one place.
+    if (it && (!Object.values(worn).includes(uid) || (WEAPONS[it.weapon]?.bothHips && HOLSTER_SLOTS.includes(slot)))) worn[slot] = uid;
   }
   if (items.some((it) => it.slot === "mech" && it.uid === raw.worn?.mech)) worn.mech = raw.worn.mech; // the Mech they pilot
   if (Object.keys(worn).length) c.worn = worn;
@@ -217,6 +223,21 @@ export function cleanCharacter(raw) {
         : { name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) };
     }).filter((a) => a.name);
   if (abilities.length) c.abilities = abilities;
+  // Milestones so far (Milestone-based implants, Guard Up), saved strikes, bans, locks and the last offers.
+  if (raw.milestonesSeen) c.milestonesSeen = int(raw.milestonesSeen, 0, 9999, 0);
+  const strikes = savedStrikes(raw); if (strikes.length) c.customStrikes = strikes;
+  const known = (list, max) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => typeof id === "string" && abilityInfo(id).kind).slice(0, max);
+  const bans = known(raw.bannedAbilities, BAN_LIMIT); if (bans.length) c.bannedAbilities = bans;
+  const locks = Object.entries(raw.lockedAbilities && typeof raw.lockedAbilities === "object" ? raw.lockedAbilities : {}).filter(([slot, id]) => /^[0-9]$/.test(slot) && known([id], 1).length);
+  if (locks.length) c.lockedAbilities = Object.fromEntries(locks);
+  if (Array.isArray(raw.recentOffers)) { const recent = raw.recentOffers.slice(-3).map((l) => known(l, 6)); if (recent.length) c.recentOffers = recent; }
+  // Lasting effects: a Lazarus waiting, Lazarus Fusion and its threshold, a Coupon Exploit, death saves made.
+  if (raw.lazarus) c.lazarus = true;
+  if (raw.lazarusFusion) c.lazarusFusion = true;
+  if (int(raw.thresholdMod, -99, 99, 0)) c.thresholdMod = int(raw.thresholdMod, -99, 99, 0);
+  if (raw.coupon) c.coupon = true;
+  if (int(raw.deathSaves, 0, 99, 0)) c.deathSaves = int(raw.deathSaves, 0, 99, 0);
+  if (/^[\w-]{1,40}$/.test(raw.trueSprite || "")) c.trueSprite = raw.trueSprite; // Draco Prime: their own look
   // How often each Ability was passed on (Ban Hammer's extra balls): known ones only.
   const passed = {};
   for (const [id, n] of Object.entries(raw.passed && typeof raw.passed === "object" ? raw.passed : {}).slice(0, 500)) {

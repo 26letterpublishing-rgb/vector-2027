@@ -188,6 +188,45 @@ function restore(c, s) {
   if (s.couponSession != null) c.couponSession = s.couponSession; else delete c.couponSession;
 }
 
+// Undo by difference: only what this item changed goes back, so whatever happened since (dice bought, an implant put
+// in, damage taken) stays. b = before, a = right after the use.
+const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+function putBack(c, b, a) {
+  if (c.hp && b.hp && a.hp) for (const [k, max] of [["stability", CONFIG.stabilityMarks], ["core", CONFIG.coreMarks]]) c.hp[k] = clamp((c.hp[k] || 0) + (b.hp[k] || 0) - (a.hp[k] || 0), 0, max);
+  if (c.exertion && b.exertion && a.exertion) {
+    c.exertion.max = Math.max(0, (c.exertion.max || 0) + (b.exertion.max || 0) - (a.exertion.max || 0));
+    c.exertion.current = clamp((c.exertion.current || 0) + (b.exertion.current || 0) - (a.exertion.current || 0), 0, c.exertion.max);
+  }
+  for (const id of new Set([...Object.keys(b.cybernetics || {}), ...Object.keys(a.cybernetics || {})])) {
+    const n = ((c.cybernetics ||= {})[id] || 0) + (b.cybernetics[id] || 0) - (a.cybernetics[id] || 0);
+    if (n > 0) c.cybernetics[id] = n; else delete c.cybernetics[id];
+  }
+  if (c.cybernetics && !Object.keys(c.cybernetics).length) delete c.cybernetics;
+  for (const key of Object.keys(a.attributes || {})) {
+    const was = b.attributes?.[key], now = a.attributes[key], cur = c.attributes?.[key];
+    if (!cur || same(was, now)) continue;
+    if (!was) { if (same(cur, now)) delete c.attributes[key]; continue; } // an Attribute it revealed (kept if dice were added)
+    if (same(cur, now)) { c.attributes[key] = was; continue; }
+    const dice = [...cur.dice], back = [...was.dice];
+    for (const d of now.dice) {
+      if (back.includes(d)) back.splice(back.indexOf(d), 1);            // the use didn't touch this die
+      else if (dice.includes(d)) dice.splice(dice.indexOf(d), 1);       // it gave this one
+    }
+    cur.dice = [...dice, ...back].sort((x, y) => y - x);                // what is left in back, it took
+  }
+  const mod = (c.thresholdMod || 0) + (b.thresholdMod || 0) - (a.thresholdMod || 0);
+  if (mod) c.thresholdMod = mod; else delete c.thresholdMod;
+  for (const k of ["lazarus", "lazarusFusion", "coupon"]) if (Boolean(b[k]) !== Boolean(a[k])) flag(c, k, b[k]);
+  if (!same(b.couponSession, a.couponSession)) { if (b.couponSession != null) c.couponSession = b.couponSession; else delete c.couponSession; }
+  if (!same(b.stimDoses, a.stimDoses) && c.stimDoses?.session === a.stimDoses?.session) {
+    if (b.stimDoses?.session !== a.stimDoses?.session) delete c.stimDoses;
+    else for (const [k, n] of Object.entries(a.stimDoses)) if (k !== "session") c.stimDoses[k] = Math.max(0, (c.stimDoses[k] || 0) + (b.stimDoses[k] || 0) - n);
+  }
+  if (c.network && b.network && a.network) c.network.vectorScore = clamp((c.network.vectorScore || 0) + (b.network.vectorScore || 0) - (a.network.vectorScore || 0), 0, 100);
+  if (c.bm && a.bm) for (const [k, v] of Object.entries(a.bm.known)) if (!same(v, b.bm?.known?.[k])) { if (b.bm?.known?.[k] === undefined) delete c.bm.known?.[k]; else c.bm.known[k] = b.bm.known[k]; }
+}
+
 // A player uses c.items[index]. ctx = { party: { pid: c }, userId, index, name,
 // target (a pid), choice (up/down, a name, a dealer), session, online, rng }.
 // Returns { ok, error } or { ok, rule, item, text, counterfeit, use } where use
@@ -256,6 +295,7 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
     if (doseCosts(rule, n)) cost = loseRating(user, rng);
     if (cost) text += ` Too many doses this session: ${cost} Rating −1, for good.`;
   }
+  use.after = Object.fromEntries(ids.map((pid) => [pid, snap(party[pid])]));
   return { ok: true, rule, item: taken, text, use, cost };
 }
 
@@ -263,7 +303,10 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
 export function undoUse(party, use) {
   const user = party?.[use?.playerId];
   if (!user || use.undone) return false;
-  for (const [pid, s] of Object.entries(use.before || {})) if (party[pid]) restore(party[pid], s);
+  for (const [pid, s] of Object.entries(use.before || {})) {
+    if (!party[pid]) continue;
+    if (use.after?.[pid]) putBack(party[pid], s, use.after[pid]); else restore(party[pid], s); // uses from before 2026-12-23 have no "after"
+  }
   const items = (user.items ||= []);
   if (use.charge) {
     const have = items.find((i) => useKey(i) === use.key && i.charges != null);

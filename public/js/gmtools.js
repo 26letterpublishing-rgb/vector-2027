@@ -595,7 +595,7 @@ function inboxHTML(ui, g) {
       tag = "request";
       const r = e.request;
       body = `<p>Asks: <b>${escapeHtml(r.label)}</b></p>${e.text ? `<p>${escapeHtml(e.text)}</p>` : ""}${r.status === "pending"
-        ? `<div class="inbox-actions"><button type="button" class="mini-btn go" data-inbox-approve="${e.id}">Approve</button><button type="button" class="mini-btn" data-inbox-deny="${e.id}">Deny</button></div>`
+        ? `<div class="inbox-actions"><button type="button" class="mini-btn go" data-inbox-approve="${e.id}"${r.action === "rest" ? " data-rest" : ""}>Approve</button><button type="button" class="mini-btn" data-inbox-deny="${e.id}">Deny</button></div>`
         : `<p class="inbox-status ${r.status}">${r.status === "approved" ? "✓ Approved" : "✗ Denied"}</p>`}`;
     } else if (e.kind === "hallucination") {
       tag = "hallucination"; // Ghost Eyes (2026-12-06): a quiet line, already read, no Reply

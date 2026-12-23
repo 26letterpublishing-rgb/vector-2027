@@ -298,7 +298,7 @@ export function renderSheet() {
   $("sheetBody").querySelector("[data-shapeshift]")?.addEventListener("click", openShapeshift); // Draco Prime (fight/shapeshift.js)
   $("sheetBody").querySelectorAll("[data-use-item]").forEach((b) => b.addEventListener("click", () => useItemFor(Number(b.dataset.useItem))));
   $("sheetBody").querySelectorAll("[data-mandela]").forEach((b) => b.addEventListener("click", () => mandelaFor(Number(b.dataset.mandela))));
-  $("sheetBody").querySelectorAll("[data-fence]").forEach((b) => b.addEventListener("click", () => courierAct("fence", { index: Number(b.dataset.fence) })));
+  $("sheetBody").querySelectorAll("[data-fence]").forEach((b) => b.addEventListener("click", () => courierAct("fence", { index: Number(b.dataset.fence), name: b.dataset.name })));
   $("sheetBody").querySelectorAll("[data-exchange]").forEach((b) => b.addEventListener("click", () => courierAct("exchange", { dir: b.dataset.exchange })));
   $("sheetBody").querySelectorAll("[data-wear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.slot, b.dataset.wear)));
   $("sheetBody").querySelectorAll("[data-unwear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.unwear, null)));

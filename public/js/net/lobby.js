@@ -14,7 +14,7 @@
 import { addAward, ballsFor, recentOffers, rememberReroll, rollOffer } from "../engine/milestoneoffers.js";
 import { giveAttributeAwards } from "../engine/attrawards.js";
 import { timeoutSignal, watchStream } from "./watchdog.js";
-import { keepForPlayer, playerGot, unconfirmed, firstTime, outboxKey } from "./outbox.js"; // messages and cards a phone missed
+import { keepForPlayer, playerGot, unconfirmed, firstTime, dropFiles, outboxKey } from "./outbox.js"; // messages and cards a phone missed
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
 import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
@@ -43,7 +43,7 @@ const checksKey = (code) => `vector.checks.${code}`; // checks sent out, and the
 const CHECKS_KEPT = 30, CHECK_WAITS = 12 * 3600e3; // *a check nobody rolled is forgotten after 12 hours
 const loreRoomKey = (code) => `vector.lore.${code}`; // Lore Videos
 import { cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
-import { inboxEntry, cleanInbox, addToInbox, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
+import { inboxEntry, cleanInbox, addToInbox, stillWaiting, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { aftermarketRolls } from "../engine/aftermarket.js"; // Black Courier: Aftermarket (the whole party's purchases)
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
 import { useItem, undoUse, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
@@ -135,7 +135,9 @@ const rosterKey = (code) => `vector.roster.${code}`;
 // real one); a phone that can't reach it does the same to its own copy so creation never waits
 // (Jason, 2026-12-11), and the GM's computer builds it again when the held Create arrives.
 // Returns { character } or { error }.
-export function buildRoomCharacter(playerId, rawChoices, setup, others = []) {
+// built: the phone already went home with this character, so a color someone took meanwhile is changed a little*
+// instead of refusing it (the character was lost).
+export function buildRoomCharacter(playerId, rawChoices, setup, others = [], { built = false } = {}) {
   if (!setup) return { error: "The GM is still setting up the campaign. Try again in a moment." };
   let choices = { ...(rawChoices || {}) };
   if (!setup.races.includes(choices.race)) return { error: "That Race isn't allowed in this campaign." };
@@ -153,7 +155,12 @@ export function buildRoomCharacter(playerId, rawChoices, setup, others = []) {
   } else if (setup.backstory === "mandatory") return { error: "This campaign needs the backstory questions answered." };
   const error = validateChoices(choices);
   if (error) return { error };
-  const owner = colorOwner(others, choices.color);
+  let owner = colorOwner(others, choices.color);
+  for (let i = 1; built && owner && i <= 40; i += 1) {
+    const n = parseInt(String(choices.color).slice(1), 16), near = (shift, by) => { const v = (n >> shift) & 255; return (v > 127 ? v - by : v + by).toString(16).padStart(2, "0"); };
+    const color = `#${near(16, i * 3)}${near(8, i * 3)}${near(0, i * 3)}`;
+    if (!colorOwner(others, color)) { choices = { ...choices, color }; owner = null; }
+  }
   if (owner) return { error: `${owner} already has that Color ID. Go back and pick another.` };
   const character = createCharacter({ ...choices, id: `pc-${String(playerId).slice(0, 8)}` });
   // Made on the phone first (held): keep that moment, so the unlock cards it already showed stay shown.
@@ -178,7 +185,9 @@ export class LobbyHost {
     addEventListener("pagehide", () => { this.unloading = true; });
     // Another tab on this computer changed the saved party: follow it.
     addEventListener("storage", (event) => {
-      if (!this.code || (event.key !== rosterKey(this.code) && event.key !== CLOCK_KEY(this.code))) return;
+      if (!this.code) return;
+      this.forgetCopies(event.key);
+      if (event.key !== rosterKey(this.code) && event.key !== CLOCK_KEY(this.code)) return;
       this.loadRoster();
       if (this.status === "live") this.broadcast();
       this.onChange();
@@ -268,6 +277,7 @@ export class LobbyHost {
     const auto = this.inbox.filter((e) => e.file?.keep === "auto");
     if (auto.length) {
       this.inbox = this.inbox.filter((e) => e.file?.keep !== "auto");
+      dropFiles(this.code, auto.map((e) => e.file.id)); // and never send them again
       post(`/api/room/${this.code}/file-delete`, { token: this.token, ids: auto.map((e) => e.file.id) }).catch(() => {});
     }
     this.send({ type: "clear-auto" });
@@ -293,7 +303,7 @@ export class LobbyHost {
     if (Object.keys(this.characters || {}).length) { const s = classicSetup(); this.setup = s; return s; }
     return null;
   }
-  set setup(value) { const s = cleanSetup(value); if (s) localStorage.setItem(setupKey(this.code), JSON.stringify(s)); }
+  set setup(value) { const s = cleanSetup(value); if (s) this.keep(setupKey(this.code), JSON.stringify(s)); }
   // The GM confirms the setup: it's locked, and session 1's date becomes the
   // play clock's start date.
   confirmSetup(draft) {
@@ -347,7 +357,7 @@ export class LobbyHost {
   // ---- The Black Market (Jason, 2026-12-01; engine/blackmarket.js) ----
   get bmKey() { return `vector.blackmarket.${this.code}`; }
   get bmUnlocked() { return localStorage.getItem(this.bmKey) === "1"; }
-  set bmUnlocked(on) { if (on) localStorage.setItem(this.bmKey, "1"); else localStorage.removeItem(this.bmKey); }
+  set bmUnlocked(on) { if (on) this.keep(this.bmKey, "1"); else localStorage.removeItem(this.bmKey); }
   get bmPool() { return bmPool(this.characters, this.milestones); }
   // Dealers online this session, their Insight difficulties, burned names (per room).
   get bmRoom() {
@@ -359,7 +369,7 @@ export class LobbyHost {
     this._bmRoom.milestones = this.milestones; // Mechs are listed from Milestone 9
     return this._bmRoom;
   }
-  saveBmRoom() { localStorage.setItem(`vector.bmroom.${this.code}`, JSON.stringify(this._bmRoom)); }
+  saveBmRoom() { this.keep(`vector.bmroom.${this.code}`, JSON.stringify(this._bmRoom)); }
   bmShopUpdate(playerId) {
     const c = this.characters[playerId];
     if (c) this.send({ type: "shop-update", character: this.playerView(c) }, playerId);
@@ -422,10 +432,10 @@ export class LobbyHost {
     this.onChange();
   }
   // Fence and Exchange Rate (Black Courier; engine/courier.js).
-  courier(playerId, { op, index, dir }) {
+  courier(playerId, { op, index, name, dir }) {
     const c = this.characters[playerId];
     if (!c) return;
-    const result = op === "fence" ? fenceItem(c, Math.floor(Number(index))) : op === "exchange" ? exchange(c, String(dir || ""), 1) : { ok: false, error: "Unknown." };
+    const result = op === "fence" ? fenceItem(c, Math.floor(Number(index)), name == null ? null : String(name)) : op === "exchange" ? exchange(c, String(dir || ""), 1) : { ok: false, error: "Unknown." };
     if (!result.ok) { if (result.fake) this.save(); return this.send({ type: "shop-error", text: result.error }, playerId); }
     const text = op === "fence" ? `Sold the ${result.name} for ${result.yomi} Yomi.` : result.text;
     this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name}: ${op === "fence" ? "Fence" : "Exchange Rate"}. ${text}`, unread: false });
@@ -508,7 +518,7 @@ export class LobbyHost {
     if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
     const o = result.order;
     const d = bmDealer(o.dealer);
-    this.toInbox({ kind: "drop", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `Black Market order: ${o.name} (¥${o.price} Yomi) from @${o.dealer}. Set the drop.`, drop: { playerId, orderId: o.id, item: o.name, stage: "schedule", dealer: o.dealer, honesty: d.honesty, outcome: o.outcome, suggest: o.suggest, ...(o.instant ? { instant: true } : {}) } });
+    this.toInbox(this.dropLine({ from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM" }, o, "schedule"));
     this.save();
     this.send({ type: "shop-update", character: this.playerView(c) }, playerId);
     this.broadcast();
@@ -562,7 +572,7 @@ export class LobbyHost {
         const says = bmDealer(o.dealer)?.says;
         this.send({ type: "message", from: "gm", text: `ßĿΛСҜ МΛЯҜΣΓ :: ${glyph("drop")} :: ${o.name}: ${o.drop.time}, ${o.drop.place}.${says ? ` @${o.dealer}: "${says}"` : ""}` }, pid);
         this.send({ type: "shop-update", character: this.playerView(c) }, pid);
-        this.toInbox({ kind: "drop", from: pid, fromName: this.nameOf(pid), to: "gm", toName: "GM", text: `${this.nameOf(pid)} now knows the drop for ${o.name}: ${o.drop.time}, ${o.drop.place}. Mark it received when they pick it up.`, drop: { playerId: pid, orderId: o.id, item: o.name, stage: "receive" } });
+        this.toInbox(this.dropLine({ from: pid, fromName: this.nameOf(pid), to: "gm", toName: "GM" }, o, "receive"));
       }
     }
     return any;
@@ -702,7 +712,26 @@ export class LobbyHost {
     this.inbox = this.inbox.map((e) => ({ ...e, unread: false }));
     this.onChange();
   }
-  clearInbox() { this.inbox = this.inbox.filter((e) => e.request?.status === "pending" || ["schedule", "receive"].includes(e.drop?.stage) || (e.net?.kind === "chain" && !e.net.done)); this.onChange(); }
+  clearInbox() { this.inbox = this.inbox.filter((e) => stillWaiting(e) && (!e.drop || bmOrder(this.characters[e.drop.playerId], e.drop.orderId))); this.onChange(); }
+  // Orders and Network tasks still waiting for the GM whose inbox line is gone (a campaign file moved to a new room
+  // brings the characters, not the inbox): ask again, or nobody could ever answer them.
+  rescueInbox() {
+    const has = (test) => this.inbox.some((e) => stillWaiting(e) && test(e));
+    for (const [pid, c] of Object.entries(this.characters)) {
+      const who = { from: pid, fromName: this.nameOf(pid), to: "gm", toName: "GM" };
+      for (const o of c?.bmOrders || []) {
+        const stage = o.status === "placed" ? "schedule" : o.status === "told" ? "receive" : "";
+        if (stage && !has((e) => e.drop?.orderId === o.id)) this.toInbox(this.dropLine(who, o, stage));
+      }
+      for (const t of c?.netTasks || []) if (t.status === "waiting" && !has((e) => e.request?.taskId === t.id)) this.toInbox(this.taskLine(who, t));
+    }
+  }
+  // The inbox line for a Black Market order: set the drop, or mark it received.
+  dropLine(who, o, stage) {
+    if (stage === "receive") return { kind: "drop", ...who, text: `${who.fromName} now knows the drop for ${o.name}: ${o.drop.time}, ${o.drop.place}. Mark it received when they pick it up.`, drop: { playerId: who.from, orderId: o.id, item: o.name, stage } };
+    return { kind: "drop", ...who, text: `Black Market order: ${o.name} (¥${o.price} Yomi) from @${o.dealer}. Set the drop.`, drop: { playerId: who.from, orderId: o.id, item: o.name, stage, dealer: o.dealer, honesty: bmDealer(o.dealer)?.honesty, outcome: o.outcome, suggest: o.suggest, ...(o.instant ? { instant: true } : {}) } };
+  }
+  taskLine(who, t) { return { kind: "request", ...who, text: `${t.given ? `Their answer: ${t.given}\n` : ""}${t.text}`, request: { action: "net-task", label: `Network task: ${t.teaser} (${t.karma} Karma)`, taskId: t.id } }; }
   nameOf(pid) { return this.characters[pid]?.name || this.players.find((p) => p.id === pid)?.name || "Player"; }
 
   // Approve or deny a player's request.
@@ -790,7 +819,7 @@ export class LobbyHost {
     } else if (m.op === "done") {
       error = finishTask(c, String(m.id), m.answer, now);
       const t = !error && c.netTasks.find((x) => x.id === String(m.id));
-      if (t) this.toInbox({ kind: "request", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `${t.given ? `Their answer: ${t.given}\n` : ""}${t.text}`, request: { action: "net-task", label: `Network task: ${t.teaser} (${t.karma} Karma)`, taskId: t.id } });
+      if (t) this.toInbox(this.taskLine({ from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM" }, t));
     } else if (m.op === "request") {
       error = makeRequest(c, m.text, Number(m.karma), now);
       if (!error) this.toInbox({ kind: "network", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `Network request (${c.netRequest.paid} Karma): "${c.netRequest.text}". Answer it on the Network tab.` });
@@ -873,7 +902,7 @@ export class LobbyHost {
 
   // Cart Mart's weapon lottery (engine/weaponlottery.js): one stock per room.
   get weaponStock() { return readStock(localStorage, this.code); }
-  set weaponStock(stock) { localStorage.setItem(stockKey(this.code), JSON.stringify(stock)); }
+  set weaponStock(stock) { this.keep(stockKey(this.code), JSON.stringify(stock)); }
 
   deliverAll() {
     const now = this.clockNow;
@@ -974,7 +1003,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -1006,6 +1035,12 @@ export class LobbyHost {
   // The saved party is the source of truth: read it fresh whenever this GM
   // screen (re)connects, so a screen that was set aside never brings back
   // an out-of-date party.
+  // The script, inbox, Network and so on are kept in memory: another tab saved a newer one (key), or this tab takes the
+  // room back after stepping aside (no key: all of them). Read them fresh, or this tab's next save undoes the other's.
+  forgetCopies(key = null) {
+    const copies = { [storyKey(this.code)]: "_story", [inboxKey(this.code)]: "_inbox", [netKey(this.code)]: "_net", [checksKey(this.code)]: "_checks", [bdayKey(this.code)]: "_bdays", [`vector.bmroom.${this.code}`]: "_bmRoom" };
+    for (const [k, field] of Object.entries(copies)) if (key == null || k === key) this[field] = null;
+  }
   loadRoster() {
     this.clock = loadClock(this.code);
     try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
@@ -1037,7 +1072,7 @@ export class LobbyHost {
 
   milestoneComplete(rng = Math.random) {
     const n = this.milestones + 1;
-    localStorage.setItem(this.milestoneKey, String(n));
+    this.keep(this.milestoneKey, String(n));
     this.releaseLore("milestone"); // sent with the awards; the phone plays it first
     // Cart Mart's weapon lottery: new weapons join the shop.
     // Wholesale (Black Courier): 2 new weapons instead of 1 when anyone in the party has it.
@@ -1182,6 +1217,8 @@ export class LobbyHost {
     // The Black Market: 10 new dealers online.
     bmNewSession(this.bmRoom);
     this.saveBmRoom();
+    // Listings move to dealers who are online now, so the price on a player's screen is the price they pay.
+    for (const c of Object.values(this.characters)) if (c.bm) bmState(c, this.bmRoom, this.clockNow);
     for (const pid of Object.keys(this.characters)) this.sendSignal(pid); // Signal Hunter: this session's uses start over
     this.fetchItems();
     this.save();
@@ -1204,6 +1241,7 @@ export class LobbyHost {
   }
 
   connect() {
+    if (this.status === "replaced") this.forgetCopies();
     this.loadRoster();
     this.source?.close();
     this.status = "connecting";
@@ -1234,14 +1272,20 @@ export class LobbyHost {
     this.status = "off";
   }
 
-  save() {
-    localStorage.setItem(rosterKey(this.code), JSON.stringify(this.characters));
+  save() { this.keep(rosterKey(this.code), JSON.stringify(this.characters)); }
+  keep(key, value) {
+    try { localStorage.setItem(key, value); } catch {
+      // This browser's storage is full: go on (players still get everything), and tell the GM once.
+      if (this.fullTold) return;
+      this.fullTold = true;
+      this.toInbox({ from: "network", fromName: "Vector", to: "gm", toName: "GM", text: "This browser's storage is full, so changes are NOT being saved. Save a campaign file now (Settings), then clear some space in this browser." });
+    }
   }
 
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net, lore: this.lore, topDamage: this.topDamage };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net, lore: this.lore, topDamage: this.topDamage, bmRoom: this.bmRoom };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -1252,7 +1296,7 @@ export class LobbyHost {
     for (const c of Object.values(this.characters || {})) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); applyRaceStart(c); }
     this.loadRequests = {};
     this.save();
-    localStorage.setItem(this.milestoneKey, String(campaign.milestones));
+    this.keep(this.milestoneKey, String(campaign.milestones));
     this.weaponStock = campaign.weaponStock;
     this.bmUnlocked = Boolean(campaign.blackMarket);
     if (campaign.story) this.story = campaign.story;
@@ -1261,6 +1305,8 @@ export class LobbyHost {
     this.clock = { ...campaign.clock, runningSince: null };
     this.lore = campaign.lore;
     this.topDamage = campaign.topDamage;
+    if (campaign.bmRoom) { this._bmRoom = campaign.bmRoom; this._bmRoomCode = this.code; this.saveBmRoom(); } // once-per-session limits count by its session
+    this.rescueInbox();
     this.saveClock(); // also delivers anything due, tells the players and redraws
   }
 
@@ -1488,7 +1534,7 @@ export class LobbyHost {
     if (message.type !== "create") return;
     if (this.characters[playerId]) return this.send({ type: "error", text: "You already have a character in this room. Ask the GM if you need a new one." }, playerId);
     const others = Object.entries(this.characters).filter(([pid]) => pid !== playerId).map(([, c]) => c);
-    const { character, error } = buildRoomCharacter(playerId, message.choices, this.setup, others);
+    const { character, error } = buildRoomCharacter(playerId, message.choices, this.setup, others, { built: Boolean(message.built) });
     if (error) return this.send({ type: "error", text: error }, playerId);
     this.characters[playerId] = character;
     this.save();
@@ -1511,11 +1557,20 @@ export class LobbyHost {
     if (keepNetwork && before?.network) character.network = before.network;
     if (before?.pendingMilestones) character.pendingMilestones = before.pendingMilestones;
     this.characters[playerId] = character;
-    for (const t of before?.netTasks || []) this.chainLost(playerId, t, "gone");
+    this.forgetBusiness(playerId, before);
     this.save();
     this.broadcast();
     this.onChange();
     return character;
+  }
+
+  // A character left (deleted, or another took its place): its chain steps, waiting checks and Black Market lines go too.
+  forgetBusiness(playerId, before) {
+    if (!before) return;
+    for (const t of before.netTasks || []) this.chainLost(playerId, t, "gone");
+    if ((this.checks || []).some((k) => k.playerId === playerId && k.status === "waiting")) this.checks = this.checks.filter((k) => !(k.playerId === playerId && k.status === "waiting"));
+    const old = (e) => (e.drop?.playerId === playerId && e.drop.stage !== "done" && !bmOrder(this.characters[playerId], e.drop.orderId)) || (e.request?.action === "net-task" && e.request.status === "pending" && e.from === playerId);
+    if (this.inbox.some(old)) this.inbox = this.inbox.filter((e) => !old(e));
   }
 
   acceptLoad(playerId) {
@@ -1538,7 +1593,7 @@ export class LobbyHost {
   deleteCharacter(playerId) {
     const before = this.characters[playerId];
     delete this.characters[playerId];
-    for (const t of before?.netTasks || []) this.chainLost(playerId, t, "gone");
+    this.forgetBusiness(playerId, before);
     this.save();
     this.broadcast();
     this.onChange();
@@ -1591,6 +1646,7 @@ export class LobbyHost {
     if (!c || c.deceased) return;
     this.inTheFight(playerId, "kill");
     c.deceased = true;
+    for (const t of c.netTasks || []) this.chainLost(playerId, t, "gone");
     this.save(); this.broadcast(); this.onChange();
   }
 
@@ -1972,10 +2028,10 @@ const WAITS = (what) => `${what} goes through as soon as the GM's computer is ba
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy, onGhostQueueAll }) {
+  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy, onGhostQueueAll }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy, onGhostQueueAll };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy, onGhostQueueAll };
     this.clock = null;        // play clock view from the GM, and when it arrived
     this.clockAt = 0;
     this.playerId = playerId;
@@ -2052,7 +2108,14 @@ export class LobbyGuest {
     this.held.splice(i, 1);
     this.saveHeld();
     this.pumpAt = 0;
-    if (!this.held.length && msg.character) { this.characters[this.playerId] = msg.character; this.saveCache(); this.handlers.onLobby?.(); }
+    if (!this.held.length && msg.character) {
+      // From the fight page it lacks what only the GM's lobby works out: keep what we have.
+      const had = this.character;
+      if (had) for (const k of GM_DECIDES) if (!(k in msg.character) && k in had) msg.character[k] = had[k];
+      this.characters[this.playerId] = msg.character;
+      this.saveCache();
+      this.handlers.onLobby?.();
+    }
     this.onHeld?.();
     this.pump();
   }
@@ -2208,7 +2271,7 @@ export class LobbyGuest {
       const { character, error } = buildRoomCharacter(this.playerId, m.choices, this.setup, others);
       if (error) return this.handlers.onError?.(error);
       this.characters[this.playerId] = character;
-      this.held.push(m);
+      this.held.push({ ...m, built: true });
       this.saveHeld();
       this.saveCache();
       this.onHeld?.();

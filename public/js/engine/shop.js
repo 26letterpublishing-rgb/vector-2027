@@ -709,6 +709,7 @@ export function addCatalogLine(character, line, makeUid = newUid, rng = Math.ran
           // Aftermarket: a lucky weapon arrives with buffs (line.aftermarket: what each copy got, for the delivery card).
           const am = cat.weapon && line.am ? rollAftermarket(WEAPONS[cat.weapon], line.am, rng) : null;
           if (am) { item.aftermarket = am; (line.aftermarket ||= []).push(am); }
+          if (line.kept) item.aftermarket = { ...line.kept }; // back from repair with the buffs it had
           if (cat.mech) { item.mech = cat.mech; item.rockets = MECHS[cat.mech].rockets; } // arrives loaded
           items.push(item);
         }
@@ -891,15 +892,19 @@ export function sellValue(item) {
 // What selling pays after the fee (0 or less: no profit, so no sale).
 export const sellProfit = (item) => (sellValue(item) == null ? null : sellValue(item) - SELL_FEE);
 const isInUse = (character, item) => Boolean(item.uid && Object.values(character.worn || {}).includes(item.uid));
-function takeOne(character, item) {
+export function takeOne(character, item) {
   // A gun's attachments go back with your items.
   for (const a of item.attachments || []) {
     const stack = character.items.find((i) => i.attachment === a && !i.uid);
     if (stack) stack.amount += 1;
     else character.items.push({ kind: "Item", catalogId: `att-${a}`, name: ATTACHMENTS[a].name, amount: 1, attachment: a });
   }
-  if (!item.uid && !item.ammo && (item.amount || 1) > 1) item.amount -= 1;
-  else character.items = character.items.filter((i) => i !== item);
+  if (!item.uid && !item.ammo && (item.amount || 1) > 1) {
+    // A Defibrillator takes its share of the charges with it.
+    const each = catalogItem(item.catalogId)?.charges;
+    item.amount -= 1;
+    if (each && item.charges != null) item.charges = Math.min(item.charges, each * item.amount);
+  } else character.items = character.items.filter((i) => i !== item);
   if (!character.items.length) delete character.items;
 }
 export function sellItem(character, ref) {
@@ -971,7 +976,7 @@ export function repairItem(character, uid, nowMs, opts = {}) {
   const prime = Boolean(character.prime);
   const order = {
     id: `rep-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    lines: [{ id: cat.id, name: cat.name, qty: 1, color: item.color || null, ...(item.blackMarket ? { blackMarket: item.blackMarket } : {}) }],
+    lines: [{ id: cat.id, name: cat.name, qty: 1, color: item.color || null, ...(item.blackMarket ? { blackMarket: item.blackMarket } : {}), ...(item.couponed ? { coupon: true } : {}), ...(item.aftermarket ? { kept: item.aftermarket } : {}) }],
     total: cost, placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(expressSeconds(character, cat.deliverySeconds), prime)), repair: true,
     ...(prime ? { prime: true } : {}),
   };

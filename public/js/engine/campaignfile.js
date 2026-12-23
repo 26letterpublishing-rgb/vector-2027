@@ -14,6 +14,7 @@
 // own file carries.
 import { cleanCharacter } from "./charfile.js";
 import { cleanSetup } from "./roomsetup.js";
+import { cleanBmRoom } from "./blackmarket.js";
 import { cleanStartDate, clockMs, newClock } from "./playclock.js";
 import { cleanLore } from "./lorevideos.js";
 import { cleanNpc, validateNpc, retireOpJohnson } from "./npcs.js";
@@ -34,7 +35,7 @@ const int = (v, lo, hi, fallback = lo) => {
 };
 
 // What goes in the file. The clock is saved paused (its reading right now).
-export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false, networkRoom = null, lore = null, topDamage = null }, now = new Date()) {
+export function campaignFile({ bmRoom = null, room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false, networkRoom = null, lore = null, topDamage = null }, now = new Date()) {
   const c = clock || newClock();
   return {
     format: CAMPAIGN_FORMAT,
@@ -42,7 +43,7 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     savedAt: now.toISOString(),
     room,
     party: JSON.parse(JSON.stringify(characters)),
-    clock: { totalMs: clockMs(c, now.getTime()), runningSince: null, session: c.session || 0, heldByFight: false, startDate: cleanStartDate(c.startDate), ended: c.ended || 0 },
+    clock: { totalMs: clockMs(c, now.getTime()), runningSince: null, session: c.session || 0, heldByFight: false, startDate: cleanStartDate(c.startDate), ended: c.ended || 0, skippedMs: c.skippedMs || 0 },
     milestones: int(milestones, 0, 1e6, 0),
     // Cart Mart's weapon lottery: which weapons the Milestones have added.
     weaponStock: cleanStock(weaponStock),
@@ -58,6 +59,8 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     lore: cleanLore(lore, c),
     // The highest damage of the campaign and who dealt it (the end credits).
     topDamage: cleanTopDamage(topDamage),
+    // The Black Market's dealers, the burned ones and its session number (once-per-session limits count by it).
+    ...(bmRoom ? { bmRoom: cleanBmRoom(bmRoom) } : {}),
     settings: { commandWindowBonus: int(commandWindowBonus, 0, 3600, 0) },
   };
 }
@@ -95,7 +98,7 @@ export function readCampaignFile(source) {
     if (c) party[playerId] = c; else skipped.push(String(raw?.name || "a character"));
   }
   const k = data.clock || {};
-  const clock = { ...newClock(), totalMs: int(k.totalMs, 0, 1e13, 0), session: int(k.session, 0, 1e6, 0), startDate: cleanStartDate(k.startDate), ended: Math.min(int(k.ended, 0, 1e6, 0), int(k.session, 0, 1e6, 0)) };
+  const clock = { ...newClock(), totalMs: int(k.totalMs, 0, 1e13, 0), session: int(k.session, 0, 1e6, 0), startDate: cleanStartDate(k.startDate), skippedMs: int(k.skippedMs, 0, 1e13, 0), ended: Math.min(int(k.ended, 0, 1e6, 0), int(k.session, 0, 1e6, 0)) };
   const npcs = retireOpJohnson((Array.isArray(data.npcs) ? data.npcs : []).slice(0, MAX_NPCS)
     .filter((t) => t && typeof t === "object" && typeof t.id === "string" && !validateNpc(t))
     .map(cleanNpc));
@@ -114,6 +117,7 @@ export function readCampaignFile(source) {
     commandWindowBonus: int(data.settings?.commandWindowBonus, 0, 3600, 0),
     lore: cleanLore(data.lore, clock),
     topDamage: cleanTopDamage(data.topDamage), // older files: none yet
+    bmRoom: data.bmRoom ? cleanBmRoom(data.bmRoom) : null, // older files: the room keeps its own
     networkRoom: data.networkRoom ? cleanNetRoom(data.networkRoom) : null, // older files: the room keeps its own
   };
   return { ok: true, campaign, skipped };

@@ -285,7 +285,7 @@ async function handleApi(request, response, url) {
       return;
     }
     const id = String(url.searchParams.get("player") || "").slice(0, 64);
-    if (!/^[a-zA-Z0-9_-]{6,64}$/.test(id)) return json(response, 400, { error: "Bad player id." });
+    if (!/^[a-zA-Z0-9_-]{6,64}$/.test(id) || id in {}) return json(response, 400, { error: "Bad player id." });
     const name = String(url.searchParams.get("name") || "Player").slice(0, 24);
     let player = room.players.get(id);
     if (!player) {

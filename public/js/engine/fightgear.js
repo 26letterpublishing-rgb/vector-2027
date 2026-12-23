@@ -65,7 +65,7 @@ export function undoGear(charOf, log, { vitals = true } = {}) {
       const c = charOf(entry.unitId);
       if (!c) continue;
       const before = copy(entry.use.before || {});
-      undoUse({ [entry.use.playerId]: c, ...(vitals ? Object.fromEntries(Object.keys(before).map((id) => [id, charOf(id)]).filter(([, x]) => x)) : {}) }, { ...entry.use, before: vitals ? before : {}, undone: false });
+      undoUse({ [entry.use.playerId]: c, ...(vitals ? Object.fromEntries(Object.keys(before).map((id) => [id, charOf(id)]).filter(([, x]) => x)) : {}) }, { ...entry.use, before: vitals ? before : {}, after: null, undone: false });
       if (vitals) continue;
       const was = before[entry.use.playerId] || {};
       if (entry.cost && was.attributes?.[entry.cost] && c.attributes?.[entry.cost]) c.attributes[entry.cost].dice = [...was.attributes[entry.cost].dice];

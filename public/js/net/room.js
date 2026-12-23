@@ -181,14 +181,14 @@ export class HostRoom {
   fromPlayer(playerId, message) {
     if (message.type === "join") {
       const seat = message.seat;
-      for (const [unitId, id] of Object.entries(this.seats)) if (id === playerId) delete this.seats[unitId];
+      const leave = () => { for (const [unitId, id] of Object.entries(this.seats)) if (id === playerId) delete this.seats[unitId]; };
       let error = null;
       if (seat != null) {
         const unit = this.combat.unit(seat);
         if (!unit || unit.character.team !== "pc") error = "That fighter can't be played from a phone.";
         else if (this.seats[seat] && this.seats[seat] !== playerId) error = "Someone else already has that seat.";
-        else this.seats[seat] = playerId;
-      }
+        else { leave(); this.seats[seat] = playerId; }
+      } else leave();
       this.save();
       this.onChange();
       this.toPlayers({ type: "seat", seat: error ? null : seat, error }, playerId);

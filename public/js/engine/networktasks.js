@@ -193,7 +193,7 @@ export function networkTick(net, characters, now, { online = [], rng = Math.rand
     }
   }
   if (steps > NET_RULES.loopCap) { net.roll5 = now; net.roll7 = now; }
-  deliverQueue(net, characters, now, rng);
+  deliverQueue(net, characters, now, rng, events);
   // Requests
   for (const [pid, c] of all) {
     const r = c.netRequest;
@@ -251,7 +251,7 @@ export function queueTask(net, item) { (net.queue ||= []).push(item); }
 
 // Deliver what's due. target "any": every PC with room sees it, the first to claim takes it.
 // A task for someone without room waits for a space.
-function deliverQueue(net, characters, now, rng) {
+function deliverQueue(net, characters, now, rng, events = []) {
   if (!net.queue?.length) return;
   const keep = [];
   for (const item of net.queue) {
@@ -271,7 +271,10 @@ function deliverQueue(net, characters, now, rng) {
       giveTask(open[Math.floor(rng() * open.length)][1], makeTask(spec, opts));
     } else {
       const c = characters[item.target];
-      if (!c) continue; // the character is gone
+      if (!c || c.deceased) { // the character is gone: a chain asks the GM what happens next
+        if (item.chain) chainBroken(events, item.target, { ...makeTask(spec, opts), status: "gone" });
+        continue;
+      }
       if (!hasRoom(c)) { keep.push(item); continue; }
       giveTask(c, makeTask(spec, { ...opts, forYou: Boolean(item.forYou) }));
     }

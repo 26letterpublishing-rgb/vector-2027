@@ -57,13 +57,19 @@ export function inboxEntry({ kind = "message", from, fromName = "", to, toName =
 // A stored inbox, never trusted as-is (it comes from localStorage or a file).
 export function cleanInbox(raw) {
   if (!Array.isArray(raw)) return [];
-  return raw.filter((e) => e && typeof e === "object" && e.id).slice(-INBOX_MAX).map((e) => ({
+  return newest(raw.filter((e) => e && typeof e === "object" && e.id)).slice(-INBOX_MAX * 3).map((e) => ({
     ...inboxEntry(e), id: str(e.id, 40), at: Number(e.at) || 0, unread: Boolean(e.unread),
   }));
 }
 
+// Still waiting for the GM: these never fall off the end and Clear inbox keeps them.
+export const stillWaiting = (e) => e?.request?.status === "pending" || ["schedule", "receive"].includes(e?.drop?.stage) || (e?.net?.kind === "chain" && !e.net.done);
+const newest = (list) => {
+  let over = list.length - INBOX_MAX;
+  return over > 0 ? list.filter((e) => over <= 0 || stillWaiting(e) || (over -= 1, false)) : list;
+};
 export function addToInbox(list, entry) {
-  return [...list, entry].slice(-INBOX_MAX);
+  return newest([...list, entry]);
 }
 
 export const unreadCount = (list) => list.filter((e) => e.unread).length;

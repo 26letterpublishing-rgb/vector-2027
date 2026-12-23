@@ -4,6 +4,8 @@
 // one every 15 minutes and one after each Milestone. The last 24 timed ones are kept, and Milestone ones
 // for the whole session. Restoring writes a snapshot back and reloads the page.
 
+import { CLOCK_KEY, clockMs } from "../engine/playclock.js";
+
 const DB = "vector-snapshots";
 const STORE = "snaps";
 export const SNAP_EVERY_MS = 15 * 60 * 1000;
@@ -77,10 +79,23 @@ export async function takeSnapshot(host, reason = "timed") {
   } catch { return null; } // private browsing or storage blocked: the normal saves still run
 }
 
+// The snapshot's data with its play clock paused at the moment it was taken (a running clock would add all the time since).
+export function pausedClock(snap) {
+  const key = CLOCK_KEY(snap.code);
+  if (!snap.data[key]) return snap.data;
+  try {
+    const clock = JSON.parse(snap.data[key]);
+    return { ...snap.data, [key]: JSON.stringify({ ...clock, totalMs: clockMs(clock, snap.at), runningSince: null }) };
+  } catch { return snap.data; }
+}
+
 export async function restoreSnapshot(id) {
   const snap = await tx("readonly", (s) => s.get(id));
   if (!snap?.data) return false;
-  for (const [key, value] of Object.entries(snap.data)) {
+  // What the room got since then goes too (the Black Market opened, say), and the play clock stops where it was.
+  for (const key of Object.keys(roomData(snap.code))) if (!(key in snap.data)) localStorage.removeItem(key);
+  const data = pausedClock(snap);
+  for (const [key, value] of Object.entries(data)) {
     try { localStorage.setItem(key, value); } catch { return false; }
   }
   return true;

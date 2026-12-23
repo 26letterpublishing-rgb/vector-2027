@@ -185,7 +185,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .notes { flex: 1; background-image: repeating-linear-gradient(transparent 0 .3in, #c9c4cf .3in calc(.3in + 1px)); background-position: 0 .05in; }
   .foot { display: flex; justify-content: space-between; font-size: 7pt; color: #6b6670; border-top: 1px solid #bbb; padding-top: 4px; margin-top: auto; }
 
-  /* ---- Jason's print style (2026-11-28) ----
+  /* ---- Print style (2026-11-28) ----
      Soft grays instead of solid black bars, no pure-white data boxes, and
      slight gradients everywhere (like his other games' sheets). */
   .page { background: linear-gradient(180deg, #f3f3f1 0%, #e9e9e6 100%); color: #26262a; }
