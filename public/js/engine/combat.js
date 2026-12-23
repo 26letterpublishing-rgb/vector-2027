@@ -520,9 +520,10 @@ export class Combat {
       const unit = v.unit;
       if (unit.defeated) continue;
       const phase = this.effectivePhase(unit);
-      const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase, blast: v.share });
+      const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase, phaseMult: this.phaseDamage(null, unit, phase), blast: v.share });
       const attacker = this.unit(r.attackerId) || unit;
       const hit = this.dealDamage(attacker, unit, damage, { results: roll.results, raw, pf, critical: false, targetPhase: phase, label: `the ${def.name} blast, ${v.distance ? "1 hex away" : "same hex"}` });
+      if (hit?.nullified) continue; // it never touched them
       if (!unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker);
       if (!unit.defeated && hit?.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
@@ -545,6 +546,17 @@ export class Combat {
     if (m && m.id !== unit.mechId) return "a Mech fills that hex";
     if (this.inMech(unit) && this.state.units.some((u) => u.id !== unit.id && u.pos && sameHex(this.hexOf(u), hex))) return "someone is standing there";
     return null;
+  }
+
+  // Someone whose move ended on a hex they can't stand on (a Mech's, or anyone's for a Mech) steps to a free one next to it.
+  stepOff(unit) {
+    if (!unit?.pos || !this.hexBlockedFor(unit, this.hexOf(unit))) return null;
+    const here = this.hexOf(unit), free = this.freeNeighbor(unit, here);
+    if (!free) return null;
+    unit.pos = hexCenter(this.board, free);
+    this.layoutHex(here);
+    this.layoutHex(free);
+    return free;
   }
 
   // Begin Combat: worn Mechs come in with their pilots; a fighter standing
@@ -1131,6 +1143,7 @@ export class Combat {
       this.faceNearestEnemy(unit);
     }
     this.layoutHex(hex);
+    if (s.status !== "setup") this.stepOff(unit);
     if (s.status === "running") this.updateVictory();
     this.log(`${unit.character.name} joins the fight.`, { kind: "system", unitId: unit.id });
     this.emit({ type: "joined", unitId: unit.id });
@@ -1155,7 +1168,7 @@ export class Combat {
     this.dropGrenade(unit);
     // Out of the Mech they were piloting (it stays on the map, empty).
     const mech = unit.mechId && (s.mechs || []).find((m) => m.id === unit.mechId);
-    if (mech) mech.pilotId = null;
+    if (mech) { if (unit.pos) mech.pos = hexCenter(this.board, this.hexOf(unit)); mech.facing = unit.facing || 0; mech.pilotId = null; delete unit.character.mechArmor; }
     Object.assign(unit, { left: true, defeated: true, pos: null, action: null, hold: null, ready: false, awaitingResolution: false, finishedExecution: false, mechId: null });
     s.queue = s.queue.filter((id) => id !== unitId);
     // Attacks they were making, or rolls waiting on them, are dropped.
@@ -1527,6 +1540,7 @@ export class Combat {
   // Knock a character down (Tackle). `interrupt`: their action is cancelled too.
   knockProne(unit, { interrupt = false } = {}) {
     if (!unit || unit.defeated) return;
+    if (this.inMech(unit)) { if (interrupt && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit); return; } // Mechs can't go prone
     if (unit.action?.id === "move" && !interrupt && !this.inMech(unit)) this.stopMove(unit.id); // nobody keeps walking on the ground
     if (unit.carrying) this.dropBody(unit, `${unit.character.name} falls`);
     unit.prone = true;
@@ -1607,6 +1621,8 @@ export class Combat {
     if (f >= 1 && !d.landed) {
       d.landed = true;
       this.layoutHex(hexAt(this.board, d.to));
+      const off = this.stepOff(unit);
+      if (off) d.to = { ...unit.pos };
       this.log(`${unit.character.name}'s Mech lands from its dash.`, { kind: "move", unitId: unit.id });
     }
   }
@@ -1757,7 +1773,7 @@ export class Combat {
   // sameTurn: their turn isn't over (a Move, Kip-Up...), so what a new turn gives waits.
   toDecision(unit, atb, { sameTurn = false } = {}) {
     if (!sameTurn) unit.turnPaid = false;
-    if (this.state.practice && !isDummy(unit)) practiceRefill(unit.character, unit.practiceStart); // nothing is spent in practice
+    if (this.state.practice && !isDummy(unit)) { practiceRefill(unit.character, unit.practiceStart); this.dronesRefill(unit); } // nothing is spent in practice
     if (this.state.practice) for (const u of this.state.units) if (isDummy(u)) u.prone = false; // a tackled dummy is stood up again
     unit.phase = "decision";
     unit.action = null;
@@ -1960,7 +1976,7 @@ export class Combat {
     }
     // Carry Body and Loot: someone down on your hex.
     if (sameHexProne) {
-      const bodies = this.others(unitId).filter((u) => u.defeated && u.pos && !u.carriedBy && sameHex(here, this.hexOf(u)) && !u.bm?.erased && !this.untouchable(u));
+      const bodies = this.others(unitId).filter((u) => u.defeated && u.pos && !u.carriedBy && sameHex(here, this.hexOf(u)) && !u.bm?.erased && !this.untouchable(u) && !this.inMech(u));
       if (bodies.length) list.push({ id: "carry", label: "Carry Body", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, targets: bodies.map((u) => u.id) });
       const lootable = bodies.filter((u) => this.lootable(u).length);
       if (lootable.length) list.push({ id: "loot", label: "Loot", enabled: true, targets: lootable.map((u) => u.id) });
@@ -1972,7 +1988,7 @@ export class Combat {
     if (ownsAbility(unit.character, "ce:critical-mass")) list.push({ id: "critical-mass", label: "Critical Mass", enabled: true });
     // An empty Mech next to you: climb in (anyone can, Jason).
     const mechs = this.enterableMechs(unit);
-    if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
+    if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone && !unit.deployedUid, note: unit.prone ? "stand up first" : unit.deployedUid ? "pack up first" : undefined, mechs: mechs.map((m) => m.id) });
     list = this.droneActions(unit, list); // Drone Shepherd (engine/drones.js)
     list.push(...this.objectActions(unit)); // Hit Object (engine/objectcombat.js)
     list.push(...this.throwObjectActions(unit)); // Throw Object (engine/objectcombat.js)
@@ -2584,6 +2600,7 @@ export class Combat {
       const m = this.enterableMechs(unit).find((x) => !choice.mechId || x.id === choice.mechId);
       if (!m) return { ok: false, error: "There's no empty Mech next to you." };
       if (unit.prone) return { ok: false, error: "Stand Up first." };
+      if (unit.deployedUid) return { ok: false, error: "Pack Up first." };
       const timing = this.mechActionTiming(unit, "mech-enter");
       unit.action = { id: "mech-enter", mechId: m.id, timing: phaseSeconds(timing), detail: timing };
       unit.facing = headingDegrees(unit.pos, this.mechPos(m));
@@ -3046,6 +3063,7 @@ export class Combat {
     this.recordMomentum(unit);
     this.toDecision(unit, CONFIG.atbThreshold * (CONFIG.stopMoveDecisionPercent / 100), { sameTurn: true });
     this.layoutHex(this.hexOf(unit));
+    this.stepOff(unit);
     this.faceNearestEnemy(unit);
     return true;
   }
@@ -3103,6 +3121,7 @@ export class Combat {
     UN.bumpCheck(this, unit); // Unseen Movement: walking into a hidden character finds them
     this.recordMomentum(unit);
     this.layoutHex(hex);
+    this.stepOff(unit); // someone else got there first
     this.faceNearestEnemy(unit);
     // Rocket Feet lands into its 3 s Recovery.
     if (unit.action.rocketFeet) { this.enterPhase(unit, "recovery"); return; }
@@ -3207,7 +3226,8 @@ export class Combat {
 
   // ---------- attack resolution ----------
   // Unseen Movement: reach and sight when an attack lands are checked against where the attacker saw the target.
-  beginResolution(r) { return UN.asSeen(this, r.attackerId, () => this.beginResolutionSeen(r)); }
+  // Blasts and falling packages catch whoever is really there.
+  beginResolution(r) { return r.blast || r.strike ? this.beginResolutionSeen(r) : UN.asSeen(this, r.attackerId, () => this.beginResolutionSeen(r)); }
   beginResolutionSeen({ attackerId, targetId, batchId, blast, strike }) {
     if (strike) return ST.landStrike(this, strike, batchId); // Special Delivery, Kamikaze Drone (engine/strikes.js)
     // A rocket in flight reaching its hex: the explosion (no Dodge).
@@ -3294,6 +3314,15 @@ export class Combat {
       this.emit({ type: "pending", pending: this.state.pending });
       return true;
     }
+    // A cone, the Railgun's line and Suppressing Fire: one shot for everyone in it, paid (and its holes blown) once, even when the first of them is gone.
+    if (isGun && (a.group || a.suppress) && !a.paid) {
+      const g = this.gun(attacker, a.gunUid), aim = target?.pos ? target : a.burstTargets?.map((id) => this.unit(id)).find((u) => u?.pos);
+      if (g && g.mag > 0 && !g.item.jammed && !g.item.broken) {
+        a.paid = true;
+        g.item.mag = Math.max(0, g.mag - (a.suppress ? g.weapon.suppress.rounds : g.weapon.roundsPerShot || 1));
+        if (g.weapon.railLine && aim) this.railBreach(attacker, aim, g.weapon);
+      }
+    }
     if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
     let profile;
     if (a?.id === "minigun") {
@@ -3329,8 +3358,8 @@ export class Combat {
       const g = this.gun(attacker, a.gunUid);
       // The target may have moved out of sight while the shot was prepared.
       const sight = this.sightTo(attacker, target, g?.weapon);
-      if (!sight.clear && !(a.bank && this.bankShot(attacker, target, g?.weapon))) return finishMiss(`no line of sight to ${target.character.name} (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
-      if (!g || (g.mag <= 0 && !(a.sweep && (a.burstIndex || 0) > 0))) return finishMiss("the gun is empty"); // a Sweep is one battery shot for all of them
+      if (!sight.clear && !(a.bank && this.bankShot(attacker, target, g?.weapon))) return finishMiss(`no line of sight to ${target.character.name} (${sight.reason === "height" ? "high ground in the way" : sight.reason === "smoke" ? "smoke in the way" : "a wall in the way"})`);
+      if (!g || (g.mag <= 0 && !a.paid)) return finishMiss("the gun is empty"); // a Sweep is one battery shot for all of them
       if (g.item.jammed) return finishMiss(`the ${g.weapon.name} is jammed`);
       if (g.item.broken) return finishMiss(`the ${g.weapon.name} is broken`);
       const bmFake = BM.bmCounterfeit(this, attacker, g); // Black Market weapons: a counterfeit falls apart
@@ -3351,7 +3380,7 @@ export class Combat {
       // The shot is fired: one round leaves the magazine (three for a burst,
       // a Full Auto burst's own number).
       const burst = Boolean(a.burst && g.weapon.burst && g.mag >= g.weapon.burst.rounds);
-      const v = a.group ? { rounds: (a.burstIndex || 0) === 0 ? g.weapon.roundsPerShot || 1 : 0 } : a.suppress ? { rounds: (a.burstIndex || 0) === 0 ? g.weapon.suppress.rounds : 0 } : a.fan ? { rounds: 1 } : a.auto ? (g.weapon.auto && !g.weapon.volley ? g.weapon.auto : g.weapon.volley || g.weapon.auto) : null;
+      const v = a.group || a.suppress ? { rounds: 0 } : a.fan ? { rounds: 1 } : a.auto ? (g.weapon.auto && !g.weapon.volley ? g.weapon.auto : g.weapon.volley || g.weapon.auto) : null;
       const auto = Boolean(v);
       const both = Boolean(a.both && g.weapon.both && g.mag >= (g.weapon.both.count || 2));
       g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? g.weapon.both.count || 2 : g.weapon.roundsPerShot || 1));
@@ -3361,7 +3390,7 @@ export class Combat {
       // Gentleman's Duel: +3 against someone aiming or firing at you right now.
       if (g.weapon.duel && target.action?.id === "fire" && target.action.targetId === attacker.id && ["preparation", "execution"].includes(target.phase)) profile = { ...profile, modifier: profile.modifier + g.weapon.duel, mods: { ...profile.mods, DUEL: g.weapon.duel } };
       // Marker Spotter tag: allies of the tagger get +2.
-      if ((target.taggedUntil || 0) > this.state.time && target.taggedTeam === fightSide(attacker.character) && target.taggedBy !== attacker.id) profile = { ...profile, modifier: profile.modifier + 2, mods: { ...profile.mods, TAG: 2 } };
+      if ((target.taggedUntil || 0) > this.state.time && target.taggedTeam === fightSide(attacker.character) && target.taggedBy !== attacker.id && !(this.unit(target.taggedBy) && this.isEnemy(this.unit(target.taggedBy), attacker))) profile = { ...profile, modifier: profile.modifier + 2, mods: { ...profile.mods, TAG: 2 } };
       // No Dodge: the Briefcase SMG's first shot of a fight; the Phantom's
       // first shot at someone more than 10 hexes away.
       const firstAt = !(attacker.shotAt || []).includes(target.id);
@@ -3370,7 +3399,7 @@ export class Combat {
       (attacker.shotAt ||= []).push(target.id);
       if (auto && !a.group) profile = { ...profile, auto: true, burstNo: (a.burstIndex || 0) + 1, bursts: a.bursts };
       // The Railgun's first shot blows a hole in every wall along its line.
-      if (g.weapon.railLine && (a.burstIndex || 0) === 0) this.railBreach(attacker, target, g.weapon);
+      if (g.weapon.railLine && !a.paid) this.railBreach(attacker, target, g.weapon);
       if (luck === 6) profile = { ...profile, lucky: g.weapon.gamble.lucky };
       g.item.fired = fired == null ? null : fired + 1;
       if (g.weapon.finalRound && g.item.fired === g.weapon.magazine) {
@@ -3393,15 +3422,17 @@ export class Combat {
       profile = bmSlash.profile;
       // Uses per fight (Chainsaw fuel, Electro-Staff charges), a Rocket per swing (Rocket Hammer).
       const used = (attacker.used ||= {});
-      if (g.weapon.fuel && (a.burstIndex || 0) === 0) used[g.uid] = (used[g.uid] || 0) + 1;
-      if (g.weapon.charges && (a.burstIndex || 0) === 0) {
+      if (g.weapon.fuel && !a.paid) used[g.uid] = (used[g.uid] || 0) + 1;
+      if (g.weapon.charges && !a.paid) {
         used[g.uid] = (used[g.uid] || 0) + 1;
         if (used[g.uid] > g.weapon.charges) {
           profile = { ...profile, damageDice: [...g.weapon.flatDice], stun: undefined, electric: undefined };
           this.log(`The ${g.weapon.name} is out of charge: a plain stick now.`, { kind: "warn", unitId: attackerId });
         }
       }
-      if (g.weapon.ammoPerSwing && (a.burstIndex || 0) === 0) {
+      const payAmmo = g.weapon.ammoPerSwing && !a.paid;
+      a.paid = true; // once a swing, for the first of them it reaches
+      if (payAmmo) {
         const box = ammoItem(attacker.character, g.weapon.ammoPerSwing);
         if (box) { const spent = (attacker.character.ammoSpent ||= {}); spent[g.weapon.ammoPerSwing] = (spent[g.weapon.ammoPerSwing] || 0) + 1; } // the party's record pays for it after the fight
         if (box) { box.amount -= 1; if (box.amount <= 0) attacker.character.items = attacker.character.items.filter((i) => i !== box); }
@@ -4562,7 +4593,7 @@ export class Combat {
   }
   pickUpBody(unit, bodyId) {
     const body = this.unit(bodyId);
-    if (!body?.defeated || !body.pos || body.carriedBy || !sameHex(this.hexOf(unit), this.hexOf(body)) || unit.defeated) {
+    if (!body?.defeated || !body.pos || body.carriedBy || !sameHex(this.hexOf(unit), this.hexOf(body)) || unit.defeated || unit.prone || unit.detainedBy || unit.detaining) {
       this.log(`${unit.character.name} can't pick them up any more.`, { kind: "warn", unitId: unit.id });
       return;
     }
@@ -4596,6 +4627,7 @@ export class Combat {
   }
   lootBody(unit, bodyId) {
     const body = this.unit(bodyId);
+    if (body?.pos && !body.defeated) { this.log(`${unit.character.name} can't loot ${body.character.name}: they're back up.`, { kind: "warn", unitId: unit.id }); return; }
     if (!body?.pos || !sameHex(this.hexOf(unit), this.hexOf(body))) { this.log(`${unit.character.name} can't reach them any more.`, { kind: "warn", unitId: unit.id }); return; }
     const taken = [];
     for (const g of this.lootable(body)) {
@@ -5242,7 +5274,8 @@ export class Combat {
     let dy = unit.pos.y - from.y;
     let len = Math.hypot(dx, dy);
     if (len < 1e-6 && !attacker?.pos) { dx = 1; dy = 0; len = 1; } // whoever threw it has left the fight
-    if (len < 1e-6) { dx = from.x - attacker.pos.x; dy = from.y - attacker.pos.y; len = Math.hypot(dx, dy) || 1; }
+    if (len < 1e-6) { dx = from.x - attacker.pos.x; dy = from.y - attacker.pos.y; len = Math.hypot(dx, dy); }
+    if (len < 1e-6) { const way = this.rng() * Math.PI * 2; dx = Math.cos(way); dy = Math.sin(way); len = 1; } // at your own feet: any way
     const stride = SQRT3 * this.board.radius;
     const start = { ...unit.pos };
     const startHex = this.hexOf(unit);
@@ -5338,6 +5371,7 @@ export class Combat {
     const carrier = this.state.units.find((u) => u.carrying === unit.id);
     if (carrier) this.dropBody(carrier, `${unit.character.name} gets up`);
     unit.defeated = false;
+    unit.asleep = false;
     this.clearDeathSave(unit); // healed before the death save: no roll
     this.toDecision(unit, 0);
     this.log(`${unit.character.name} is back up!`, { kind: "action", unitId: unit.id });
@@ -5380,7 +5414,7 @@ export class Combat {
     const c = unit.character;
     if (c.deceased) return false;
     let name;
-    if (c.lazarus) { delete c.lazarus; name = "Lazarus"; }
+    if (c.lazarus) { noteGear(this, { kind: "lazarus", unitId: unit.id }); delete c.lazarus; name = "Lazarus"; }
     else if (c.lazarusFusion && !unit.fusionUsed) { unit.fusionUsed = true; name = "Lazarus Fusion"; }
     else return false;
     c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
@@ -5425,6 +5459,7 @@ export class Combat {
     if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is down`);
     this.dropGrenade(unit);
     unit.defeated = true;
+    unit.fire = null; // (or every burn they missed would land at once when they're back up)
     unit.phase = "defeated";
     // Their own attack of this same instant still lands (simultaneous): it stays the attack it was until then.
     if (!this.state.resolutions.some((r) => r.attackerId === unit.id)) unit.action = null;
@@ -5434,7 +5469,7 @@ export class Combat {
     this.state.queue = this.state.queue.filter((id) => id !== unit.id);
     this.log(`${unit.character.name} is down.`, { kind: "defeat", unitId: unit.id });
     this.emit({ type: "defeat", unitId: unit.id });
-    this.askDeathChoice(unit); // Death saves (engine/deathsave.js): the GM decides
+    if (!unit.asleep) this.askDeathChoice(unit); // Death saves (engine/deathsave.js): the GM decides
     this.updateVictory();
   }
 

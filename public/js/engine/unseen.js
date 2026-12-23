@@ -24,12 +24,16 @@ export const canGoUnseen = (unit) => Boolean(unit?.character && ownsAbility(unit
 export const isUnseen = (unit) => Boolean(unit?.unseen && unit.pos && !unit.defeated);
 
 // Run fn as `viewerId` sees the map: every other hidden character stands where they were last seen.
+const REAL = new WeakMap(); // where they really stand, while asSeen() has them on the old spot
+export const realPos = (unit) => REAL.get(unit) || unit.pos;
 export function asSeen(combat, viewerId, fn) {
   const swapped = [];
   for (const u of combat.state.units || []) {
     if (u.id === viewerId || !isUnseen(u)) continue;
     const seen = { ...u.unseen.pos };
-    swapped.push([u, u.pos, u.facing, seen]);
+    const first = !REAL.has(u);
+    if (first) REAL.set(u, u.pos);
+    swapped.push([u, u.pos, u.facing, seen, first]);
     u.pos = seen;
     u.facing = u.unseen.facing ?? u.facing;
   }
@@ -37,7 +41,8 @@ export function asSeen(combat, viewerId, fn) {
   try {
     return fn();
   } finally {
-    for (const [u, pos, facing, seen] of swapped) {
+    for (const [u, pos, facing, seen, first] of swapped) {
+      if (first) REAL.delete(u);
       if (u.pos !== seen) continue; // something really moved them meanwhile: keep that
       u.pos = pos;
       u.facing = facing;
@@ -92,6 +97,7 @@ export function reveal(combat, unit, why = "action") {
   const from = unit.unseen.pos;
   unit.unseen = null;
   if (!unit.pos) return false;
+  if (REAL.has(unit)) unit.pos = { ...REAL.get(unit) }; // found while someone else is choosing or attacking
   const moved = Math.hypot(from.x - unit.pos.x, from.y - unit.pos.y) > 1;
   if (moved) combat.log((WHY[why] || WHY.action)(unit.character.name), { kind: "action", unitId: unit.id });
   combat.emit({ type: "unseen-reveal", unitId: unit.id, from: { ...from }, to: { ...unit.pos }, why, moved });
@@ -101,10 +107,13 @@ export const revealById = (combat, id, why) => reveal(combat, combat.unit(id), w
 
 // An attack on their old spot hit: nobody there. No damage, but now everyone knows where they really are.
 export function hitOldSpot(combat, attacker, target) {
-  combat.log(`${attacker.character.name} hits where ${target.character.name} was... nobody there. No damage.`, { kind: "miss", unitId: attacker.id });
-  reveal(combat, target, "hit");
+  missOldSpot(combat, attacker, target);
   combat.afterAttack(attacker);
   return true;
+}
+export function missOldSpot(combat, attacker, target) {
+  combat.log(`${attacker.character.name} hits where ${target.character.name} was... nobody there. No damage.`, { kind: "miss", unitId: attacker.id });
+  reveal(combat, target, "hit");
 }
 
 // Someone else stopped on a hidden character's real hex: they bump into them.

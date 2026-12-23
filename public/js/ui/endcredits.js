@@ -159,6 +159,7 @@ function typeLine(el, text, ms = 70) {
 
 // data: { room, cast: [{ character, player, id?, score? }], npcs: [names], record: { playTime, milestones, from, to } }
 // Resolves when it ends or is skipped. startAt (s): jump into the timeline (the preview's buttons).
+let playing = null; // ends the credits on screen now
 export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {} } = {}) {
   addStyle();
   const T = { ...END_CREDITS, ...timing };
@@ -194,6 +195,8 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
     <div class="ec-end"><div class="ec-logobox">${LOGO_SVG}</div><div class="ec-tagline"></div></div>
     <div class="ec-flash"></div>
     <button type="button" class="ec-skip">SKIP ▸</button>`;
+  playing?.(); // rolled again: the first ones end
+  playing = () => finish();
   document.body.append(el);
 
   const roll = el.querySelector(".ec-roll");

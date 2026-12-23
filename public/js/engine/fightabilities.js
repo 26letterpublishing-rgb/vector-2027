@@ -87,6 +87,7 @@ export function fightAbilityOptions(combat, unitId) {
       const c = unit.character;
       const looks = combat.state.units.filter((u) => u.id !== unit.id && u.character.sprite && u.character.sprite !== c.sprite);
       targets = [...(c.trueSprite ? [{ id: unit.id, name: "Yourself" }] : []), ...looks.map((u) => ({ id: u.id, name: u.character.name }))];
+      if (!targets.length) note = "no one here looks different";
     }
     if (a.id === "sh:talk-them-through") { targets = allies(); if (combat.poiseLeft(unit) < 1) note = "no Poise left"; else if (!targets.length) note = "no ally in the fight"; }
     if (!used && a.id === "sh:talk-them-through:refill") {
@@ -105,7 +106,7 @@ export function fightAbilityOptions(combat, unitId) {
 export function useFightAbility(combat, unitId, id, { targetId = null, sprite = null } = {}) {
   const option = fightAbilityOptions(combat, unitId).find((a) => a.id === id);
   if (!option) return { ok: false, error: "You don't have that Ability." };
-  if (!option.enabled) return { ok: false, error: `${option.label}: ${option.note}.` };
+  if (!option.enabled && !(id === "race:shapeshift" && sprite)) return { ok: false, error: `${option.label}: ${option.note}.` };
   const unit = combat.unit(unitId);
   const name = unit.character.name;
   if (TRICK_IDS.includes(id)) return useTrick(combat, unit, option, targetId); // engine/fighttricks.js
@@ -140,9 +141,11 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     const mine = unit.pos, theirs = other.pos;
     if (unit.action?.id === "move") combat.stopMove(unit.id);
     if (other.action?.id === "move") combat.stopMove(other.id);
+    for (const u of combat.state.units) if (u.action?.id === "ds-lift" && [unit.id, other.id].includes(u.action.liftId)) u.action.liftId = null; // the Drone lifts nobody
     for (const u of [unit, other]) if (u.detaining || u.detainedBy) combat.endDetain(u, `${u.character.name} was never there`);
     unit.pos = { ...theirs };
     other.pos = { ...mine };
+    if (other.action?.dash) Object.assign(other.action.dash, { from: { ...other.pos }, to: { ...other.pos }, landed: true });
     combat.layoutHex(combat.hexOf(unit));
     combat.layoutHex(combat.hexOf(other));
     combat.log(`${name}: Mandela Teleport! ${name} and ${other.character.name} have always been standing where the other was.`, { kind: "action", unitId });

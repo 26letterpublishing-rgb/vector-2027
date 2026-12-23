@@ -77,6 +77,8 @@ export function openCartMart(adapter) {
   const who = adapter.character()?.name || "";
   app = { layer, adapter, birthday, banner: birthday ? { title: `Happy Birthday${who ? `, ${who}` : ""}!`, text: `${Math.round(BIRTHDAY_DISCOUNT * 100)}% off everything today. We've known it was coming for years. 🎂`, index: -1, birthday: true } : pickBanner(), cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrders: [], survey: {}, confirmCancel: false };
   loadCart();
+  app.placing = onItsWay();
+  if (app.placing) setTimeout(() => { if (app?.layer === layer && app.placing && !onItsWay()) { app.placing = false; render(); } }, 8100);
   render();
   const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Removed from Prime since last time (or left mid-form): the goodbye comes first.
@@ -86,6 +88,9 @@ export function openCartMart(adapter) {
   layer.addEventListener("input", onInput);
 }
 
+// A checkout on its way: closing Cart Mart (or opening it again) meanwhile must not leave the cart full to buy twice.
+let sent = null;
+const onItsWay = () => Boolean(sent && sent.key === cartKey() && Date.now() - sent.at < 8000);
 export function closeCartMart() {
   if (!app) return;
   clearInterval(app.timer);
@@ -100,6 +105,7 @@ export const cartMartOpen = () => Boolean(app);
 // The GM's computer booked the order.
 // orders: the packages of one checkout (an array), or a single order.
 export function cartMartOrderPlaced(orders) {
+  if (sent) { try { localStorage.removeItem(sent.key); } catch { /* storage blocked */ } sent = null; }
   if (!app) return;
   app.placing = false;
   app.cart.clear();
@@ -121,6 +127,7 @@ export function cartMartPrimeDone(action) {
 }
 
 export function cartMartError(text) {
+  sent = null;
   if (!app) return false;
   app.placing = false;
   app.error = text;
@@ -128,7 +135,17 @@ export function cartMartError(text) {
   return true; // shown (Cart Mart is open)
 }
 
-export function cartMartRefresh() { if (app && app.view !== "splash") render(); }
+export function cartMartRefresh() {
+  if (!app || app.view === "splash") return;
+  // What they're typing keeps the keyboard and the cursor.
+  const box = document.activeElement, typing = app.layer.contains(box) && box.matches("input, textarea") ? [...app.layer.querySelectorAll("input, textarea")].indexOf(box) : -1;
+  const from = typing >= 0 ? box.selectionStart : null, to = typing >= 0 ? box.selectionEnd : null;
+  render();
+  if (typing < 0) return;
+  const now = app.layer.querySelectorAll("input, textarea")[typing];
+  now?.focus({ preventScroll: true });
+  try { if (from != null) now?.setSelectionRange(from, to); } catch { /* not a text box */ }
+}
 
 // The cart: "id|colour" → quantity. picks: the colour chosen on each card.
 // The cart's total (with a birthday discount), shown beside the Karma (Jason, 2026-12-04).
@@ -578,6 +595,7 @@ function onClick(event) {
   if (what === "checkout") {
     if (app.placing || !app.cart.size) return;
     app.placing = true;
+    sent = { key: cartKey(), at: Date.now() };
     render();
     app.adapter.checkout(cartLines());
   }

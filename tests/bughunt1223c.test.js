@@ -203,3 +203,65 @@ test("Permanently Kill breaks a chain step once, not again when they make a new 
   h.forgetBusiness("p1", h.characters.p1);
   assert.deepEqual(broken, ["chain-broken"]);
 });
+
+// Several enemies in a column below "a"; a fires a gun that hits everyone in its cone.
+function crowd(gun, hexes = [[4, 2], [4, 3], [4, 4]]) {
+  const cb = new Combat({ board: createBoard({ cols: 12, rows: 8 }), fighters: [fighter("a", { rating: 16, setup: (c) => buy(c, gun) }), ...hexes.map((h, i) => fighter("n" + (i + 1), { team: "npc", rating: 1 }))], rng: () => 0.5, carryOver: true });
+  cb.session = 1;
+  cb.place("a", { col: 4, row: 1 }); hexes.forEach(([col, row], i) => cb.place("n" + (i + 1), { col, row }));
+  assert.ok(cb.begin());
+  return cb;
+}
+const hurt = (cb, id) => cb.unit(id).character.hp.stability + cb.unit(id).character.hp.core < 20;
+function fireAll(cb, before) {
+  assert.ok(turn(cb, "a"));
+  const g = cb.guns(cb.unit("a"))[0];
+  const r = cb.choose("a", { id: "fire", gunUid: g.uid, targetId: "n1" });
+  assert.ok(r.ok, r.error);
+  before?.();
+  for (let i = 0; i < 600; i += 1) {
+    const p = cb.state.pending;
+    if (p?.type === "resolution") resolve(cb, 99); else if (p?.type === "decision") { if (p.unitId === "a") break; cb.hold(p.unitId); }
+    cb.advance(0.05);
+  }
+  return g.item.mag;
+}
+
+test("the Punt Gun's one round hits everyone in the cone", () => {
+  const cb = crowd("punt-gun");
+  assert.equal(fireAll(cb), 0);
+  assert.deepEqual(["n1", "n2", "n3"].map((id) => hurt(cb, id)), [true, true, true]);
+});
+
+test("it's paid for even when the first target is already gone", () => {
+  const cb = crowd("punt-gun");
+  assert.equal(fireAll(cb, () => { const u = cb.unit("n1"); u.character.hp = { stability: 0, core: 0 }; cb.defeat(u); cb.state.deathChoices = []; }), 0);
+  assert.equal(hurt(cb, "n2"), true);
+});
+
+test("asleep is not dying: no question for the GM; back up, a real death asks again", () => {
+  const cb = fight({}, {});
+  const u = cb.unit("a");
+  u.asleep = true; cb.defeat(u);
+  assert.deepEqual(cb.state.deathChoices || [], []);
+  cb.revive(u);
+  assert.equal(u.asleep, false);
+});
+
+test("fire goes out when you go down", () => {
+  const cb = fight({}, {});
+  const u = cb.unit("b");
+  cb.setOnFire(u, 6, "a"); cb.defeat(u);
+  assert.equal(u.fire, null);
+});
+
+test("Permanently Kill: a claimed chain step is asked about too, and the task fades", () => {
+  const h = host({ p1: pc() });
+  h.characters.p1.netTasks = [{ id: "t1", status: "claimed", chain: { id: "ch", step: 0 } }];
+  h.net.chains = { ch: { open: true, idx: 0 } };
+  const broken = [];
+  h.netEvent = (e) => broken.push(e.type);
+  h.killForever("p1");
+  assert.deepEqual(broken, ["chain-broken"]);
+  assert.ok(h.characters.p1.netTasks[0]?.goneAt > 0);
+});

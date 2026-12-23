@@ -2,7 +2,7 @@
 // an item used. Each one is written down (combat.gearLog, in order) and sent out as a "gear" event, so
 //   - the party roster records it at once (main.js; items used go through fight/useitem.js), and
 //   - Reset Combat can put every bit of it back, on the fighters and in the roster.
-// Entries: { kind: "grenade", unitId, grenade, item }, { kind: "move", uid, from, to, slot, item }, { kind: "use", unitId, use, cost }.
+// Entries: { kind: "grenade", unitId, grenade, item }, { kind: "move", uid, from, to, slot, item }, { kind: "use", unitId, use, cost }, { kind: "lazarus", unitId }.
 import { undoUse } from "./itemuse.js";
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -61,6 +61,9 @@ export function undoGear(charOf, log, { vitals = true } = {}) {
       if (!from) continue;
       addItem(from, now || entry.item);
       if (entry.slot && !from.worn?.[entry.slot]) (from.worn ||= {})[entry.slot] = entry.uid;
+    } else if (entry.kind === "lazarus") {
+      const c = charOf(entry.unitId);
+      if (c) c.lazarus = true;
     } else if (entry.kind === "use") {
       const c = charOf(entry.unitId);
       if (!c) continue;

@@ -235,11 +235,11 @@ export function bmShotProfile(cb, attacker, target, g, a, profile) {
   // Rounds this shot used (g.mag is the magazine before it).
   let used = Math.max(0, g.mag - (g.item.mag ?? g.mag));
   // A Sweep is one battery shot for every target in it.
-  if (a.sweep && (a.burstIndex || 0) > 0) { g.item.mag = (g.item.mag || 0) + used; used = 0; }
+  if (a.sweep && a.paid) { g.item.mag = (g.item.mag || 0) + used; used = 0; }
   let ampRound = false;
   const loaded = Math.max(0, Math.min(g.item.ampRounds || 0, g.mag));
   if (used > 0 && loaded > 0) { ampRound = true; g.item.ampRounds = Math.max(0, loaded - used); }
-  if (a.sweep) { if ((a.burstIndex || 0) === 0) a.sweepAmp = ampRound; else ampRound = Boolean(a.sweepAmp); }
+  if (a.sweep) { if (!a.paid) a.sweepAmp = ampRound; else ampRound = Boolean(a.sweepAmp); a.paid = true; }
   let pf = { ...profile, ...shotAmp(attacker.character, w, ampRound) };
   if (!w.blackMarket) return { profile: pf };
   const distance = hexDistance(cb.hexOf(attacker), cb.hexOf(target));

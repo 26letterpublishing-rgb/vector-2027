@@ -16,6 +16,8 @@ import { damageSum } from "./dice.js";
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { ownsAbility } from "./abilities.js";
 import * as BM from "./bmweapons.js"; // Black Market weapons
+import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket
+import { isUnseen, missOldSpot } from "./unseen.js";
 
 // Throw Object (Jason, 2026-12-21): stand on a Chair, Crate or Propane Tank and throw it at a nearby hex.
 // Everyone on that hex takes the damage and can't Dodge (no To-Hit roll). A Chair or Crate is gone after it's
@@ -52,7 +54,7 @@ export const objectMethods = {
     const reach = w.mode === "melee" ? w.g.weapon.reach || 1 : 1;
     return (this.state.objects || []).filter((o) => breakable(o) && !o.primed && objectHexes(o).some((h) => {
       const c = hexCenter(this.board, h);
-      if (w.mode === "gun") return lineOfSight(this.board, unit.pos, c, opened).clear;
+      if (w.mode === "gun") return this.sightTo(unit, { pos: c }, w.g.weapon).clear; // smoke, and guns that shoot through walls
       return hexDistance(here, h) <= reach && levelGapOk(this.board, here, h) && punchClear(this.board, unit.pos, c, opened);
     })).map((o) => o.id);
   },
@@ -139,11 +141,12 @@ export const objectMethods = {
     const pf = { kind: "thrown-object", name: def.name, weapon: null, damageDice: results.map(() => k.sides), damageAttr: null };
     for (const u of hit) {
       if (u.defeated) continue;
+      if (isUnseen(u)) { missOldSpot(this, attacker, u); continue; }
       const phase = this.effectivePhase(u);
-      const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase });
-      this.dealDamage(attacker, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: `the thrown ${def.name}` });
+      const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase, phaseMult: this.phaseDamage(null, u, phase) });
+      const dealt = this.dealDamage(attacker, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: `the thrown ${def.name}` });
       // Always interrupts, even when armor takes all of it, and no Poise can stop it (Jason: "If you're hit with a chair, your action is always interrupted!").
-      if (!u.defeated && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) this.interrupt(u);
+      if (!dealt?.nullified && !u.defeated && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) this.interrupt(u);
     }
     this.afterAttack(attacker, { advance: false });
     return false;
@@ -202,10 +205,11 @@ export const objectMethods = {
       if (fake) return finishMiss(fake);
       if (!g.drawn) this.drawGun(attacker, g.uid);
       g.item.mag = Math.max(0, g.mag - (g.weapon.roundsPerShot || 1));
-      profile = this.gunProfile(attacker.character, g.weapon, { distance, high, shooterProne: Boolean(attacker.prone) });
+      profile = BM.bmPlainShot(attacker, g, this.gunProfile(attacker.character, g.weapon, { distance, high, shooterProne: Boolean(attacker.prone) }));
       this.emit({ type: "shot", attackerId: attacker.id, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, from: { ...attacker.pos }, to: center });
     } else if (w.mode === "melee") profile = this.meleeProfile(attacker.character, w.g.weapon, { high, distance });
     else profile = this.punchProfile(attacker.character, high);
+    if (w.g?.item.aftermarket) profile = AF.withAftermarket(profile, w.g.item.aftermarket);
     profile = { ...profile, targetNumber: OBJECT_TO_HIT, objectName: def.name };
     if (attacker.pos) attacker.facing = headingDegrees(attacker.pos, center);
     this.state.pending = {
@@ -239,7 +243,8 @@ export const objectMethods = {
     }
     const results = (pf.damageDice || []).map((s) => 1 + Math.floor(this.rng() * s));
     const raw = damageSum(results);
-    const damage = CT.withChaos(this, computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: outcome.critical, critExtra: pf.critExtra || 1, targetPhase: null, halve: Boolean(pf.burst) && !pf.mech, joker: ownsAbility(A, "joker") }), pf.called ? null : attacker); // Vector, Chaos Engineer
+    // The same damage as against a person: Amp, Redline, Aftermarket, Killing Edge... (nobody there to Mark, or to be in a phase).
+    const damage = CT.withChaos(this, this.attackDamage(A, { ...p, targetId: null, targetPhase: null }, raw), pf.called ? null : attacker);
     this.log(`${A.name} To-Hit ${total} vs ${need}: ${outcome.critical ? "CRITICAL HIT" : "hits"} the ${name} for ${damage.applied} (${results.join(" + ")} = ${raw}).`, { kind: outcome.critical ? "crit" : "hit", unitId: attacker.id });
     this.hitMapObject(o.id, damage.applied, { byId: attacker.id });
     this.afterAttack(attacker);

@@ -1120,7 +1120,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     }));
     // Black Market drops.
     root.querySelectorAll("[data-drop-outcome]").forEach((sel) => sel.addEventListener("change", () => { h.bmSetOutcome(sel.dataset.dropOutcome, sel.value); say("Changed."); }));
-    root.querySelectorAll("[data-use-undo]").forEach((b) => b.addEventListener("click", () => say(h.undoItemUse(b.dataset.useUndo) ? "Undone: they have it back." : "Already undone.")));
+    root.querySelectorAll("[data-use-undo]").forEach((b) => b.addEventListener("click", () => say(h.undoItemUse(b.dataset.useUndo) ? "Undone: they have it back." : "That can't be undone any more.")));
     root.querySelectorAll("[data-drop-send]").forEach((b) => b.addEventListener("click", () => {
       const form = b.closest("[data-drop-form]");
       const v = (k) => form.querySelector(`[data-drop="${k}"]`).value;

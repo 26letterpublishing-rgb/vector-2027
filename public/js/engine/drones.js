@@ -22,6 +22,7 @@ import { CONFIG } from "./config.js";
 import { autoCheck } from "./autocheck.js";
 import * as BM from "./bmweapons.js"; // Black Market weapons
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket
+import { realPos } from "./unseen.js";
 
 const EPS = 1e-9;
 const spec = (base, attribute, skill) => ({ base, attribute, skill });
@@ -249,6 +250,10 @@ export const droneMethods = {
     this.emit({ type: "drones-setting", unitId: unit.id, setting });
   },
 
+  // Practice: a Drone it cost is back after the action.
+  dronesRefill(unit) {
+    for (const d of this.state.drones?.[unit.id]?.flock || []) if (!["waiting", "air", "diving"].includes(d.status)) Object.assign(d, { status: "air", shield: true, nextShot: null });
+  },
   // Someone who joins mid-fight: what they came with.
   dronesJoin(unit) {
     const c = unit.character;
@@ -623,6 +628,7 @@ export const droneMethods = {
         who.pos = { ...a.to };
         this.layoutHex(fromHex);
         this.layoutHex(a.destHex);
+        this.stepOff(who);
         this.faceNearestEnemy(who);
         this.log(`${name}'s cargo Drone sets ${who === attacker ? "them" : who.character.name} down on hex ${a.destHex.col + 1},${a.destHex.row + 1}.`, { kind: "move", unitId: attacker.id });
         this.emit({ type: "drone-lift-end", ownerId: attacker.id, liftId: who.id });
@@ -656,7 +662,7 @@ export const droneMethods = {
     if (a.id === "ds-emp") {
       f.used.emp = true;
       const E = DRONE_RULES.emp;
-      const hit = s.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(attacker, u) && hexDistance(this.hexOf(u), hex) <= E.radius);
+      const hit = s.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(attacker, u) && hexDistance(hexAt(this.board, realPos(u)), hex) <= E.radius);
       this.emit({ type: "drone-emp", ownerId: attacker.id, n: d.n, hex, at, ids: hit.map((u) => u.id) });
       this.log(`${name}: EMP BURST over hex ${hex.col + 1},${hex.row + 1}!${hit.length ? "" : " No enemies were close enough."}`, { kind: "crit", unitId: attacker.id });
       for (const u of hit) {

@@ -11,7 +11,7 @@ import { audioPrefs } from "./audioprefs.js";
 import { showNetResult } from "./netachievement.js";
 import { showGmGift } from "./giftcards.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, coreInfo, exertionMax, rollingDice } from "../engine/rules.js";
-import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { milestoneXp, coinFlipsLeft, useCoinFlip, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { showAttributeAward } from "./attraward.js";
 import { unlockedAttributes } from "../engine/attrawards.js";
@@ -756,6 +756,9 @@ const ask = ({ kicker, title, text = "", color = "#4ade80", buttons }) => new Pr
     <div class="confirm-actions">${buttons.map((b, i) => `<button class="menu-btn${b.primary ? " primary" : ""}" data-i="${i}" type="button">${escapeHtml(b.label)}</button>`).join("")}</div></div>`, { onClose: () => resolve(undefined) });
   layer.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { resolve(buttons[Number(b.dataset.i)].value); close(); }));
 });
+// A GM check's dice are on the screen: a fight roll waits for them (each new throw stops the one before it).
+let checkTurn = null;
+export const checkRolling = () => Boolean(checkTurn && !checkTurn.done && checkTurn.step === "rolling");
 const extraUsed = new Set(); // extra dice (#76) already spent here: an older copy of the sheet can still show one
 export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = () => false }) {
   // Result text after a check the GM sent with a target number (players' settings decide).
@@ -965,6 +968,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       }
       const t = coinTotal(c, check.dc, heads);
       turn.done = true;
+      useCoinFlip(getCharacter() || c, session); // counted here too: the GM's computer may be a while
       lobby.sendCheckResult(check.id, null, null, t, { coin: heads ? "heads" : "tails" });
       showNotice(`${title}: ${heads ? "Heads" : "Tails"}`, verdictText(t, check.dc, check.secret) || "Sent to the GM", heads ? "#4ade80" : "#ff3fa4", c.name);
     };
@@ -999,9 +1003,12 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
   const tick = () => {
     if (turn && !turn.done) {
       const mine = String(promptKey() || "").startsWith(`check:${turn.check.id}`);
+      // Its dice were cut off (the screen is gone and nothing came in): ask again.
+      turn.gone = turn.step === "rolling" && ($("diceRollShell")?.hidden ?? true) ? (turn.gone || 0) + 1 : 0;
+      if (turn.gone >= 5) turn.step = "window";
       if (turn.step === "window" && !mine && !screenTaken()) openCheck(turn.check, turn);
     } else if (!line.length) { turn = null; ticking = false; return; }
-    else if (!screenTaken()) { turn = { check: line.shift() }; openCheck(turn.check, turn); }
+    else if (!screenTaken()) { turn = checkTurn = { check: line.shift() }; openCheck(turn.check, turn); }
     setTimeout(tick, 300);
   };
   return {

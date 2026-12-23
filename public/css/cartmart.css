@@ -7,6 +7,8 @@
   background: var(--cm-bg); color: var(--cm-ink); font-family: "Segoe UI", Arial, Helvetica, sans-serif;
   animation: cmAppIn .32s cubic-bezier(.2, .9, .3, 1.1) both;
 }
+/* Notices and questions show over it, as over the Black Market. */
+body:has(> .cm-app:not(.closing)) .modal-layer { z-index: 190; }
 .cm-app.closing { animation: cmAppOut .25s ease-in both; }
 @keyframes cmAppIn { from { transform: translateY(6%) scale(.96); opacity: 0; border-radius: 28px; } to { transform: none; opacity: 1; } }
 @keyframes cmAppOut { to { transform: translateY(8%) scale(.95); opacity: 0; } }

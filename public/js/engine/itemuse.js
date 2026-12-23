@@ -277,11 +277,11 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
     if ((item.amount || 1) > 1) item.amount -= 1;
     else user.items.splice(index, 1);
   }
-  const use = { playerId: userId, key: useKey(item), item: taken, before, charge: item.charges != null, single: item.charges == null && rule.single !== false };
+  const use = { playerId: userId, made: Object.fromEntries(ids.map((pid) => [pid, party[pid].created || null])), key: useKey(item), item: taken, before, charge: item.charges != null, single: item.charges == null && rule.single !== false };
   if (item.fake) {
     // A fake does nothing. Even a reusable fake is useless from now on.
     if (rule.single === false && item.charges == null) user.items.splice(user.items.indexOf(item), 1);
-    return { ok: true, rule, item: taken, counterfeit: true, text: `${item.name} was counterfeit: nothing happened.`, use: { ...use, single: true } };
+    return { ok: true, rule, item: taken, counterfeit: true, text: `${item.name} was counterfeit: nothing happened.`, use: { ...use, single: true, after: before } }; // (nothing to put back but the item)
   }
   const ctx = { user, target: who, choice, session, rng, fight };
   let text = rule.apply ? rule.apply(ctx) : rule.effect(ctx);
@@ -303,9 +303,10 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
 // The GM undoes a use: the item comes back and the numbers go back.
 export function undoUse(party, use) {
   const user = party?.[use?.playerId];
-  if (!user || use.undone) return false;
+  const other = (pid) => Boolean(use.made?.[pid] && party[pid].created && party[pid].created !== use.made[pid]); // a new character since then
+  if (!user || use.undone || other(use.playerId)) return false;
   for (const [pid, s] of Object.entries(use.before || {})) {
-    if (!party[pid]) continue;
+    if (!party[pid] || other(pid)) continue;
     if (use.after?.[pid]) putBack(party[pid], s, use.after[pid]); else restore(party[pid], s); // uses from before 2026-12-23 have no "after"
   }
   const items = (user.items ||= []);

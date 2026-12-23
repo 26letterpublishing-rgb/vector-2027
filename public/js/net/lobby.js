@@ -42,7 +42,7 @@ const netKey = (code) => `vector.netroom.${code}`;
 const checksKey = (code) => `vector.checks.${code}`; // checks sent out, and the last results
 const CHECKS_KEPT = 30, CHECK_WAITS = 12 * 3600e3; // *a check nobody rolled is forgotten after 12 hours
 const loreRoomKey = (code) => `vector.lore.${code}`; // Lore Videos
-import { cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
+import { NET_RULES, cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
 import { inboxEntry, cleanInbox, addToInbox, stillWaiting, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { aftermarketRolls } from "../engine/aftermarket.js"; // Black Courier: Aftermarket (the whole party's purchases)
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
@@ -1648,7 +1648,7 @@ export class LobbyHost {
     if (!c || c.deceased) return;
     this.inTheFight(playerId, "kill");
     c.deceased = true;
-    for (const t of c.netTasks || []) if (t.status === "open") { this.chainLost(playerId, t, "gone"); t.status = "expired"; } // (reported once: not again when they make a new character)
+    for (const t of c.netTasks || []) if (["open", "claimed", "waiting"].includes(t.status)) { this.chainLost(playerId, t, "gone"); t.status = "expired"; t.goneAt = this.clockNow + NET_RULES.fadeMs; } // (reported once: not again when they make a new character)
     this.save(); this.broadcast(); this.onChange();
   }
 

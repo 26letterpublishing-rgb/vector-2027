@@ -541,6 +541,7 @@ export function renderInbox() {
   const box = $("inboxMessages");
   if (box) {
     // What they're writing stays through a redraw, keyboard and all.
+    const before = box.querySelector(".inbox-thread"), up = before && before.scrollHeight - before.scrollTop - before.clientHeight > 24 ? before.scrollTop : null; // reading older ones: stay there
     const was = box.querySelector("textarea"), typed = was && { value: was.value, disabled: was.disabled, focus: document.activeElement === was, from: was.selectionStart, to: was.selectionEnd };
     box.innerHTML = room ? `<div class="inbox-head">Messages with the GM</div>
       <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : m.from === "network" ? "The Network" : "GM"}</small>${escapeHtml(m.text)}${m.file ? `<div>${fileChipHTML(room, m.file)}</div>` : ""}</div>`).join("") : `<small>No messages yet.</small>`}</div>
@@ -564,7 +565,7 @@ export function renderInbox() {
       openBoard({ code: room, file: { id: b.dataset.openBoard, name: b.dataset.boardName }, color: lobbyClient?.character?.color || "#4ade80", auth: { player: lobbyClient.playerId } });
     }));
     const thread = box.querySelector(".inbox-thread");
-    if (thread) thread.scrollTop = thread.scrollHeight;
+    if (thread) thread.scrollTop = up ?? thread.scrollHeight;
   }
   const body = $("inboxBody");
   if (!body) return;

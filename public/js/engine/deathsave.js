@@ -189,6 +189,7 @@ export const deathSaveMethods = {
   // Healed (revive): no death save.
   clearDeathSave(unit) {
     unit.deathSave = null;
+    for (const u of this.state.units) if (u.firstAid?.targetId === unit.id) delete u.firstAid; // (it would wait for the next time they go down)
     if (this.state.deathChoices) this.state.deathChoices = this.state.deathChoices.filter((id) => id !== unit.id);
   },
 };

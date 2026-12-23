@@ -84,15 +84,15 @@ export function courierFightOptions(combat, unit) {
   const c = unit.character;
   const out = [];
   if (ownsAbility(c, HOT_DELIVERY)) {
-    const list = hotItems(c, stockOf(combat));
+    const all = hotItems(c, stockOf(combat)), list = all.filter((i) => i.price <= (c.karma || 0)); // what they can pay for
     const flying = (combat.state.courierDrops || []).filter((d) => d.unitId === unit.id).length;
-    const note = !list.length ? "nothing to order" : (c.karma || 0) < Math.min(...list.map((i) => i.price)) ? "not enough Karma" : null;
+    const note = !all.length ? "nothing to order" : !list.length ? "not enough Karma" : null;
     out.push({ id: HOT_DELIVERY, label: "Hot Delivery", text: `order a Cart Mart item: a drone drops it on your hex${flying ? ` (${flying} on the way)` : ""}`, target: true, repeat: true,
       enabled: !note, ...(note ? { note } : {}), targets: list.map((i) => ({ id: i.id, name: `${i.name} · ${i.price} Karma · ${i.seconds} s` })) });
   }
   if (ownsAbility(c, CARE_PACKAGE)) {
     const used = Boolean(unit.used?.[CARE_PACKAGE]);
-    const list = used ? [] : careChoices(c, stockOf(combat));
+    const list = used ? [] : careChoices(c, stockOf(combat)).filter((x) => x.price == null || x.price <= (c.karma || 0));
     const note = used ? "used this fight" : !list.length ? "nothing to drop" : null;
     out.push({ id: CARE_PACKAGE, label: "Care Package", text: "a drone drops it on your hex at once", target: true,
       enabled: !note, ...(note ? { note } : {}), ...(used ? {} : { targets: list.map((x) => ({ id: x.key, name: x.name })) }) });

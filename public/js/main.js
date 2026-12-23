@@ -80,7 +80,7 @@ import { courierEvent } from "./fight/courier.js";
 import { shapeshiftEvent } from "./fight/shapeshift.js";
 import * as DT from "./engine/dicetricks.js"; // Dice tricks: Weighted Dice, Probability Bend, Lucky Glitch, Second Guess, Inverted Outcome
 import { cleanTrick, trickIntent, ownTricks, ownTrick } from "./fight/dicetricks.js";
-import { createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
+import { checkRolling, createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
 import { openWrestlePrompt, openAttackPrompt, openFirePrompt, openLaserPrompt, openMinigunPrompt, openRocketPrompt, openSlashPrompt, openTacklePrompt, openThrowPrompt, setCustomStrikes } from "./fight/actionwindows.js";
@@ -770,6 +770,7 @@ export function maybeStartRoll() {
     app.rolling = false; app.physicalRoll = null; app.rolledKey = null;
   }
   if (!app.rolling) app.manualKey = null;
+  if (checkRolling()) return; // the GM's check finishes first
   if (app.rolling || app.revealHold || combat.state.paused || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
   const spec = combat.rollSpec();
   if (!spec) return;
