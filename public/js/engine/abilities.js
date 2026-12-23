@@ -232,93 +232,93 @@ SKILL_ABILITIES.counterattack = {
 // rules.js, numbers in config.js MINI_RULES).
 SKILL_ABILITIES["committed"] = {
   title: "Committed", attr: "REA", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "You no longer get −2 Defense during Execution.",
 };
 SKILL_ABILITIES["quick-recovery"] = {
   title: "Quick Recovery", attr: "REA", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.quickRecoveryBalls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.quickRecoveryBalls, tagText: "Every character",
   text: "Caught in Recovery, your highest defense die is no longer set aside (the −2 still applies).",
 };
 SKILL_ABILITIES["coiled"] = {
   title: "Coiled", attr: "REA", requires: {}, mini: true, // REA like Dodge (Jason, 2026-12-02)
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "+2 Defense during Preparation.",
 };
 SKILL_ABILITIES["thick-hide"] = {
   title: "Thick Hide", attr: "HTH", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Hits on you during Preparation do ×1.25 damage instead of ×1.5.",
 };
 SKILL_ABILITIES["opportunist"] = {
   title: "Opportunist", attr: "STR", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Your hits on someone in Recovery do ×2.25 damage instead of ×2.",
 };
 SKILL_ABILITIES["cool-head"] = {
   title: "Cool Head", attr: "INT", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "+8 seconds on your Command Window.",
 };
 SKILL_ABILITIES["slow-panic"] = {
   title: "Slow Panic", attr: "WIL", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "When your Command Window runs out, everyone else moves at 0.1× speed instead of 0.2×.",
 };
 SKILL_ABILITIES["first-off-the-line"] = {
   title: "First Off the Line", attr: "REA", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Your Decision meter starts every fight at 30% instead of 0%.",
 };
 SKILL_ABILITIES["kip-up"] = {
   title: "Kip-Up", attr: "DEX", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Stand Up works like a Move: when you're up, you act right away.",
 };
 SKILL_ABILITIES["hit-the-deck"] = {
   title: "Hit the Deck", attr: "DEX", requires: {DEX: 3}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Going Prone works like a Move: once you're down, you act right away.",
 };
 SKILL_ABILITIES["low-guard"] = {
   title: "Low Guard", attr: "DEX", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Being prone no longer lowers your Defense against melee.",
 };
 SKILL_ABILITIES["door-knocker"] = {
   title: "Door Knocker", attr: "STR", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Closed doors cost you half the usual extra time.",
 };
 SKILL_ABILITIES["pack-mule"] = {
   title: "Pack Mule", attr: "STR", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "You move at 75% speed while carrying a body, instead of 50%.",
 };
 SKILL_ABILITIES["quick-hands"] = {
   title: "Quick Hands", attr: "DEX", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Drawing a weapon takes 0.25 s less.",
 };
 SKILL_ABILITIES["pickpocket"] = {
   title: "Pickpocket", attr: "DEX", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Loot takes 1 second instead of 2.",
 };
 SKILL_ABILITIES["steady-aim"] = {
   title: "Steady Aim", attr: "PER", requires: {}, mini: true,
   needs: (c) => canAim(c), needsText: "Aim",
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Each Aim takes 0.25 s less (an Aim never goes below 0.25 s).",
 };
 SKILL_ABILITIES["clear-eyes"] = {
   title: "Clear Eyes", attr: "PER", requires: { PER: 8 }, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "Flashbangs no longer interrupt your actions (the rest of the flash still hits you).",
 };
 SKILL_ABILITIES["shrug-it-off"] = {
   title: "Shrug It Off", attr: "WIL", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
+  ballsFor: () => MINI_RULES.balls, tagText: "Every character",
   text: "A Stagger stops your stopwatch for 1.25 s instead of 2.",
 };
 SKILL_ABILITIES["deep-breath"] = {
@@ -340,7 +340,7 @@ SKILL_ABILITIES.showstopper = {
 // add up; Jason's numbers, 2026-12-13). The effect is in rules.js computeDamage (joker).
 SKILL_ABILITIES.joker = {
   title: "Joker", attr: "CHA", requires: {},
-  sources: [{ skill: "Gambling", balls: { 6: 1, 7: 2 } }, { rating: "NUL", balls: { 12: 1, 14: 2 } }], tagText: "Rare · Gambling 6 · Null 12",
+  sources: [{ skill: "Gambling", balls: { 6: 1, 7: 2 } }, { rating: "NUL", balls: { 12: 1, 14: 2 } }], tagText: "Gambling 6",
   text: "Your biggest damage multiplier is doubled.",
 };
 // Vector (Jason, 2026-12-13): "Multiply all your damage by your Vector score (Vector score of 60 multiplies your damage by
@@ -348,7 +348,7 @@ SKILL_ABILITIES.joker = {
 // every hit they deal (chaostricks.js withChaos). *No Attribute: gold card with the rainbow sheen.
 export const VECTOR_AFTER = 5;
 SKILL_ABILITIES.vector = {
-  title: "Vector", attr: null, requires: {}, tagText: "Rare",
+  title: "Vector", attr: null, requires: {}, tagText: "Every character",
   ballsFor: (c) => (characterMilestones(c) >= VECTOR_AFTER ? 1 : 0),
   text: "Multiply all your damage by your Vector Score (a Score of 60 is ×1.6).",
 };

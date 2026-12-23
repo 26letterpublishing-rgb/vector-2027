@@ -20,6 +20,7 @@ import { armorSeconds } from "./equipment.js";
 import { calc, feeds, percent, viewerInt, viewerTier } from "./vitals.js";
 import { phaseFx, multFx } from "./formulas.js";
 import { raceAbilityHTML } from "./shapeshift.js";
+import { abilityWatch, watchHTML, weaponWatch } from "./actionwatches.js";
 
 // What this tab shows the viewer (ABILITIES_REVEAL): reveal(c).times etc.
 // The point math (INT 7) waits for its own Insight.
@@ -172,9 +173,10 @@ export function weaponCardsHTML(c) {
     const rv = reveal(c);
     const head = (title) => `<div class="vital-head"><strong>${pic}${title}</strong>${rv.times ? `<span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span>` : ""}</div>`;
     // INT 1-3: the weapon's name (and its times at INT 3); its rows at INT 4.
-    if (!rv.rows) return `<div class="vital weapon-card">${head(w.kind === "melee" ? `Slash · ${name}` : `${w.splash ? "Fire Rocket" : "Fire Gun"} · ${name}`)}</div>`;
+    const watch = watchHTML(weaponWatch(c, w), rv.times);
+    if (!rv.rows) return `<div class="vital weapon-card">${head(w.kind === "melee" ? `Slash · ${name}` : `${w.splash ? "Fire Rocket" : "Fire Gun"} · ${name}`)}${watch}</div>`;
     if (w.kind === "melee") {
-      return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+      return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>${watch}
         <div class="rows">${timing}
           <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: ${reachLabel(w)}, within 1 level. Carrying it replaces Punch.</small></div>
           <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">${w.hands === 2 ? "Two hands only." : `One hand: ${diceLabel(w.oneHandDice || w.damageDice)}.`}${w.critExtra ? ` A critical adds ×${w.critExtra} on top of the ×2.` : ""}</small></div>
@@ -183,7 +185,7 @@ export function weaponCardsHTML(c) {
     }
     const action = w.splash ? "Fire Rocket" : "Fire Gun";
     const hands = w.hands === 2 ? "Two hands only" : `One hand ${w.oneHandMod ? signed(w.oneHandMod) : "no change"} · two hands ${w.twoHandBonus ? signed(w.twoHandBonus) : "no change"}`;
-    return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}${action} · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+    return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}${action} · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>${watch}
       <div class="rows">${timing}
         <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + ${w.skill || "Firearms"} ${c.skills?.[w.skill || "Firearms"] || 0} ${signed(w.toHit)} ${w.splash ? `vs ${ROCKET_RULES.targetNumber}` : "gun"}</b><small class="calc">${hands} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
         <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER${w.splash ? " · blast" : ""}</b></div>
@@ -249,7 +251,8 @@ export function abilitiesHTML(c) {
   const waiting = c.pendingMilestones?.length || 0;
   // Not shown until there's an Ability (or a Milestone reward to choose).
   // Insight "Unlearned Ability number" (INT 16): how many different Abilities the next Milestone could draw from.
-  const { tier } = reveal(c);
+  const { tier, times } = reveal(c);
+  const watchOf = (a) => watchHTML(abilityWatch(c, a.id || a.name, combat.session ?? null), times);
   const unlearned = tier >= 14 ? lottery(c).length : null;
   if (!list.length && !waiting && tier < 10) return "";
   const card = (a) => {
@@ -257,7 +260,7 @@ export function abilitiesHTML(c) {
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
     // Jidōhanbaiki: the card is a button that opens the machine.
     const machine = info.kind === "jidohanbaiki";
-    return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
+    return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
   // 10 or more (Jason, 2026-12-01): dropdown sections. Inside each, names
   // only, by Attribute colour, then A-Z; tap a name to read its rules.
@@ -268,7 +271,7 @@ export function abilitiesHTML(c) {
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
     const key = `ab:${a.id || a.name}`;
     const machine = info.kind === "jidohanbaiki";
-    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}</details>`;
+    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}</details>`;
   };
   const rank = (a) => { const i = ATTRIBUTES.indexOf(abilityInfo(a.id || a.name).attr); return i < 0 ? ATTRIBUTES.length : i; };
   const name = (a) => abilityInfo(a.id || a.name).name || a.name || "";

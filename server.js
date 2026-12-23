@@ -160,7 +160,7 @@ function openStream(request, response) {
     response.on("close", () => out.destroy());
   }
   out.write("retry: 1500\n\n");
-  const keepAlive = setInterval(() => { if (!out.destroyed && !out.writableEnded) out.write(": keepalive\n\n"); }, 15000);
+  const keepAlive = setInterval(() => { if (!out.destroyed && !out.writableEnded) out.write('data: {"type":"beat"}\n\n'); }, 15000); // a message, not a comment: the page can tell a dead connection (net/watchdog.js)
   request.on("close", () => clearInterval(keepAlive));
   return out;
 }
@@ -254,7 +254,10 @@ async function handleApi(request, response, url) {
       send(out, { type: "players", players: playerList(room) });
       send(out, { type: "watchers", count: watcherCount(room) });
       request.on("close", () => {
-        if (room.gm === out) room.gm = null;
+        // The old stream of a GM who already reconnected closes late: the GM is still here (2026-12-22; it used to
+        // tell every player "GM offline" right after a reconnect, and nothing put it right).
+        if (room.gm !== out) return;
+        room.gm = null;
         for (const p of room.players.values()) for (const s of p.streams) send(s, { type: "gm", online: false });
         for (const set of watchersOf(room).values()) for (const s of set) send(s, { type: "gm", online: false });
       });

@@ -2042,8 +2042,8 @@ resolved by hand), so Jason gave them from memory and answered questions.
   - Critical: only the target is interrupted and goes prone.
   - Critical fail: only the tackler goes prone.
   - After the Tackle lands, the target may spend **2 Poise** to cancel it.
-  - **Prone:** −4 Defense against Melee attacks. You can still punch and
-    shoot from the ground, but you can't move until you Stand Up (1 s).
+  - **Prone:** −4 Defense against Melee attacks. You can still shoot
+    from the ground (no Melee since 2026-12-22), but you can't move until you Stand Up (1 s).
 - **Detain** (needs **Break Free 2**): DEX + Brawn vs the target's DEX +
   Dodge. If that succeeds, STR + Brawn vs the target's STR + Break Free.
   - If that also succeeds, neither character can do anything else.
@@ -7888,3 +7888,23 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - Everything starts open*. Remembered per computer (browser), for every room*. The sections only move when the GM comes back to Settings, never while it's open. Among the closed ones the usual order holds*.
 - Requests from players (only there when someone waits) stays first and opens again when a new request comes in*.
 - Closing Fight music while the preview plays stops the song*.
+
+## Notes from the newbie room (Jason, 2026-12-22; `*` = Claude Code's pick)
+
+- **Milestones are drawn when they're opened**, not when they're awarded: what you buy with the first one changes the
+  pool for the ones still waiting. Closing one never rerolls it. The GM's computer draws; a phone that can't reach it
+  draws the same three itself (`engine/milestoneoffers.js`, a seed in each award).
+- **The last three Milestones' offers aren't in the pool** for the next one. Locked cards (Lock-On) still come back*.
+  Too few Abilities left: the oldest Milestone's come back in first*. A Reroll follows the same rule*.
+- **Stopwatches** on the Abilities tab for every Ability that takes time in a fight, and for each weapon*
+  (`fight/actionwatches.js`). The seconds beside them at INT 3, like Punch. None for "Other actions".
+- **No Melee while prone**: fists, blades, and Hit Object with either*. A swing already under way when you're knocked
+  down still lands*. Tackle, Detain and Disarm are unchanged*.
+- **Showstopper** does nothing in practice.
+- **Rarity words** only with Rarity Detector. The small Abilities had "Uncommon" or "Rare" printed as their label for
+  everyone; it now says "Every character"* (Joker: "Gambling 6"*).
+- The waiting Milestone's button has a moving rainbow glow.
+- **Lost connections:** anything from the GM's computer shows the GM online again; a dead connection reconnects itself;
+  a check sent while a phone was away is sent again; an answer or roll in a fight that never arrived is asked again
+  after 6 seconds*; the Black Market and Cart Mart's stock reach a phone that still has changes waiting.
+- Coming (preview first): an XP award at 6 and at 8 Attributes, and the ball machine's flying balls.

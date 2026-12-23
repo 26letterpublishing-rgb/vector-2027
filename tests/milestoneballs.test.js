@@ -31,7 +31,13 @@ test("20 awards in a row, none answered yet: every one still offers three Abilit
   const h = host(c);
   for (let i = 0; i < 20; i++) h.milestoneComplete();
   assert.equal(c.pendingMilestones.length, 20);
-  for (const m of c.pendingMilestones) assert.equal(m.options.length, 3, `Milestone ${m.n} offers ${m.options.length}`);
+  assert.ok(c.pendingMilestones.every((m) => !m.options), "nothing is drawn until it's opened (Jason, 2026-12-22)");
+  while (c.pendingMilestones) {
+    const m = c.pendingMilestones[0];
+    h.openMilestone("p1", m.n);
+    assert.equal(m.options.length, 3, `Milestone ${m.n} offers ${m.options.length}`);
+    h.chooseMilestone("p1", { n: m.n, pick: "xp" });
+  }
 });
 
 test("taking XP every time keeps the offers coming", () => {
@@ -40,6 +46,7 @@ test("taking XP every time keeps the offers coming", () => {
   for (let i = 0; i < 20; i++) {
     h.milestoneComplete();
     const m = c.pendingMilestones.at(-1);
+    h.openMilestone("p1", m.n);
     assert.equal(m.options.length, 3, `Milestone ${m.n}`);
     h.chooseMilestone("p1", { n: m.n, pick: "xp" });
   }
@@ -52,11 +59,12 @@ test("an Ability taken on one card is swapped out of the others", () => {
   for (let i = 0; i < 6; i++) h.milestoneComplete();
   // The same Ability on two waiting cards (it can happen now): take it on the first.
   const first = c.pendingMilestones[0], other = c.pendingMilestones[1];
-  other.options[0] = first.options[0];
+  h.openMilestone("p1", first.n);
+  other.options = [...first.options]; // an award from before 2026-12-22, drawn when it was given
   const id = first.options[0];
   h.chooseMilestone("p1", { n: first.n, pick: id });
   assert.ok(ownsAbility(c, id));
-  for (const m of c.pendingMilestones) assert.ok(!m.options.includes(id), `still on Milestone ${m.n}`);
+  for (const m of c.pendingMilestones) assert.ok(!m.options?.includes(id), `still on Milestone ${m.n}`);
   assert.equal(new Set(other.options).size, other.options.length, "no repeats on a card");
 });
 

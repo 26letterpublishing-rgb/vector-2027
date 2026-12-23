@@ -11,6 +11,8 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
+import { addAward, ballsFor, recentOffers, rememberReroll, rollOffer } from "../engine/milestoneoffers.js";
+import { timeoutSignal, watchStream } from "./watchdog.js";
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
 import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, newDiceRun, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities } from "../engine/abilities.js";
@@ -112,7 +114,7 @@ export function serverDownText() {
 }
 async function post(url, body) {
   let response;
-  try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...timeoutSignal() }); }
   catch { throw Object.assign(new Error(serverDownText()), { offline: true }); }
   const data = await response.json().catch(() => ({}));
   // The status goes with the error (409: the GM's computer isn't connected): a held change is then kept, not dropped
@@ -1026,14 +1028,9 @@ export class LobbyHost {
       if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }
       if (hasGhostEyes(c)) fadePenalty(c, attributeRating(c, "NUL")); // hallucinations' -30% fades by their Null
       awardDrone(c, n); // Drone Shepherd: +1 Drone every Milestone up to INT, on top of the choice (engine/drones.js)
-      // Every award draws from all the balls (Jason, 2026-12-15: "check that balls are \"reset\" each new Milestone
-      // award"): Abilities showing on other unanswered awards are no longer left out (20 awards in a row ran a newbie
-      // out of offers). One taken from another card is swapped on the rest (refreshOffers).
-      // Lock-On: locked Abilities keep their slot.
-      // Guard Up's balls go down Milestone by Milestone (milestonesSeen).
-      c.milestonesSeen = n - 1;
-      const { options, locked } = drawWithLocks(c, rng, 3);
-      (c.pendingMilestones ||= []).push(locked.length ? { n, options, locked } : { n, options });
+      // The three Abilities are drawn when the player opens it (engine/milestoneoffers.js).
+      // Guard Up's balls go down Milestone by Milestone (seen).
+      addAward(c, { n }, rng, n - 1);
       c.milestonesSeen = n;
       passInsightGate(c); // a Milestone passed: Insight layers their INT has reached open up (Jason, 2026-12-11)
     }
@@ -1061,8 +1058,7 @@ export class LobbyHost {
     if (spent.glitch) this.send({ type: "rev-glitch", before: spent.before, after: spent.after }, playerId);
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
-    const { options, locked } = drawWithLocks(c, rng, 3); // all the balls, every award
-    (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), superior: true, options, ...(locked.length ? { locked } : {}) });
+    addAward(c, { n, xp: Math.max(1, party), superior: true }, rng);
     this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: spent.glitch ? `${c.name} used Superior Reverence for a Milestone. A glitch: +1 Reverence instead of spending ${SUPERIOR_COST}.` : `${c.name} spent ${SUPERIOR_COST} Reverence on a Milestone (Superior Reverence).` });
     this.save();
     this.broadcast();
@@ -1084,9 +1080,17 @@ export class LobbyHost {
   ownMilestone(c, rng = Math.random) {
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
-    const { options, locked } = drawWithLocks(c, rng, 3); // all the balls, every award
     // personal: the GM gave it to this player alone; their screen opens with A PERSONAL MILESTONE (Jason, 2026-12-16).
-    (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), options, personal: true, ...(locked.length ? { locked } : {}) });
+    addAward(c, { n, xp: Math.max(1, party), personal: true }, rng);
+  }
+
+  // The player opened their oldest waiting Milestone: its three Abilities are drawn now.
+  openMilestone(playerId, n) {
+    const c = this.characters[playerId];
+    if (!c || !rollOffer(c, c.pendingMilestones?.find((m) => m.n === n))) return;
+    this.save();
+    this.broadcast();
+    this.onChange();
   }
 
   // One Free Reroll (Jason, 2026-12-02): new offers for a waiting Milestone, once per award.
@@ -1094,11 +1098,16 @@ export class LobbyHost {
   rerollMilestone(playerId, { n, locks }) {
     const c = this.characters[playerId];
     const entry = c?.pendingMilestones?.find((m) => m.n === n);
-    if (!entry || entry !== c.pendingMilestones[0]) return; // only the one they can choose now
-    const out = rerollOptions(c, entry, Array.isArray(locks) ? locks : [], Math.random); // all the balls, but its own cards
+    if (!entry || !rollOffer(c, entry)) return; // only the one they can choose now
+    // Not its own cards, nor the last Milestones' (unless too few are left).
+    const recent = recentOffers(c).slice(0, -1).flat(), keep = Array.isArray(locks) ? locks : [];
+    let out = rerollOptions(c, entry, keep, Math.random, recent);
+    if (out && out.options.length < entry.options.length) out = rerollOptions(c, entry, keep, Math.random);
     if (!out) return;
     entry.options = out.options;
     if (out.locked.length) entry.locked = out.locked; else delete entry.locked;
+    entry.balls = { ...ballsFor(lottery(c), out.options), ...Object.fromEntries(out.kept.map((id) => [id, entry.balls?.[id] || 1])) };
+    rememberReroll(c, out.options);
     entry.rerolled = true;
     this.save();
     this.broadcast();
@@ -1108,8 +1117,8 @@ export class LobbyHost {
   chooseMilestone(playerId, { n, pick, locks, bans }) {
     const c = this.characters[playerId];
     const r = applyMilestoneChoice(c, { n, pick, locks, bans });
-    if (!r.ok) return;
-    refreshOffers(c);
+    // Say no out loud: the phone was left waiting for an answer that never came.
+    if (!r.ok) { this.send({ type: "milestone-refused", n, text: r.error }, playerId); this.broadcast(); return; }
     const text = r.text;
     this.save();
     this.send({ type: "milestone-done", n, text }, playerId);
@@ -1177,6 +1186,8 @@ export class LobbyHost {
     this.onChange();
     const source = new EventSource(`/api/room/${this.code}/stream?token=${encodeURIComponent(this.token)}`);
     this.source = source;
+    this.dog ||= watchStream(() => { if (this.token && !this.closed && this.status !== "replaced" && this.source) this.connect(); });
+    this.dog.fresh();
     source.onopen = () => { this.status = "live"; this.onChange(); };
     source.onerror = () => {
       if (source.readyState !== EventSource.CLOSED || this.unloading) return;
@@ -1230,6 +1241,8 @@ export class LobbyHost {
   }
 
   receive(msg) {
+    this.dog?.heard(msg);
+    if (msg.type === "beat") return;
     if (msg.type === "replaced") {
       // This room was opened as GM somewhere else; step aside quietly.
       this.source?.close();
@@ -1238,7 +1251,7 @@ export class LobbyHost {
       return;
     }
     if (msg.type === "players") { this.players = msg.players; this.broadcast(); this.onChange(); }
-    else if (msg.type === "hello") { if (msg.watch) { this.sendStream(msg.from); this.broadcast(msg.from); } else { this.broadcast(msg.from); this.sendSignal(msg.from); } } // a stream overlay shows the party between fights
+    else if (msg.type === "hello") { if (msg.watch) { this.sendStream(msg.from); this.broadcast(msg.from); } else { this.broadcast(msg.from); this.sendSignal(msg.from); this.resendChecks(msg.from); } } // a stream overlay shows the party between fights
     else if (msg.type === "from-player") this.fromPlayer(msg.from, msg.message || {});
   }
 
@@ -1376,6 +1389,7 @@ export class LobbyHost {
       others.forEach((p, i) => this.send({ type: "skull-flyby", order: i + 1 }, p.id));
       return;
     }
+    if (message.type === "milestone-open") return this.openMilestone(playerId, Number(message.n));
     if (message.type === "milestone-reroll") return this.rerollMilestone(playerId, { n: Number(message.n), locks: message.locks });
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
     if (message.type === "buy") return this.buy(playerId, message.cart);
@@ -1551,6 +1565,11 @@ export class LobbyHost {
   // Rating 1 first ("reveal a hidden Attribute when the GM calls for a roll
   // using it"). dc 0 = an open roll.
   // keywordId: a Keyword check; beating the Difficulty earns its reward.
+  // A check sent while the phone was away was lost, and the GM saw "rolling…" for good: send it again when it's back.
+  // (The phone shows each check once.)
+  resendChecks(playerId) {
+    for (const k of [...(this.checks || [])].reverse()) if (k.playerId === playerId && k.status === "waiting" && k.sentCheck) this.send({ type: "check", check: k.sentCheck }, playerId);
+  }
   sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null, self = false, insight = null, secondOf = null }) {
     if (![...ATTRIBUTES, "NUL"].includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
     // Null (Ghost Eyes): only characters with Ghost Eyes have it; nobody else is asked.
@@ -1565,7 +1584,7 @@ export class LobbyHost {
       // rolled other dice and the GM threw the result away).
       const pool = rollingDice(c, attr);
       const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200), pool, ...(dc && !self && !insight && this.secretDc ? { secret: true } : {}), ...(self ? { self: true } : {}), ...(insight ? { kicker: "Insight", quiet: true } : {}) };
-      this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), ...(keywordId ? { keywordId } : {}), ...(insight ? { insight } : {}), ...(secondOf ? { secondOf } : {}) });
+      this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), sentCheck: check, ...(keywordId ? { keywordId } : {}), ...(insight ? { insight } : {}), ...(secondOf ? { secondOf } : {}) });
       outgoing.push([check, pid]);
     }
     this.checks = this.checks.slice(0, 30);
@@ -1823,10 +1842,11 @@ export class LobbyHost {
 // computer does this after each pick.
 export function refreshOffers(c, rng = Math.random) {
   for (const m of c?.pendingMilestones || []) {
+    if (!Array.isArray(m.options)) continue; // not opened: drawn later
     m.options.forEach((id, i) => {
       if (id === "xp" || !ownsAbility(c, id)) return;
       const [fresh] = drawAbilities(c, rng, 1, m.options);
-      if (fresh) m.options[i] = fresh;
+      if (fresh) { m.options[i] = fresh; if (m.balls) m.balls[fresh] = ballsFor(lottery(c), [fresh])[fresh]; }
       if (m.locked) { m.locked = m.locked.filter((k) => k !== i); if (!m.locked.length) delete m.locked; }
     });
     // Nothing left to swap in: the owned one goes.
@@ -1845,6 +1865,7 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
   if (!entry) return { ok: false, error: "That reward is already chosen." };
   // In the order they were received, never skipping ahead (Jason, 2026-12-20).
   if (entry !== c.pendingMilestones[0]) return { ok: false, error: "Choose your earlier Milestone reward first." };
+  rollOffer(c, entry); // (the phone opened it, but that message never arrived: the same draw)
   if (pick !== "xp" && !entry.options.includes(pick)) return { ok: false, error: "That isn't one of the offers." };
   if (pick !== "xp" && ownsAbility(c, pick)) return { ok: false, error: "You already have that Ability." };
   // Well Rounded Master: at every 5th Milestone the XP can't be taken on its own; it comes with the Ability.
@@ -1862,10 +1883,13 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
     if (bonusXp) { c.xp = (c.xp || 0) + xp; text += ` and +${xp} XP`; }
   }
   c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
+  refreshOffers(c); // here, so a phone on its own does it too (it offered Lock-On twice; Jason, 2026-12-22)
   if (!c.pendingMilestones.length) delete c.pendingMilestones;
   return { ok: true, text };
 }
 
+// The parts of a character only the GM's computer ever changes (playerView).
+const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "net", "network", "ghost", "superiorUsed"];
 // What a player sees when something has to wait for the GM's computer (Jason, 2026-12-15).
 const WAITS = (what) => `${what} goes through as soon as the GM's computer is back.`;
 
@@ -1978,8 +2002,11 @@ export class LobbyGuest {
   }
 
   connect() {
+    this.source?.close();
     const source = new EventSource(`/api/room/${this.code}/stream?player=${this.playerId}&name=${encodeURIComponent(this.name)}`);
     this.source = source;
+    this.dog ||= watchStream(() => { if (this.status !== "kicked" && this.source) this.connect(); });
+    this.dog.fresh();
     source.onopen = () => { this.status = "live"; this.handlers.onStatus?.(); };
     source.onerror = () => {
       if (this.status === "kicked") return;
@@ -1992,13 +2019,18 @@ export class LobbyGuest {
     source.onmessage = (event) => this.receive(JSON.parse(event.data));
   }
 
-  close() { this.source?.close(); }
+  close() { this.source?.close(); this.source = null; }
 
   // The play clock as this device reads it now (ms), or null before the GM sent it.
   get clockMs() { return this.clock ? viewMs(this.clock, this.clockAt) : null; }
   get realPlayMs() { return this.clock ? realViewMs(this.clock, this.clockAt) : null; } // without skips and rests
 
   receive(msg) {
+    this.dog?.heard(msg);
+    if (msg.type === "beat") return;
+    // Anything the GM's computer sends proves it's there, whatever the last "gm" notice said (Jason, 2026-12-22:
+    // "I was able to send messages to the player but their screen still said it was disconnected").
+    if (!this.gmOnline && msg.type !== "gm" && msg.type !== "kicked") { this.gmOnline = true; this.handlers.onStatus?.(); this.onHeld?.(); }
     if (msg.clock) { this.clock = msg.clock; this.clockAt = Date.now(); this.handlers.onClock?.(); }
     // The GM's computer sends our character with shop news (also mid-fight,
     // when the lobby itself is quiet).
@@ -2030,6 +2062,8 @@ export class LobbyGuest {
         // (Jason, 2026-12-15: "it took a very long time before the player received them").
         const theirs = this.characters[this.playerId];
         this.characters[this.playerId] = mine;
+        // What only the GM's computer decides comes through anyway (the Black Market opened, but the phone never saw it).
+        for (const k of GM_DECIDES) if (theirs && k in theirs) mine[k] = theirs[k];
         const have = new Set([...(mine.pendingMilestones || []).map((m) => m.n), ...this.held.filter((h) => h.type === "milestone-choice").map((h) => h.n)]);
         const fresh = (theirs?.pendingMilestones || []).filter((m) => !have.has(m.n));
         if (fresh.length) (mine.pendingMilestones ||= []).push(...fresh.map((m) => JSON.parse(JSON.stringify(m))));
@@ -2046,7 +2080,12 @@ export class LobbyGuest {
     // An encounter is running: either the GM just started it, or the fight
     // screen (which talks in "full"/"sync" messages) is already live.
     else if (msg.type === "encounter-start" || msg.type === "full" || msg.type === "sync") this.handlers.onEncounter?.();
-    else if (msg.type === "check") this.handlers.onCheck?.(msg.check);
+    else if (msg.type === "check") {
+      this.checksSeen ||= new Set(this.held.filter((h) => h.type === "check-result").map((h) => h.id));
+      if (this.checksSeen.has(msg.check?.id)) return; // sent again after a reconnect
+      this.checksSeen.add(msg.check?.id);
+      this.handlers.onCheck?.(msg.check);
+    } else if (msg.type === "milestone-refused") this.handlers.onMilestoneRefused?.(msg);
     else if (msg.type === "gift") this.handlers.onGift?.(msg);
     else if (msg.type === "message") this.handlers.onMessage?.(msg.text, msg);
     // Signal Hunter hacks (2026-12-07): ui/signalhunter.js listens for "vector:signal".
@@ -2118,6 +2157,19 @@ export class LobbyGuest {
   // Superior Reverence: spend 3 Reverence for a Milestone.
   superiorReverence() {
     return this.sendLater({ type: "superior-reverence" }, { waiting: "Superior Reverence", fail: (text) => this.handlers.onError?.(text) });
+  }
+
+  // Open the oldest waiting Milestone: resolves with it once its Abilities are drawn. The GM's computer draws them;
+  // if it can't be reached (or doesn't answer), this phone draws the same ones from the award's seed.
+  async openMilestone(n) {
+    const entry = () => this.character?.pendingMilestones?.find((m) => m.n === n);
+    if (!entry() || Array.isArray(entry().options)) return entry();
+    const mine = () => { const e = entry(); if (e) rollOffer(this.character, e); return { ok: Boolean(e?.options), error: "That reward is already chosen." }; };
+    this.sendHeld({ type: "milestone-open", n }, mine);
+    const until = Date.now() + HELD_WAIT_MS + 1000;
+    while (entry() && !Array.isArray(entry().options) && Date.now() < until) await new Promise((r) => setTimeout(r, 60));
+    if (entry() && !Array.isArray(entry().options)) mine();
+    return entry();
   }
 
   // One Free Reroll: ask the GM's computer for new offers (locks: slots to keep).

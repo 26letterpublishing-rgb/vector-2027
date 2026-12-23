@@ -1784,7 +1784,8 @@ export class Combat {
     // "it takes the place of Melee (punch)").
     const handFree = this.freeHands(unit) >= 1;
     const hasBlade = this.guns(unit).some((g) => g.weapon.kind === "melee");
-    if (inReach.length && !hasBlade) list.push(handFree
+    // No Melee while prone, with fists or any melee weapon (Jason, 2026-12-22).
+    if (inReach.length && !hasBlade) list.push(unit.prone ? { id: "punch", label: "Melee", enabled: false, note: "stand up first", targets: [] } : handFree
       ? { id: "punch", label: "Melee", enabled: true, targets: inReach.map((u) => u.id) }
       : { id: "punch", label: "Melee", enabled: false, note: "hands full", targets: [] });
     // Carried weapons: guns aimed at a character (Fire Gun), the Rocket
@@ -1832,8 +1833,8 @@ export class Combat {
         const reach = Math.max(1, ...blades.map((g) => g.weapon.reach || 1));
         const inReach = reach > 1 ? living.filter((u) => hexDistance(here, this.hexOf(u)) <= reach && this.punchPath(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a)) : inReachShort;
         list.push({
-          id: "slash", label: "Slash", enabled: usable.length > 0 && inReach.length > 0,
-          note: !usable.length ? "hands full" : !inReach.length ? "no one in reach" : undefined,
+          id: "slash", label: "Slash", enabled: !unit.prone && usable.length > 0 && inReach.length > 0,
+          note: unit.prone ? "stand up first" : !usable.length ? "hands full" : !inReach.length ? "no one in reach" : undefined,
           targets: inReach.map((u) => u.id), guns: blades.map(info),
         });
       }
@@ -2097,6 +2098,7 @@ export class Combat {
   slashPlan(unit, choice = {}) {
     const option = this.availableActions(unit.id).find((a) => a.id === "slash");
     if (!option) return { ok: false, error: "You have no blade in a sheath." };
+    if (unit.prone) return { ok: false, error: "Stand Up first: no Melee while you're prone." };
     const g = choice.gunUid ? this.gun(unit, choice.gunUid) : this.guns(unit).find((x) => this.canWield(unit, x));
     if (!g || g.weapon.kind !== "melee") return { ok: false, error: "That blade isn't in its sheath." };
     if (!this.canWield(unit, g)) return { ok: false, error: "Your hands are full." };
@@ -2751,6 +2753,7 @@ export class Combat {
       const worn = c.worn?.[slot] && (c.items || []).find((i) => i.uid === c.worn[slot]);
       this.log(`${c.name} → ${uid ? `Put on ${item.name}` : `Take off ${worn?.name || "armor"}`}`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
     } else if (choice.id === "punch") {
+      if (unit.prone) return { ok: false, error: "Stand Up first: no Melee while you're prone." };
       const options = this.availableActions(unitId).find((a) => a.id === "punch");
       const targetId = choice.targetId || options?.targets?.[0];
       if (!options || !options.enabled) return { ok: false, error: "Punching needs a free hand." };
@@ -4373,8 +4376,9 @@ export class Combat {
   // Showstopper (Ability): the GM's ×1.0–×1.5 for a well-narrated attack.
   // Set from the GM's Dodge window when there is one; otherwise the GM gets
   // a "showstopper" step of its own before the damage.
+  // Not in practice: there's no GM to judge it (Jason, 2026-12-22).
   hasShowstopper(p = this.state.pending) {
-    return ownsAbility(this.unit(p?.attackerId)?.character, "showstopper");
+    return !this.state.practice && ownsAbility(this.unit(p?.attackerId)?.character, "showstopper");
   }
   afterHitStep(p) {
     return this.hasShowstopper(p) && p.showstopper == null ? "showstopper" : "damage-confirm";

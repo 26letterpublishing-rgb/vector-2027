@@ -13,6 +13,7 @@
 
 import { serverDownText } from "./lobby.js";
 import { streamSettings } from "../engine/streamlayout.js";
+import { timeoutSignal, watchStream } from "./watchdog.js";
 
 const SYNC_MS = 33;
 // The duel's room is separate from the main-menu game room ("vector.host").
@@ -20,7 +21,7 @@ const DUEL_HOST_KEY = "vector.duelHost";
 
 async function post(url, body) {
   let response;
-  try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...timeoutSignal() }); }
   catch { throw Object.assign(new Error(serverDownText()), { offline: true }); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
@@ -96,6 +97,8 @@ export class HostRoom {
     this.source?.close();
     const source = new EventSource(`/api/room/${this.code}/stream?token=${encodeURIComponent(this.token)}`);
     this.source = source;
+    this.dog ||= watchStream(() => { if (this.code && this.token && this.status !== "replaced" && this.status !== "closed" && !this.reopening) this.connect(); });
+    this.dog.fresh();
     source.onopen = () => { this.status = "live"; this.onChange(); };
     source.onerror = () => {
       // The server forgot this room (it was restarted). Ignore the error a
@@ -150,6 +153,8 @@ export class HostRoom {
   }
 
   receive(msg) {
+    this.dog?.heard(msg);
+    if (msg.type === "beat") return;
     if (msg.type === "replaced") {
       // Another tab or device opened this room as GM: step aside instead of
       // fighting over it (which made players' screens flicker).
@@ -167,6 +172,7 @@ export class HostRoom {
       this.watchers = msg.count || 0;
     } else if (msg.type === "hello") {
       this.sendFull(msg.from);
+      this.onHello?.(msg.from);
     } else if (msg.type === "from-player") {
       this.fromPlayer(msg.from, msg.message || {});
     }
@@ -271,8 +277,11 @@ export class GuestRoom {
 
   connect() {
     const url = this.watch ? `/api/room/${this.code}/stream?watch=${this.playerId}` : `/api/room/${this.code}/stream?player=${this.playerId}&name=${encodeURIComponent(this.name)}`;
+    this.source?.close();
     const source = new EventSource(url);
     this.source = source;
+    this.dog ||= watchStream(() => { if (this.status !== "kicked") this.connect(); });
+    this.dog.fresh();
     source.onopen = () => { this.status = "live"; this.handlers.onStatus?.(); };
     source.onerror = () => {
       if (this.status === "kicked") return;
@@ -286,6 +295,10 @@ export class GuestRoom {
   }
 
   receive(msg) {
+    this.dog?.heard(msg);
+    if (msg.type === "beat") return;
+    // Anything else the GM's computer sends proves it's there, whatever the last "gm" notice said.
+    if (!this.gmOnline && msg.type !== "gm" && msg.type !== "kicked") { this.gmOnline = true; this.handlers.onStatus?.(); }
     if (msg.seats) {
       this.seats = msg.seats;
       // Our seat as the GM sees it (survives reconnects and GM reloads).

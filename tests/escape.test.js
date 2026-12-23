@@ -68,6 +68,7 @@ test("in a room: the GM's computer gives the prizes, only to a Ghostwalker, and 
   h.fromPlayer("p1", { type: "escape-prize", id: 1, secret: 3 });
   assert.equal(gw.pendingMilestones.length, waiting + 1);
   assert.equal(gw.pendingMilestones.at(-1).personal, true);
-  assert.equal(gw.pendingMilestones.at(-1).options.length, 3);
+  h.openMilestone("p1", gw.pendingMilestones[0].n);
+  assert.equal(gw.pendingMilestones[0].options.length, 3);
   assert.equal(h.inbox.filter((e) => /Escape the Network/.test(e.text)).length, 3);
 });

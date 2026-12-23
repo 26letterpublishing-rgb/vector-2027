@@ -158,8 +158,10 @@ export const objectMethods = {
   objectActions(unit) {
     if (!(this.state.objects || []).some((o) => breakable(o) && !o.primed) || this.inMech(unit)) return [];
     const w = this.objectWeapon(unit);
-    const targets = this.objectTargets(unit, w);
-    return [{ id: "hit-object", label: "Hit Object", enabled: targets.length > 0, note: targets.length ? this.objectWeaponName(w) : w.mode === "gun" ? "none in sight" : "none in reach", targets, weapon: this.objectWeaponName(w), mode: w.mode }];
+    // On the ground: guns only, no fists or blades (Jason, 2026-12-22).
+    const down = Boolean(unit.prone) && w.mode !== "gun";
+    const targets = down ? [] : this.objectTargets(unit, w);
+    return [{ id: "hit-object", label: "Hit Object", enabled: targets.length > 0, note: down ? "stand up first" : targets.length ? this.objectWeaponName(w) : w.mode === "gun" ? "none in sight" : "none in reach", targets, weapon: this.objectWeaponName(w), mode: w.mode }];
   },
   // choice: { id: "hit-object", objectId }.
   chooseObjectAttack(unit, choice) {

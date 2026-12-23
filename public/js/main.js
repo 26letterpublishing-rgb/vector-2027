@@ -48,6 +48,7 @@ import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/print
 import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import * as UN from "./engine/unseen.js"; // Unseen Movement (Ghostwalker)
+import { updateWatches } from "./fight/actionwatches.js";
 import { PRACTICE_RULES, makeTrainingDummy } from "./engine/practice.js";
 import { scarecrowAttack, scarecrowShowing } from "./ui/scarecrowattack.js";
 import { audioPrefs, setAudioPref, gmAudio, setGmAudio } from "./ui/audioprefs.js";
@@ -338,6 +339,8 @@ if (ENCOUNTER && !roomCode) answerAsGm(() => ENCOUNTER.code);
 var gmMenuFrame = null; // var: the room callbacks above may ask before this line runs
 var gmMenuReady = false;
 var gmMenuQueue = [];
+// A phone came back during a fight: the GM Menu's lobby sends it any check it missed.
+if (host && ENCOUNTER) host.onHello = (from) => toGmMenu({ type: "hello", from });
 function toGmMenu(msg) {
   if (gmMenuReady && gmMenuFrame?.contentWindow) gmMenuFrame.contentWindow.postMessage(msg, location.origin);
   else gmMenuQueue.push(msg);
@@ -717,6 +720,7 @@ export function maybeStartRoll() {
   if (guest) {
     if (spec.roller !== guest.seat || app.rolledKey === pendingKey(p)) return;
     app.rolledKey = pendingKey(p);
+    app.rolledAt = 0; // set when the result is sent
   }
   app.rolling = true;
   const roller_ = combat.unit(spec.roller).character;
@@ -1542,7 +1546,7 @@ function decisionHTML(unit) {
   if (unseen.length) hint += ` <span class="los-note">🚫 No line of sight to ${unseen.map((u) => `<b>${escapeHtml(combat.unit(u.id).character.name)}</b> (${u.reason === "height" ? "high ground in the way" : "wall in the way"})`).join(", ")}.</span>`;
   if (["punch", "fire", "slash", "tackle"].includes(app.sel.actionId)) hint = "Choose in the window.";
   if (wrestleOpen) hint = "Wrestle: grapple someone on your hex. New moves appear here as you unlock them. <b>Back</b> returns to all actions.";
-  if (unit.prone && !app.sel.actionId) hint = `You're <b>prone</b>: −${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee, harder to shoot from ${PRONE_RULES.gunMinDistance}+ hexes. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`;
+  if (unit.prone && !app.sel.actionId) hint = `You're <b>prone</b>: −${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee, harder to shoot from ${PRONE_RULES.gunMinDistance}+ hexes. Stand Up (${TACKLE_RULES.standSeconds}s) before Melee or moving.`;
   if (app.sel.actionId === "carry") hint = `<b>Tap Confirm</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at half speed, or Put Down.`;
   if (app.sel.actionId === "put-down") hint = `<b>Tap Confirm</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
   if (app.sel.actionId === "loot") hint = `<b>Tap Confirm</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(LOOT_RULES.seconds, 1)}s, counts as Recovery). They go into your inventory.`;
@@ -1555,7 +1559,7 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "guard-up") hint = `<b>Tap Confirm</b> to raise your guard: 0.1s, then for 5s every defense roll gets +${actions.find((a) => a.id === "guard-up")?.bonus ?? "?"} (full for 1s, then −1 every 0.5s). You can't do anything else meanwhile; no Recovery afterwards.`;
   if (combat.state.freeze?.unitId === unit.id && !app.sel.actionId) hint = "⏱ <b>Time is frozen</b> for everyone else: attack as much as you can. You can't move until it ends.";
   if (app.sel.actionId === "stand") hint = `<b>Tap Confirm</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
-  if (app.sel.actionId === "prone") hint = `<b>Tap Confirm</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, some guns (like sniper rifles) shoot better from the ground, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
+  if (app.sel.actionId === "prone") hint = `<b>Tap Confirm</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, some guns (like sniper rifles) shoot better from the ground, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up for Melee or to move.`;
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
   if (app.sel.actionId === "tripod") hint = `<b>Tap Confirm</b> to set it up (it stays up while you're prone: +5 To-Hit with that gun).`;
   if (app.sel.actionId === "throw") hint = `<b>Tap a hex on the map</b> to throw a grenade at (up to ${actions.find((a) => a.id === "throw")?.range ?? "?"} hexes, one you can see). It arcs over people.`;
@@ -2250,6 +2254,7 @@ function updateVitals(now) {
   // Ghost Eyes #19 ("Abilities take 20 minutes"): the dials show 20:00 and the hand crawls in real time.
   const ghost = app.ghostMinutes;
   const stretch = (tm) => { const sum = (tm.preparation || 0) + (tm.execution || 0) + (tm.recovery || 0) || 1; const k = (ghost * 60) / sum; return { preparation: (tm.preparation || 0) * k, execution: (tm.execution || 0) * k, recovery: (tm.recovery || 0) * k }; };
+  updateWatches($("cabinet"), t, ghost ? stretch : null);
   const mv = q("move");
   if (mv && ghost) mv.innerHTML = stopwatchSVG({ timing: stretch({ preparation: ACTIONS.move.phases.preparation.base, execution: CONFIG.secondsPerMoveSpeed / Math.max(0.1, moveSpeed(c)), recovery: 0 }), elapsed: t % (ghost * 60), label: "MOVE", wipe: false, clock: true });
   else if (mv) {
@@ -2992,7 +2997,9 @@ async function startGuest(name) {
       if (messagesWait()) { app.heldMessages.push(msg?.from === "network" ? { text, msg } : text); return; }
       popups.onMessage(text, msg);
     },
-    onError: (text) => { app.purchase = null; showNotice("Not this time", text, "#ff3fa4"); },
+    onError: (text) => { app.purchase = null; app.milestonePicked = null; showNotice("Not this time", text, "#ff3fa4"); },
+    // The GM's computer said no to a Milestone choice: the card can be opened again (it waited for good).
+    onMilestoneRefused: () => { app.milestonePicked = null; app.milestoneShown.clear(); app.sig = ""; if (!app.fightLive && lobbyClient.character) checkMilestones(lobbyClient.character); },
     onClearAuto: () => { clearAutoFiles(roomCode); renderInbox(); },
     // A check on a hidden Attribute reveals it: its unlock card comes first,
     // then the check (Jason, 2026-11-30).
@@ -3055,7 +3062,7 @@ async function startGuest(name) {
   });
   watchGmUpdates();
   const send = (action, args) => { guest.intent(action, args); app.sig = ""; return { ok: true }; };
-  const answered = (action, args) => { app.answeredKey = pendingKey(combat.state.pending); return send(action, args); };
+  const answered = (action, args) => { app.answeredKey = pendingKey(combat.state.pending); app.answeredAt = Date.now(); return send(action, args); };
   combat.choose = (unitId, choice) => answered("choose", { unitId, choice });
   combat.hold = (unitId) => answered("hold", { unitId });
   combat.resumeHold = (unitId) => send("resumeHold", { unitId });
@@ -3069,12 +3076,12 @@ async function startGuest(name) {
   combat.answerCounter = (accept) => answered("answerCounter", { accept: Boolean(accept) });
   combat.rollDeathSave = (unitId, results) => send("rollDeathSave", { unitId, results });
   combat.rollFirstAid = (unitId, results) => send("rollFirstAid", { unitId, results });
-  combat.submitRoll = (results, opts = {}) => send("submitRoll", { results, ...(opts.trick ? { trick: opts.trick } : {}) });
+  combat.submitRoll = (results, opts = {}) => { app.rolledAt = Date.now(); return send("submitRoll", { results, ...(opts.trick ? { trick: opts.trick } : {}) }); };
   // Dice tricks (fight/dicetricks.js): marked here at once; the GM's computer counts them.
   combat.useOwnLuckyGlitch = (unitId) => { DT.markTrick(combat.unit(unitId)?.character, DT.LUCKY_GLITCH); return send("dtLucky", { unitId }); };
   combat.rerollAgainst = (unitId, id) => answered("dtAgainst", { unitId, id });
   combat.answerInvert = (unitId, accept) => answered("dtInvert", { unitId, accept: Boolean(accept) });
-  combat.submitTotal = (total, extras = {}) => send("submitTotal", { total, extras });
+  combat.submitTotal = (total, extras = {}) => { app.rolledAt = Date.now(); return send("submitTotal", { total, extras }); };
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });
   combat.useLucky = (unitId) => { const u = combat.unit(unitId); if (u) u.luckyUsed = true; return send("useLucky", { unitId }); };
   combat.place = () => false;
@@ -3259,6 +3266,15 @@ function startWatch() {
 // "add a very tiny red network icon with a slash through it at the top of the screen"). The GM's screen runs the fight
 // and sends it about 30 times a second; after *2.5 s with none (while this page shows) the icon comes up, and it goes
 // as soon as one arrives.
+// An answer or a roll that never reached the GM's computer (Jason, 2026-12-22: softlocks from bad connections): the
+// fight still shows the same question and fresh updates keep coming, so ask again instead of waiting for good.
+const ANSWER_LOST_MS = 6000;
+function retryLostAnswer() {
+  const key = pendingKey(combat.state.pending), now = Date.now();
+  const lost = (at) => at && now - at > ANSWER_LOST_MS && (app.lastSyncAt || 0) > at + ANSWER_LOST_MS - 500 && !combat.state.paused;
+  if (app.answeredKey && app.answeredKey === key && lost(app.answeredAt)) { app.answeredKey = null; app.sig = ""; }
+  if (app.rolledKey && app.rolledKey === key && !app.rolling && lost(app.rolledAt)) { app.rolledKey = null; app.rolledAt = 0; app.sig = ""; }
+}
 function watchGmUpdates() {
   const icon = document.createElement("div");
   icon.className = "gm-lost";
@@ -3272,6 +3288,7 @@ function watchGmUpdates() {
   setInterval(() => {
     const lost = Boolean(app.fightLive && app.lastSyncAt && !document.hidden && Date.now() - app.lastSyncAt > 2500);
     if (icon.hidden === lost) icon.hidden = !lost;
+    retryLostAnswer();
   }, 500);
 }
 

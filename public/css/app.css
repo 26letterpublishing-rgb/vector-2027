@@ -1228,6 +1228,13 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .wall-layer .post { fill: #c9d6cd; stroke: #0a120d; stroke-width: 1; pointer-events: none; }
 /* Milestone reward waiting (home) and earned abilities (Abilities tab). */
 .home-xp.milestone { border-color: rgba(255, 207, 66, .5); background: rgba(50, 38, 8, .55); }
+/* The waiting Milestone's button: a moving rainbow glow (Jason, 2026-12-22). */
+.home-xp.milestone [data-milestone-open] { position: relative; isolation: isolate; flex: none; white-space: nowrap; border-color: transparent; background: none; color: #fff; }
+.home-xp.milestone [data-milestone-open]::before, .home-xp.milestone [data-milestone-open]::after { content: ""; position: absolute; border-radius: 999px; animation: milestoneRainbow 2.4s linear infinite; pointer-events: none; }
+.home-xp.milestone [data-milestone-open]::before { inset: -5px; z-index: -2; filter: blur(9px); background: linear-gradient(90deg, #ff4fd8, #ffb03a, #ffe94d, #4dff8f, #4dc8ff, #a56bff, #ff4fd8) 0 0 / 200% 100%; }
+.home-xp.milestone [data-milestone-open]::after { inset: -1px; z-index: -1; border: 2px solid transparent; background: linear-gradient(#17120a, #17120a) padding-box, linear-gradient(90deg, #ff4fd8, #ffb03a, #ffe94d, #4dff8f, #4dc8ff, #a56bff, #ff4fd8) 0 0 / 200% 100% border-box; }
+@keyframes milestoneRainbow { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .home-xp.milestone [data-milestone-open]::before, .home-xp.milestone [data-milestone-open]::after { animation: none; } }
 .ability-list { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
 .ability-row { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(255, 207, 66, .35); background: rgba(40, 30, 8, .45); }
 .ability-row b { color: #ffe680; }

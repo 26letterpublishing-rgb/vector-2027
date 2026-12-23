@@ -325,9 +325,13 @@ export function checkMilestones(c) {
     // The oldest one now (one may have been chosen on another device before this card's turn).
     const entry = waiting()[0];
     if (!entry) { finish(); return; }
-    const openCard = () => {
+    const openCard = async () => {
+      // The three Abilities are drawn now (Jason, 2026-12-22), by the GM's computer when it can be reached.
+      let drawn = null;
+      try { drawn = await lobbyClient.openMilestone(entry.n); } catch (err) { console.error("milestone draw failed", err); }
+      if (!drawn?.options) { finish(); return; }
       try {
-        showMilestoneCard(lobbyClient.character, { ...entry, more: waiting().length - 1 }, {
+        showMilestoneCard(lobbyClient.character, { ...drawn, more: waiting().length - 1 }, {
           onPick: (pick, marks) => {
             app.milestonePicked = entry.n;
             app.milestoneShown.clear(); // the next one opens as soon as this one is in
@@ -414,7 +418,7 @@ export function checkActionUnlocks(c) {
       info: {
         key: "prone-unlocked", title: "PRONE UNLOCKED!", name: "Prone", req: `DEX ${PRONE_RULES.unlockDEX}`, attr: "DEX", art: UNLOCK_ART.prone, icon: "unlock-prone",
         tagline: "Get low. Stay steady.",
-        text: `Lie down on purpose in ${PRONE_RULES.dropSeconds} second. Shots from ${PRONE_RULES.gunMinDistance} or more hexes away get ${PRONE_RULES.gunToHit} To-Hit against you, and some guns (like sniper rifles) get a bonus when fired from the ground. Melee attacks get an easier time (−${-TACKLE_RULES.proneMeleeDefense} to your Defense), and you Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`,
+        text: `Lie down on purpose in ${PRONE_RULES.dropSeconds} second. Shots from ${PRONE_RULES.gunMinDistance} or more hexes away get ${PRONE_RULES.gunToHit} To-Hit against you, and some guns (like sniper rifles) get a bonus when fired from the ground. Melee attacks get an easier time (−${-TACKLE_RULES.proneMeleeDefense} to your Defense), you can't use Melee from the ground, and you Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`,
         affects: [["Get down", `${PRONE_RULES.dropSeconds}s (counts as Recovery)`], ["Guns from afar", `${PRONE_RULES.gunToHit} To-Hit on you at ${PRONE_RULES.gunMinDistance}+ hexes`], ["Sniper rifles", "a bonus from the ground (on the gun's stats)"]],
         button: "Hit the dirt!",
       },

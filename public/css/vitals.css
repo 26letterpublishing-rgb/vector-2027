@@ -77,3 +77,9 @@ small.pool-growth { color: #cdb8ff; white-space: nowrap; }
 .fx .fx-r { color: #f2fff5; font-weight: 700; }
 .what-if.fx > span { display: block; }
 .phase-math .pm-line.fx { white-space: normal; }
+/* Stopwatches on weapons and Abilities (fight/actionwatches.js). */
+.act-watch { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
+.ab-item .act-watch { margin: 4px 8px; }
+.act-watch svg { width: 72px; height: 88px; flex: none; }
+.act-watch small { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+.act-watch small b { color: var(--text); }

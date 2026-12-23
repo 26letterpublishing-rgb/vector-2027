@@ -3,6 +3,7 @@
 // Pure rules, no DOM. Never a name of an Ability the player hasn't been offered.
 import { attributeKeys } from "./config.js";
 import { skillFamily } from "./creation.js";
+import { recentOffers } from "./milestoneoffers.js";
 import { ABILITY_SECTIONS, abilityInfo, abilitySection, drawWithLocks, lottery } from "./abilities.js";
 
 const CHOICES = 3; // Abilities offered at a Milestone
@@ -30,7 +31,9 @@ export function poolSources(c) {
 // The same draw the Milestone makes: weighted by balls, without the ones waiting in an unanswered Milestone, locked
 // cards (Lock-On) certain.
 export function milestoneForecast(c) {
-  const waiting = (c.pendingMilestones || []).flatMap((m) => m.options || []);
+  const lockedIds = new Set(Object.values(c.lockedAbilities || {}));
+  // (2026-12-22: nor the last three Milestones' offers, unless they're locked.)
+  const waiting = [...(c.pendingMilestones || []).flatMap((m) => m.options || []), ...recentOffers(c).flat()].filter((id) => !lockedIds.has(id));
   const draw = drawWithLocks(c, () => 0, CHOICES, waiting);
   const locked = draw.locked.map((i) => draw.options[i]);
   const skip = new Set([...waiting, ...locked]);
