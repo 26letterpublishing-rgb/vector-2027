@@ -8046,3 +8046,16 @@ Approved on `03 Other Resources/Stats Spider Chart Preview.html` ("I like all of
 - The stats never change in this one*. *A tap on the web shakes it. *Same category, need for the Stats view, and start (session 2 or Milestone 10) as #90.
 - Jason, 2026-12-23: "players can't look at the stats screen during combat." The Stats view and its pill are gone while a fight runs; #90 and #91 end when one starts.
 - *The black cat, the drones and the cheeseburger puck borrow the map from the Stats view and give the Stats view back when they end. Switching to the Stats view partway ends the cat and the burger.
+
+## The second bug hunt (Jason, 2026-12-23: "keep going until you have trouble finding new bugs")
+The list, with the rules questions still open: `../03 Other Resources/Bug Hunt 2 2026-12-23.md`.
+My picks, not yet approved\*:
+- \*Stop Combat while someone is dying: they are knocked out, no death save (question 1 on the list).
+- \*A new character whose color was taken while it waited gets the nearest free one. \*Long lists go on to side 2 of the printed sheet.
+- \*A fence pays for ammo by the rounds left. \*Undo works by difference: what happened since stays. \*Courier items nobody can afford are hidden.
+- \*Change of Plans drops a live grenade. \*Hit Object gets the usual multipliers. \*A chair doesn't interrupt a hit that was Nullified.
+- \*EMP uses the real spot; Special Delivery goes to the seen spot. \*A Concussion Grenade at your own feet pushes a random way.
+- \*An Amp round counts for everyone in a cone. \*A Counterattack freeze is lost when its window runs out.
+- \*Practice gives a lost Drone back. \*Dead characters start unticked in the Encounter list.
+- \*Someone who goes down on their own turn gives it up. \*A phone reloads out of a fight that has ended.
+- \*Load requests are kept 12 hours, like checks.

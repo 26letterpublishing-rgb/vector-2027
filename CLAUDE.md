@@ -129,3 +129,4 @@ the working build; `../Vector 2027/` is Codex's old build.
 - New actions, HP layers and Aspects are data entries in `config.js`.
 - Show only real game data in decorative readouts.
 - Red is reserved for game-wide pauses; use magenta elsewhere.
+- From the second bug hunt (2026-12-23): group shots pay once (`a.paid`, `groupAmp`). `realPos` / `seenHex` for hidden characters: never show or log the real spot. The mode travels as `combat.state.freeForAll`. Phones get `sendAgain` / `cameBack` after a dropout. A form with its own button goes in `FORMS` (`ui/drafts.js`), calls `clearDrafts`, and is kept per GM tab (`ui.awayDrafts` in menu.js). `character.diedHow` is set only for a death without a failed save. `end()` clears everything about dying.
