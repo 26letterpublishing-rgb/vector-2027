@@ -4,7 +4,7 @@
 import { SKILL_ABILITIES, abilityInfo, lottery, savedStrikes } from "../engine/abilities.js";
 import { checkTotal } from "../engine/dice.js";
 import { MONTHS } from "../engine/playclock.js";
-import { attributeOptions, BIG_DICE_FULL, bigDiceLeft, skillOption } from "../engine/advancement.js";
+import { attributeOptions, bigDiceFull, bigDiceLeft, bigDiceName, skillOption } from "../engine/advancement.js";
 import { ALL_SKILLS, ATTRIBUTES, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
 import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel, skillForRolls, gearSkillBonus, gearSkillNames } from "../engine/rules.js";
@@ -57,26 +57,21 @@ function growthHTML(c, purchase) {
 // spend: { xp } when this player may spend XP on this sheet right now.
 export function attributeCard(c, key, visibleCount, spend = null) {
   const pool = attributeDice(c, key);
-  // (Attribute) Mastery!: the icons show the size actually rolled (Jason, 2026-12-06); XP still buys the die underneath.
-  const rolled = rollingDice(c, key);
   const rating = attributeRating(c, key);
-  const atMax = rating >= 16;
   const options = spend ? attributeOptions(c, key) : [];
   const buyAttrs = (o) => (spend && o && !o.blocked && spend.xp >= o.cost
     ? `data-buy="${o.type}" data-attr="${key}" data-index="${o.index ?? ""}" data-cost="${o.cost}" data-from="${rating}"` : "disabled");
   const dice = pool.map((sides, index) => {
-    const canUpgrade = !atMax && sides < 10;
     const o = options.find((x) => x.type === "die-up" && x.index === index);
-    const shown = rolled[index] ?? sides;
-    const mastery = shown !== sides ? ` (Mastery: rolls as a d${shown})` : "";
-    const tip = (o?.blocked ? BIG_DICE_FULL : canUpgrade ? `Upgrade d${sides} to d${sides + 2}: ${sides + 2} XP` : "Maximum die") + mastery;
-    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}${spend && o && !o.blocked && spend.xp >= o.cost ? " can-buy" : ""}" ${buyAttrs(o)} title="${spend ? tip : `d${shown}`}"><svg class="character-die d${shown}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${shown}"></use></svg>${spend ? `<small>${canUpgrade ? `${sides + 2} XP` : "MAX"}</small>` : ""}</button>`;
+    const canUpgrade = spend ? Boolean(o) : sides < 10, shown = sides;
+    const tip = o?.blocked ? bigDiceFull(o.to) : canUpgrade ? `Upgrade d${sides} to d${sides + 2}: ${o?.cost ?? sides + 2} XP` : "Maximum die";
+    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}${spend && o && !o.blocked && spend.xp >= o.cost ? " can-buy" : ""}" ${buyAttrs(o)} title="${spend ? tip : `d${shown}`}"><svg class="character-die d${shown}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${shown}"></use></svg>${spend ? `<small>${canUpgrade ? `${o.cost} XP` : "MAX"}</small>` : ""}</button>`;
   }).join("");
   const addOption = options.find((x) => x.type === "die-add");
-  const addDie = spend && pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";
+  const addDie = spend && pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: ${addOption?.cost ?? 4} XP"><strong>+</strong><small>${addOption?.cost ?? 4} XP</small></button>` : "";
   return `<article class="character-attribute${key === "NUL" ? " null-attr" : ""}" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
     <header><h3>${attributeHeader(key, visibleCount)}</h3><div class="character-attribute-rating"><strong>${rating}</strong><span>${key}</span></div></header>
-    <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>${options.some((o) => o.blocked) ? `<small class="big-dice-full">${BIG_DICE_FULL}</small>` : ""}${spend && options.length ? growthHTML(c, { attr: key }) : ""}
+    <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>${[...new Set(options.filter((o) => o.blocked).map((o) => bigDiceFull(o.to)))].map((t) => `<small class="big-dice-full">${t}</small>`).join("")}${spend && options.length ? growthHTML(c, { attr: key }) : ""}
   </article>`;
 }
 
@@ -226,9 +221,9 @@ export function bindXpButtons(rootEl) {
     } else {
       const attr = b.dataset.attr;
       const index = b.dataset.index === "" ? undefined : Number(b.dataset.index);
-      const who = sheetUnit().character, big = type === "die-up" && attributeDice(who, attr)[index] >= 6;
+      const who = sheetUnit().character, to = type === "die-up" ? attributeDice(who, attr)[index] + 2 : 0;
       const what = type === "die-add" ? "add a d4" : `grow a d${attributeDice(sheetUnit().character, attr)[index]} into a d${attributeDice(sheetUnit().character, attr)[index] + 2}`;
-      buy({ attr, from, send: { type, attr, index } }, `${ATTRIBUTE_NAMES[attr]} ${from} → ${from + 1}`, `Spend ${cost} XP to ${what}.${big ? ` D8/D10 upgrades left for this Attribute: ${bigDiceLeft(who, attr)}.` : ""}`, cost);
+      buy({ attr, from, send: { type, attr, index } }, `${ATTRIBUTE_NAMES[attr]} ${from} → ${from + 1}`, `Spend ${cost} XP to ${what}.${to >= 8 ? ` ${bigDiceName(to)} upgrades left for this Attribute: ${bigDiceLeft(who, attr, to)}.` : ""}`, cost);
     }
   }));
   const learnBox = rootEl.querySelector(".skill-learn");

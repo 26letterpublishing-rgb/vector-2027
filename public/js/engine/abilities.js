@@ -7,7 +7,7 @@
 // system toward a desired Aspect"). An Ability already owned leaves the lottery.
 //
 // Pure functions only: no randomness except through the rng passed in.
-import { ATTRIBUTES, MINI_RULES } from "./config.js";
+import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
 import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
 import { REAL_CLASS_ABILITIES, GHOST_EYES, CLASS_BONUS, GHOST_HIGH_BALLS } from "./classabilities.js";
@@ -29,8 +29,9 @@ export const UNIVERSAL = {
   },
   mastery: {
     title: "Mastery!",
-    text: "Every die you roll for this Attribute is one size bigger (d4→d6 … d10→d12, d12→d20).",
-    balls: { 14: 1, 15: 2, 16: 4 },
+    // Jason, 2026-12-22: it unlocks buying d12s instead of making every die bigger; balls 1, 2, 4, 8, 16 ("It keeps it consistent").
+    text: "You can grow this Attribute's d10s into d12s for 12 XP each: one for each Milestone's XP you take.",
+    balls: { 12: 1, 13: 2, 14: 4, 15: 8, 16: 16 },
   },
 };
 
@@ -740,7 +741,7 @@ export function powerAbilityFor(profile) {
 const CARD_RULES = {
   fusion: ["Two matching {A} dice fuse into one worth both (5 + 5 → 10)", "Only on checks, and each die fuses once"],
   explode: ["A {A} die that rolls its max adds a new die one size bigger", "The new die can explode too"],
-  mastery: ["Every {A} die is one size bigger", "d10 → d12 · d12 → d20", "Always on"],
+  mastery: ["Grow your {A} d10s into d12s for 12 XP each", "One for each Milestone's XP you take", "{A} can go past 16, up to 20"],
   "broken-vessel": ["Spend Exertion to multiply your gun damage", "×1.5 for 1 point, +0.5 for each extra point", "Doesn't work with rocket launchers"],
   "mega-melee": ["Spend Exertion to multiply your Melee damage", "×1.5 for 1 point, +0.5 for each extra point"],
   stagger: ["Your critical Melee hits stop the target's stopwatch for 2 seconds"],
@@ -823,8 +824,8 @@ export function abilityInfo(idOrName) {
   }
   const [kind, attr] = String(idOrName || "").split(":");
   const u = UNIVERSAL[kind];
-  if (u && ATTRIBUTES.includes(attr)) {
-    return { id: idOrName, kind, attr, pool: "universal", name: `${attr} ${u.title}`, text: u.text, rules: CARD_RULES[kind].map((r) => r.replace("{A}", attr)), tag: `${attr} Attribute` };
+  if (u && (ATTRIBUTES.includes(attr) || attr === NULL_ATTR)) {
+    return { id: idOrName, kind, attr, pool: "universal", name: `${attr} ${u.title}`, text: u.text, rules: CARD_RULES[kind].map((r) => r.replaceAll("{A}", attr)), tag: `${attr} Attribute` };
   }
   const h = heritageInfo(idOrName);
   if (h) return h;
@@ -1018,7 +1019,8 @@ export function lottery(character) {
 
 function fullLottery(character) {
   const list = [];
-  for (const attr of ATTRIBUTES) {
+  // Null too, for those who have it (Jason, 2026-12-22).
+  for (const attr of attributeKeys(character)) {
     const rating = attributeRating(character, attr);
     for (const kind of Object.keys(UNIVERSAL)) {
       const id = abilityId(kind, attr);
@@ -1065,7 +1067,7 @@ export function drawAbilities(character, rng = Math.random, n = 3, exclude = [])
 
 // ---------- Dice effects -------------------------------------------------
 
-// dieUp / rollingDice (Mastery!) live in rules.js so the Aim dice can use them.
+// dieUp / rollingDice live in rules.js so the Aim dice can use them.
 export { dieUp, rollingDice };
 
 // A roll that can grow. Fusion and Explosions work on Attribute checks

@@ -155,7 +155,9 @@ export function loseRating(c, rng = Math.random) {
   const keys = ATTRIBUTES.filter((k) => c.attributes?.[k]?.dice && ratingForDice(c.attributes[k].dice) > 1);
   if (!keys.length) return null;
   const key = keys[Math.floor(rng() * keys.length)];
-  c.attributes[key].dice = dicePoolForRating(ratingForDice(c.attributes[key].dice) - 1);
+  // With d12s (Mastery!) one of them shrinks; otherwise the usual dice for the new Rating.
+  const dice = c.attributes[key].dice, at = dice.indexOf(12);
+  c.attributes[key].dice = at >= 0 ? dice.map((d, i) => (i === at ? 10 : d)).sort((a, b) => b - a) : dicePoolForRating(ratingForDice(dice) - 1);
   return key;
 }
 

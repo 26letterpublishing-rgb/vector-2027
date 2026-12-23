@@ -21,10 +21,10 @@ const withRatings = (ratings, abilities = []) => ({
   abilities: abilities.map((id) => ({ id, name: abilityInfo(id).name, milestone: 1 })),
 });
 
-test("balls follow Jason's tables (Fusion 6–10, Explosions 13–16, Mastery 14–16)", () => {
+test("balls follow Jason's tables (Fusion 6–10, Explosions 13–16, Mastery 12–16)", () => {
   assert.deepEqual([5, 6, 7, 8, 9, 10, 16].map((r) => ballsAt("fusion", r)), [0, 1, 2, 4, 8, 16, 16]);
   assert.deepEqual([12, 13, 14, 15, 16].map((r) => ballsAt("explode", r)), [0, 1, 2, 4, 8]);
-  assert.deepEqual([14, 15, 16].map((r) => ballsAt("mastery", r)), [1, 2, 4]);
+  assert.deepEqual([11, 12, 13, 14, 15, 16, 20].map((r) => ballsAt("mastery", r)), [0, 1, 2, 4, 8, 16, 16]);
   assert.equal(Object.keys(UNIVERSAL).length, 3);
 });
 
@@ -36,7 +36,7 @@ test("the lottery holds every Ability the Ratings qualify for; owned ones leave 
   assert.ok(fresh.filter((e) => SKILL_ABILITIES[e.id]?.mini).every((e) => e.balls <= 2));
   const c = withRatings({ STR: 16, DEX: 7 }, QUIET);
   assert.deepEqual(lottery(c), [
-    { id: "fusion:STR", balls: 16 }, { id: "explode:STR", balls: 8 }, { id: "mastery:STR", balls: 4 },
+    { id: "fusion:STR", balls: 16 }, { id: "explode:STR", balls: 8 }, { id: "mastery:STR", balls: 16 },
     { id: "fusion:DEX", balls: 2 }, { id: "stagger", balls: 2 }, { id: "carnage", balls: 1 },
   ]);
   const owned = withRatings({ STR: 16, DEX: 7 }, ["fusion:STR", ...QUIET]);
@@ -52,16 +52,16 @@ test("three different Abilities are drawn, weighted by balls; fewer when the lot
   assert.equal(drawAbilities(c, () => 0.999, 1)[0], "carnage");
   assert.deepEqual(drawAbilities(withRatings({ WIL: 6, PER: 1 }, [...QUIET, "deep-breath"]), Math.random).sort(), ["adrenaline", "energy", "fusion:WIL"]);
   assert.deepEqual(drawAbilities(withRatings({}, QUIET), Math.random), []);
-  // Weighting: STR Fusion (16 of 33 balls) comes first about 48% of the time.
+  // Weighting: STR Fusion (16 of 45 balls) comes first about 36% of the time.
   let n = 0;
   for (let k = 0; k < 4000; k++) if (drawAbilities(c, Math.random, 1)[0] === "fusion:STR") n++;
-  assert.ok(Math.abs(n / 4000 - 16 / 33) < 0.04, `${n / 4000}`);
+  assert.ok(Math.abs(n / 4000 - 16 / 45) < 0.04, `${n / 4000}`);
 });
 
-test("Mastery! makes every die of that Attribute one size bigger (d10→d12, d12→d20)", () => {
+test("Mastery! no longer changes what is rolled (Jason, 2026-12-22: it unlocks buying d12s)", () => {
   assert.deepEqual([4, 6, 8, 10, 12, 20].map(dieUp), [6, 8, 10, 12, 20, 20]);
   const c = withRatings({ STR: 16, DEX: 5 }, ["mastery:STR"]);
-  assert.deepEqual(rollingDice(c, "STR"), [12, 12, 12, 12]);
+  assert.deepEqual(rollingDice(c, "STR"), [10, 10, 10, 10]);
   assert.deepEqual(rollingDice(c, "DEX"), dicePoolForRating(5), "other Attributes unchanged");
 });
 

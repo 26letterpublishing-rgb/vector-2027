@@ -23,7 +23,6 @@ export function attributeGridHTML(c) {
   const left = PHYSICAL.filter((k) => c.attributes[k]?.visible);
   const right = MENTAL.filter((k) => c.attributes[k]?.visible);
   const card = (key) => {
-    // (Attribute) Mastery!: the size actually rolled (Jason, 2026-12-06).
     const dice = rollingDice(c, key).map((sides) => `<span class="character-die-choice"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg><small>d${sides}</small></span>`).join("");
     return `<article class="character-attribute fade-in" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
       <header><h3>${header(key, visible.length)}</h3><div class="character-attribute-rating"><strong>${attributeRating(c, key)}</strong><span>${key}</span></div></header>

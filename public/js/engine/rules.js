@@ -276,12 +276,10 @@ export function dieUp(sides) {
   return sides >= 12 ? 20 : sides + 2;
 }
 
-// The dice an Attribute actually rolls: the "(Attribute) Mastery!" Ability
-// (engine/abilities.js) makes each one a size bigger.
+// The dice an Attribute actually rolls: its own. (Until 2026-12-22 Mastery! made each one a size bigger; now it lets
+// a player buy d12s with XP, engine/advancement.js.)
 export function rollingDice(character, attr) {
-  const dice = attributeDice(character, attr);
-  const mastered = (character?.abilities || []).some((a) => (a.id || a.name) === `mastery:${attr}`);
-  return mastered ? dice.map(dieUp) : [...dice];
+  return [...attributeDice(character, attr)];
 }
 
 // A gun's own draw and reload times (Quickdraw, faster reloads).

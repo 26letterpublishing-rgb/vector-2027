@@ -3,7 +3,7 @@
 // Per Ability: `use` = how it comes up in play, `example` = one worked example. {A} = the Attribute.
 // Class, Race and Ghost Eyes Abilities have only their own full text (Jason's words) and the game words below.
 import { abilityInfo } from "./abilities.js";
-import { attributeDice, dieUp, skillLevel } from "./rules.js";
+import { attributeDice, skillLevel } from "./rules.js";
 
 const ALWAYS = "Always on. You don't have to do anything.";
 const AT_MILESTONE = "Works when you choose a Milestone reward, right on the cards.";
@@ -12,7 +12,7 @@ export const ABILITY_DETAILS = {
   // Dice
   fusion: { use: "Happens by itself whenever you roll {A} for a check.", example: "You roll 5, 5 and 3 on your {A} dice. The two 5s become one 10, so you have a 10 and a 3." },
   explode: { use: "Happens by itself whenever you roll {A} for a check.", example: "Your d6 lands on 6, so a d8 joins the roll. If that d8 lands on 8, a d10 joins too." },
-  mastery: { use: ALWAYS, example: "A d6 becomes a d8, so it can roll as high as 8." },
+  mastery: { use: "On your Stats tab, tap an {A} d10 to spend XP on it.", example: "A d10 becomes a d12, so it can roll as high as 12." },
   "brutal-fusion": { use: "Happens by itself when you roll damage.", example: "You roll 5, 5 and 2 for damage. The 5s become 20, so you have 22 instead of 12." },
   "brutal-explosions": { use: "Happens by itself when you roll damage.", example: "A d8 lands on 8, so you add a d10 to the damage." },
   shrapnel: { use: "Happens by itself when your attack hits.", example: "Two dice explode on your To-Hit roll, so you roll 2 more damage dice, the size of your weapon's biggest die." },
@@ -116,9 +116,8 @@ export const WORDS_SHOWN = 4;
 function forYou(info, character) {
   if (!character) return "";
   if (info.kind === "mastery") {
-    const dice = attributeDice(character, info.attr);
-    const list = (d) => d.map((x) => `d${x}`).join(" + ");
-    return dice.length ? `Your ${info.attr} dice go from ${list(dice)} to ${list(dice.map(dieUp))}.` : "";
+    const n = attributeDice(character, info.attr).filter((d) => d === 10).length;
+    return n ? `You have ${n} ${info.attr} d10${n === 1 ? "" : "s"} you could grow.` : `You have no ${info.attr} d10s to grow right now.`;
   }
   if (info.kind === "guard-up") { const d = skillLevel(character, "Dodge"); return `Your Dodge is ${d}, so you'd add ${d * 2 + 3}.`; }
   if (info.kind === "poise") { const k = skillLevel(character, "Composure"), n = Math.floor(k / 2); return `Your Composure is ${k}, so you'd have ${n} Poise point${n === 1 ? "" : "s"} each fight.`; }

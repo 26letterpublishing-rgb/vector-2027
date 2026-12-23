@@ -1130,7 +1130,7 @@ export class LobbyHost {
     const text = r.text;
     this.save();
     this.send({ type: "milestone-done", n, text }, playerId);
-    if (pick === "xp" || abilityInfo(pick).pool !== "null") this.streamEvent("cards", playerId, pick === "xp" ? { what: "gift", kind: "XP", amount: Number(text.replace(/\D/g, "")) || 0 } : { what: "ability", id: pick });
+    if (pick === "xp" || (abilityInfo(pick).pool !== "null" && abilityInfo(pick).attr !== "NUL")) this.streamEvent("cards", playerId, pick === "xp" ? { what: "gift", kind: "XP", amount: Number(text.replace(/\D/g, "")) || 0 } : { what: "ability", id: pick });
     this.broadcast();
     this.onChange();
   }
@@ -1385,7 +1385,7 @@ export class LobbyHost {
       if (!info) return;
       refreshOffers(c);
       this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} won a new Ability from the claw machine: ${info.name}.`, unread: false });
-      if (info.pool !== "null") this.streamEvent("cards", playerId, { what: "ability", id: info.id });
+      if (info.pool !== "null" && info.attr !== "NUL") this.streamEvent("cards", playerId, { what: "ability", id: info.id });
       this.save(); this.broadcast(); this.onChange();
       return;
     }

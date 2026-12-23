@@ -13,7 +13,7 @@
 // Unit state (per fight, reset in combat.js freshCombatFields):
 //   unit.unobserved      Unobserved is banked: the next Dodge gets +Null
 //   unit.signalJamUntil  combat time this unit's Signal Jam ends
-import { ownsAbility } from "./abilities.js";
+import { addThrow, newDiceRun, ownsAbility } from "./abilities.js";
 import { attributeRating, rollingDice, corePenalty } from "./rules.js";
 import { checkTotal } from "./dice.js";
 import { hexDistance, sameHex } from "./hexgrid.js";
@@ -37,7 +37,10 @@ const live = (combat) => combat.state.units.filter((u) => u.pos && !u.defeated);
 export const OVERWRITE_PER_POINT = 0.1;
 export function rollOverwrite(combat, unit) {
   const c = unit.character;
-  const results = rollingDice(c, "NUL").map((s) => 1 + Math.floor(combat.rng() * s));
+  // Null's Die Fusion and Dice Explosions! work on it too*.
+  const sides = rollingDice(c, "NUL"), run = newDiceRun(sides, sides.map(() => "NUL"));
+  for (let guard = 0; run.pending && guard < 40; guard += 1) addThrow(run, c, run.pending.sides.map((s) => 1 + Math.floor(combat.rng() * s)));
+  const results = run.values;
   const r = checkTotal({ results, corePenalty: corePenalty(c) });
   unit.overwriteAmp = Math.round((1 + OVERWRITE_PER_POINT * r.total) * 100) / 100;
   return { total: r.total, results, amp: unit.overwriteAmp };

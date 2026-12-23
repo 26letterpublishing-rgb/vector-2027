@@ -3,6 +3,7 @@
 //
 // Attributes: add a d4 (4 XP), or grow one die d4→d6 (6), d6→d8 (8),
 // d8→d10 (10). Each purchase is +1 Rating; at most 4 dice, d10, Rating 16.
+// With that Attribute's Mastery! also d10→d12 (12 XP), up to Rating 20 (Jason, 2026-12-22).
 // Only a revealed Attribute can be bought.
 //
 // Skills: level 0→1 costs 1 XP. For a new level L ≥ 2, C = L − 1 (L = 2, 3)
@@ -17,26 +18,35 @@ import { ratingForDice } from "./dice.js";
 import { skillFamily } from "./creation.js";
 
 export const DIE_ADD_COST = 4;
-export const DIE_UPGRADE_COST = { 4: 6, 6: 8, 8: 10 };
+export const DIE_UPGRADE_COST = { 4: 6, 6: 8, 8: 10, 10: 12 };
 const MAX_DICE = 4;
 
 // Growing a die to a d8 or d10 is limited (Jason, 2026-12-22): "Players can buy up to two D8/D10 per attribute per XP
 // milestone." Rewards add up only if no XP was spent in between (three in a row: 6), and never carry over otherwise.
-// character.bigDice = { allow, used: { STR: 1 }, spent }. Before a first XP reward everyone has the usual two.*
+// D12s (Mastery!) have their own limit, half of it: one per Attribute per reward, adding up the same way.
+// character.bigDice = { allow, used: { STR: 1 }, used12: { STR: 1 }, spent }. Before a first XP reward everyone has the usual two.*
 export const BIG_DICE_PER_REWARD = 2;
 export const isBigDie = (sides) => sides >= 8;
-export const bigDiceLeft = (character, key) => Math.max(0, (character?.bigDice?.allow ?? BIG_DICE_PER_REWARD) - (character?.bigDice?.used?.[key] || 0));
-export const BIG_DICE_FULL = "No D8/D10 upgrades left for this Attribute until your next Milestone XP.";
+// to: the size the die would become.
+export function bigDiceLeft(character, key, to = 8) {
+  const allow = character?.bigDice?.allow ?? BIG_DICE_PER_REWARD;
+  return Math.max(0, to >= 12 ? Math.floor(allow / BIG_DICE_PER_REWARD) - (character?.bigDice?.used12?.[key] || 0) : allow - (character?.bigDice?.used?.[key] || 0));
+}
+export const bigDiceName = (to) => (to >= 12 ? "D12" : "D8/D10");
+export const bigDiceFull = (to) => `No ${bigDiceName(to)} upgrades left for this Attribute until your next Milestone XP.`;
 // A Milestone's XP was taken. (XP from anywhere else never raises the limit.)
 export function addBigDice(character) {
   const now = character.bigDice;
-  character.bigDice = now && !now.spent ? { ...now, allow: now.allow + BIG_DICE_PER_REWARD } : { allow: BIG_DICE_PER_REWARD, used: {}, spent: false };
+  character.bigDice = now && !now.spent ? { ...now, allow: now.allow + BIG_DICE_PER_REWARD } : { allow: BIG_DICE_PER_REWARD, used: {}, used12: {}, spent: false };
 }
-function noteSpending(character, key = null) {
+function noteSpending(character, key = null, to = 0) {
   const now = character.bigDice || { allow: BIG_DICE_PER_REWARD, used: {} };
-  character.bigDice = { ...now, spent: true, used: key ? { ...now.used, [key]: (now.used?.[key] || 0) + 1 } : { ...now.used } };
+  const list = to >= 12 ? "used12" : "used";
+  character.bigDice = { ...now, spent: true, ...(key ? { [list]: { ...now[list], [key]: (now[list]?.[key] || 0) + 1 } } : {}) };
 }
 const MAX_RATING = 16;
+const MASTERED_RATING = 20;
+const mastered = (character, key) => (character?.abilities || []).some((a) => (a.id || a.name) === `mastery:${key}`);
 
 // Which Attribute prices a Skill: its governing Attribute. Melee and
 // Firearms are both governed by DEX (Jason, 2026-11-28; the older Deep Dive
@@ -79,10 +89,11 @@ export function attributeOptions(character, key) {
   const a = character.attributes[key];
   if (!a?.visible) return [];
   const rating = ratingForDice(a.dice);
-  if (rating >= MAX_RATING) return [];
+  const master = mastered(character, key);
+  if (rating >= (master ? MASTERED_RATING : MAX_RATING)) return [];
   const off = raceDiscount(character, key);
-  const options = a.dice.map((sides, index) => (DIE_UPGRADE_COST[sides]
-    ? { type: "die-up", attr: key, index, from: sides, to: sides + 2, cost: DIE_UPGRADE_COST[sides] - off, ...(isBigDie(sides + 2) && !bigDiceLeft(character, key) ? { blocked: true } : {}) }
+  const options = a.dice.map((sides, index) => (DIE_UPGRADE_COST[sides] && (sides < 10 || master)
+    ? { type: "die-up", attr: key, index, from: sides, to: sides + 2, cost: DIE_UPGRADE_COST[sides] - off, ...(isBigDie(sides + 2) && !bigDiceLeft(character, key, sides + 2) ? { blocked: true } : {}) }
     : null)).filter(Boolean);
   if (a.dice.length < MAX_DICE) options.push({ type: "die-add", attr: key, cost: DIE_ADD_COST - off });
   return options;
@@ -115,12 +126,12 @@ export function buy(character, purchase) {
   const cost = costOf(character, purchase);
   if (cost == null) return { ok: false, error: "That can't be bought right now." };
   const growing = purchase.type === "die-up" ? character.attributes[purchase.attr].dice[purchase.index] + 2 : 0;
-  if (isBigDie(growing) && !bigDiceLeft(character, purchase.attr)) return { ok: false, error: BIG_DICE_FULL };
+  if (isBigDie(growing) && !bigDiceLeft(character, purchase.attr, growing)) return { ok: false, error: bigDiceFull(growing) };
   const xp = character.xp || 0;
   if (xp < cost) return { ok: false, error: `Needs ${cost} XP (you have ${xp}).` };
   character.xp = xp - cost;
   character.xpSpent = (character.xpSpent || 0) + cost;
-  noteSpending(character, isBigDie(growing) ? purchase.attr : null);
+  noteSpending(character, isBigDie(growing) ? purchase.attr : null, growing);
   if (purchase.type === "skill") {
     const from = skillLevel(character, purchase.skill);
     character.skills[purchase.skill] = from + 1;

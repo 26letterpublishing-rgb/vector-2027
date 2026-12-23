@@ -77,6 +77,8 @@ the working build; `../Vector 2027/` is Codex's old build.
 - Stopwatches on Abilities and weapons (2026-12-22): `fight/actionwatches.js`; a new Ability that takes time in a fight goes in `TIMED`.
 - 6 / 8 Attribute awards (2026-12-22): `engine/attrawards.js` (given in LobbyHost `broadcast`, kept in `c.attrAwards`), card and sound in `ui/attraward.js`.
 - D8/D10 limit (2026-12-22): `character.bigDice` in `engine/advancement.js`; every place that gives a Milestone's XP calls `addBigDice`.
+- Mastery! (2026-12-22) only unlocks buying d12s (`attributeOptions`, Rating up to 20; `bigDice.used12`). Lists of an Attribute's Abilities use `attributeKeys(c)`: Null has them too.
+- Fresh start (2026-12-22): `js/freshstart.js` clears old characters once per browser. A new per-room or per-character save key goes in its `PER_ROOM` list.
 - Ban Hammer balls for passes (2026-12-22): `character.passed`, counted by `applyMilestoneMarks` and `rerollMilestone` (`notePassed` in engine/abilities.js).
 - Jidōhanbaiki's balls (2026-12-22): `ui/ballflight.js` (one canvas over the page; `openVendingMachine` hands it to `onDone(flight)`, the Milestone card calls `flight.land` and stops it when it closes).
 - One hallucination at a time (2026-12-21): `ui/ghostslot.js` (`hold(promise)`, `slotTaken()`). A new one returns a promise from `run()` that lasts until all of it, waits included, is over; armed ones check `slotTaken()` at their trigger and `hold()` what they play. Only #9 may overlap.

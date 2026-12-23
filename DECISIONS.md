@@ -7940,3 +7940,22 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - Taking the XP passes on all three. Cards locked with Lock-On don't count; cards swapped away with One Free Reroll do.
 - Counting starts from this update (`c.passed`); with the last three Milestones' options left out, the first ball comes
   around Milestone 11, about 6 by Milestone 20.
+
+## Mastery! unlocks d12s (Jason, 2026-12-22; replaces "every die one size bigger")
+- "Instead of increasing all die types, let's have it "unlock" the ability to purchase a D12 for 12 XP for dice that are
+  currently D10s." Its own Attribute only; four d12s = Rating 20. Rolls top out where the old Mastery did (4d12).
+- Balls by that Attribute's Rating: 12: 1 · 13: 2 · 14: 4 · 15: 8 · 16 and up: 16 ("I like your idea of 1, 2, 4, 8 and
+  16. It keeps it consistent").
+- "D12's could only be purchased once per attribute per Milestone": its own limit beside the two d8/d10s; unspent rewards
+  add up the same way. Greys get their usual 2 off (10 XP)*.
+- Null has Die Fusion, Dice Explosions! and Mastery! too, with the same ball tables, for characters who have Null. Its
+  Fusion and Explosions also work on Overwrite's roll*. None of its Abilities are shown on the stream.
+- "Just keep the values so that 16+ is treated as 16": Skill prices, Insight, Ability balls, how often hallucinations come.
+  Damage, Threshold, speed, movement, Command Window and Null × seconds keep growing. "The damage is supposed to exceed
+  threshold drastically in the late game, that's what armor is for (especially shields)."
+- Weapon Mastery is unchanged. NPC Ratings still stop at 16.
+
+## Fresh start (Jason, 2026-12-22: "removes all "old characters" from previous versions")
+- `js/freshstart.js`: once per browser, the first time the new version opens, every character and every room's progress goes,
+  the automatic backups' characters too. Kept*: story scripts (their room can be reopened, empty), the NPC library,
+  settings, and files saved on a computer (an old character file can still be loaded by hand).
