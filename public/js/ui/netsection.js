@@ -8,7 +8,7 @@ import { escapeHtml } from "./history.js";
 import { NET_RULES, DONE_TOO_SOON, doneTooSoon } from "../engine/networktasks.js";
 
 const PIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>`;
-const ui = { open: null, answering: null, requesting: false, karma: NET_RULES.requestStep, text: "", soon: null };
+const ui = { open: null, answering: null, answer: "", requesting: false, karma: NET_RULES.requestStep, text: "", soon: null };
 let clockFn = () => 0;
 
 export const clockText = (ms) => {
@@ -36,8 +36,8 @@ function taskHTML(t, now) {
         : t.status === "claimed" ? `<button type="button" class="nw-btn ghost" data-nw="abandon" data-id="${t.id}">Abandon</button>` : ""}</div></div>` : "";
   const answer = ui.answering === t.id && t.status === "claimed"
     ? `<form class="nw-answer" data-nw-answer="${t.id}">${t.answer === "number"
-      ? `<input type="number" inputmode="decimal" required aria-label="Your answer" placeholder="Number">`
-      : `<input type="text" maxlength="200" required aria-label="Your answer" placeholder="Your report">`}<button type="submit" class="nw-btn">Send</button></form>` : "";
+      ? `<input type="number" inputmode="decimal" required aria-label="Your answer" placeholder="Number" value="${escapeHtml(ui.answer)}">`
+      : `<input type="text" maxlength="200" required aria-label="Your answer" placeholder="Your report" value="${escapeHtml(ui.answer)}">`}<button type="submit" class="nw-btn">Send</button></form>` : "";
   return `<article class="nw-task ${t.status} ${t.forYou ? "for-you" : ""}" style="opacity:${fade.toFixed(2)}">
     ${t.forYou ? `<div class="nw-foryou">JUST FOR YOU</div>` : ""}
     <div class="nw-head"><span class="nw-pin">${PIN}</span><p class="nw-teaser" data-text="${escapeHtml(mine ? t.text : t.teaser)}">${escapeHtml(mine ? t.text : t.teaser)}</p></div>
@@ -94,28 +94,39 @@ export function bindNetSection(root, { act, redraw, clock }) {
       setTimeout(() => { if (ui.soon === id) { ui.soon = null; redraw(); } }, 3000);
       return;
     }
-    if (b.dataset.asks) { ui.answering = ui.answering === b.dataset.nwDone ? null : b.dataset.nwDone; redraw(); return; }
+    if (b.dataset.asks) { ui.answer = ""; ui.answering = ui.answering === b.dataset.nwDone ? null : b.dataset.nwDone; redraw(); return; }
     go("done", { id: b.dataset.nwDone });
   }));
   box.querySelectorAll("[data-nw-answer]").forEach((f) => {
-    f.querySelector("input")?.focus();
+    // A redraw (another task, a message) keeps what's typed, with the cursor at the end.
+    const input = f.querySelector("input");
+    input.addEventListener("input", () => { ui.answer = input.value; });
+    input.focus();
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch { /* number boxes have no cursor to set */ }
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       const answer = f.querySelector("input").value.trim();
       if (!answer) return;
-      ui.answering = null;
+      ui.answering = null; ui.answer = "";
       go("done", { id: f.dataset.nwAnswer, answer });
     });
   });
   box.querySelector("[data-nw-request]")?.addEventListener("click", () => { ui.requesting = true; redraw(); });
-  box.querySelector("[data-nw-request-cancel]")?.addEventListener("click", () => { ui.requesting = false; redraw(); });
-  box.querySelector("[data-nw-text]")?.addEventListener("input", (e) => { ui.text = e.target.value; });
+  box.querySelector("[data-nw-request-cancel]")?.addEventListener("click", () => { ui.requesting = false; ui.caret = null; redraw(); });
+  const wish = box.querySelector("[data-nw-text]");
+  if (wish) {
+    const at = () => { ui.caret = document.activeElement === wish ? [wish.selectionStart, wish.selectionEnd] : null; };
+    wish.addEventListener("input", () => { ui.text = wish.value; at(); });
+    for (const type of ["keyup", "pointerup", "focus"]) wish.addEventListener(type, at);
+    wish.addEventListener("blur", () => { if (wish.isConnected) ui.caret = null; }); // (not when a redraw takes the box away)
+    if (ui.caret) { const [a, b] = ui.caret; wish.focus(); wish.setSelectionRange(a, b); }
+  }
   box.querySelectorAll("[data-nw-k]").forEach((b) => b.addEventListener("click", () => { ui.karma = Math.max(NET_RULES.requestStep, ui.karma + Number(b.dataset.nwK) * NET_RULES.requestStep); redraw(); }));
   box.querySelector("[data-nw-request-form]")?.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!ui.text.trim()) return;
     const fields = { text: ui.text.trim(), karma: ui.karma };
-    ui.requesting = false; ui.text = ""; ui.karma = NET_RULES.requestStep;
+    ui.requesting = false; ui.caret = null; ui.text = ""; ui.karma = NET_RULES.requestStep;
     go("request", fields);
   });
   box.querySelectorAll("[data-nw-price]").forEach((b) => b.addEventListener("click", () => go("price", { pay: b.dataset.nwPrice === "1" })));

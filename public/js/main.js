@@ -610,7 +610,7 @@ if (playClock) {
   }, 1000);
 }
 
-export const pendingKey = (p) => (p ?`${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}:${p.rollRound ?? ""}` : "");
+export const pendingKey = (p) => (p ?`${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}:${p.rollRound ?? ""}:${p.profile?.stage ?? ""}` : "");
 // Is this the phone's own character? In a fight that's whoever they sit in: a new character made after a death
 // joins under an id of its own (joinCandidates).
 export const isMine = (c) => Boolean(guest && c && lobbyClient?.character && c.id === (app.fightLive && guest.seat ? guest.seat : lobbyClient.character.id));

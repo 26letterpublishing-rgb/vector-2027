@@ -1128,7 +1128,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
       const form = b.closest("[data-drop-form]");
       const v = (k) => form.querySelector(`[data-drop="${k}"]`).value;
       const error = h.bmSchedule(b.dataset.dropSend, { time: v("time"), place: v("place"), minutes: v("minutes") });
-      if (!error) clearDrafts('[data-drop]');
+      if (!error) clearDrafts('[data-drop]', form); // (another order's form keeps what's typed)
       say(error || "Drop set. The player hears about it when the minutes are up on the play clock.");
     }));
     root.querySelectorAll("[data-drop-received]").forEach((b) => b.addEventListener("click", () => {

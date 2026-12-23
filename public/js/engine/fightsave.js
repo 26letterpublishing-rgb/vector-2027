@@ -13,6 +13,7 @@ export function readFight(text) {
 }
 // Put a saved fight into this Combat. The board and the state share the map (heights, walls), as in a new fight.
 export function restoreFight(combat, saved) {
+  saved.state.freeForAll ??= combat.freeForAll; // (a save from before the state had it)
   combat.state = saved.state;
   combat.gearLog = saved.gearLog || [];
   const a = saved.state.arena, b = combat.board;

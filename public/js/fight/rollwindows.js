@@ -140,7 +140,7 @@ export function openToHitPrompt(p) {
       key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
       kicker: `${p.profile.name} fires · roll To-Hit`,
       title: `${A.name} → hex ${p.targetHex.col + 1}, ${p.targetHex.row + 1}`,
-      target: `No Dodge. ${need}+ lands on the hex · ${need * 2}+ is a critical · a miss drifts 1 hex (2 if you miss by ${ROCKET_RULES.driftFarMiss}+)`,
+      target: `No Dodge. ${need}+ lands on the hex · ${need * 2}+ is a critical · ${p.profile.mech ? "a miss veers 2-4 hexes" : `a miss drifts 1 hex (2 if you miss by ${ROCKET_RULES.driftFarMiss}+)`}`,
       lines: [["To-Hit", combat.rollDescription()]],
       note: "The rocket then flies to where it lands, and explodes.",
       exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
@@ -155,20 +155,21 @@ export function openToHitPrompt(p) {
   const dodgeMod = combat.dodgeModifier(p); // phase, Sprint (+2 while running), prone (−4 vs Melee)
   const def = combat.defenseOf(p);
   const tackle = p.profile?.kind === "tackle";
+  const hold = p.profile?.wrestle ? p.profile : null; // Detain (two rolls), Disarm, Break Free
   const defName = def.skill === "Dodge" ? "Dodge" : `${def.attribute} + ${def.skill}`;
   const dummy = target.character.trainingDummy; // Practice (engine/practice.js): a flat 6, no roll
   openPrompt({
     kind: "tohit",
     urgent: true, // red: the game is waiting for this player
     key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
-    kicker: tackle ? "Tackle · roll STR + Brawn" : p.profile?.kind === "gun" ? `${p.profile.name} fires${p.profile.burst ? " a burst" : ""} · roll To-Hit` : p.profile?.kind === "melee" ? `${p.profile.name} slashes · roll To-Hit` : "Punch lands · roll To-Hit",
+    kicker: hold ? `${hold.name} · roll ${hold.toHitAttr} + ${hold.skill}` : tackle ? "Tackle · roll STR + Brawn" : p.profile?.kind === "gun" ? `${p.profile.name} fires${p.profile.burst ? " a burst" : ""} · roll To-Hit` : p.profile?.kind === "melee" ? `${p.profile.name} slashes · roll To-Hit` : "Punch lands · roll To-Hit",
     title: `${A.name} → ${target.character.name}`,
     target: dummy ? `Always dodges ${PRACTICE_RULES.dummyDodge}. No roll.` : `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
-      [tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
+      [hold ? hold.name : tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
       dummy ? ["vs Dummy", `${PRACTICE_RULES.dummyDodge}`] : [`vs ${defName}`, `${def.attribute} ${diceText(rollingDice(target.character, def.attribute))}${keep2(attributeDice(target.character, def.attribute))} + ${def.skill} ${target.character.skills[def.skill] || 0}`],
     ],
-    note: tackle ? "Beat them and you both go down (prone). Double them and only they go down. If they double you, you go down." : "Beat their Dodge to hit. Double it for a critical hit.",
+    note: hold ? { disarm: "Only a critical (double their roll) takes the weapon.", detain: hold.stage === 1 ? "Beat them to grab hold. Then one more roll to keep it: STR + Brawn." : "Beat them to hold them.", "break-free": "Beat their hold to get loose." }[hold.kind] : tackle ? "Beat them and you both go down (prone). Double them and only they go down. If they double you, you go down." : "Beat their Dodge to hit. Double it for a critical hit.",
     exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
     core: coreInfo(A, "To-Hit roll"),
     confirmLabel: "Roll for Me",
@@ -359,7 +360,7 @@ export function syncPrompts() {
   // Auto-roll (Settings): skip a roll window that has nothing to choose in it.
   const autoSkip = (kind, roller, extra, act) => {
     if (!autoRollOn() || rollWindowHasChoice(kind, roller, extra)) return false;
-    const key = `${keyFor(kind)}:${p.step}:${p.rollRound ?? ""}`;
+    const key = `${keyFor(kind)}:${p.step}:${p.rollRound ?? ""}:${p.profile?.stage ?? ""}`; // (stage: Detain rolls twice)
     if (app.autoRolledKey !== key) { app.autoRolledKey = key; if (isPromptOpen()) closePrompt(); act(); app.sig = ""; }
     return true;
   };

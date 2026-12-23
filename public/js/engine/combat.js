@@ -67,12 +67,12 @@ export class Combat {
   constructor({ board, fighters, rng = Math.random, freeForAll = false, carryOver = false }) {
     this.board = board;
     this.rng = rng;
-    this.freeForAll = freeForAll;
     this.carryOver = carryOver;
     this.listeners = new Set();
     this.state = {
       status: "setup",          // setup | running | ended
       paused: false,            // GM Pause: freezes the clock and Command Windows
+      freeForAll: Boolean(freeForAll), // in the state, so the phones know who is on whose side
       time: 0,                  // combat seconds since Begin Combat
       units: fighters.map((character) => newUnit(character)),
       queue: [],                // ready units waiting to decide, in order
@@ -986,6 +986,7 @@ export class Combat {
   }
 
   unit(id) { return this.state.units.find((u) => u.id === id); }
+  get freeForAll() { return Boolean(this.state.freeForAll); }
   isEnemy(a, b) { return a.id !== b.id && (this.freeForAll || fightSide(a.character) !== fightSide(b.character)); }
   others(id) { return this.state.units.filter((u) => u.id !== id); }
   hexOf(unit) {
@@ -1332,6 +1333,7 @@ export class Combat {
     const s = this.state;
     if (s.status !== "running" || s.paused || realSeconds <= 0) return;
     if (this.deathWaiting()) return; // Death saves: the GM's choice, or a death save to roll
+    if (s.turnLost) { delete s.turnLost; this.startNextPending(); } // someone went down on their own turn (defeat)
     const pending = s.pending;
     if (pending?.type === "decision" && pending.commandRemaining != null && !pending.expired) {
       const used = Math.min(realSeconds, pending.commandRemaining);
@@ -3991,6 +3993,8 @@ export class Combat {
       }
       if (pf.kind === "grenade") return `${pool(A, "DEX", p.attack.exertion)}${k2(A, "DEX", p.attack.exertion)} · Athletics +${skillLevel(A, "Athletics")}${pf.mods.PRONE ? ` · prone ${signed(pf.mods.PRONE)}` : ""}${(this.unit(p.attackerId).flashUntil || 0) > this.state.time ? " · flashbanged −4" : ""}${core(A, p.attack)} · vs ${pf.targetNumber} to land on the hex`;
       if (pf.kind === "tackle") return `${pool(A, "STR", p.attack.exertion)}${k2(A, "STR", p.attack.exertion)} · Brawn +${skillLevel(A, "Brawn")}${core(A, p.attack)} · no damage: it knocks people prone`;
+      // Detain, Disarm and Break Free: their own Attribute and Skill.
+      if (pf.wrestle) return `${pool(A, pf.toHitAttr, p.attack.exertion)}${k2(A, pf.toHitAttr, p.attack.exertion)} · ${pf.skill} +${skillLevel(A, pf.skill)}${pf.mods?.GRIP ? ` · their grip ${signed(pf.mods.GRIP)}` : ""}${core(A, p.attack)}`;
       const strikeBit = pf.strike ? ` · ${pf.strike.name || "Custom Strike"} ${signed(pf.strike.toHit)}${pf.strike.damage !== 1 ? `, ×${pf.strike.damage} damage` : ""}` : "";
       if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)}${k2(A, "DEX", p.attack.exertion)} · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
       return `${pool(A, "DEX", p.attack.exertion)}${k2(A, "DEX", p.attack.exertion)} · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
@@ -5483,6 +5487,8 @@ export class Combat {
     unit.awaitingResolution = false;
     unit.hold = null;
     this.state.queue = this.state.queue.filter((id) => id !== unit.id);
+    // Down on their own turn (fire while they were choosing): the turn goes to whoever is next.
+    if (this.state.pending?.type === "decision" && this.state.pending.unitId === unit.id) { this.state.pending = null; this.state.turnLost = true; }
     this.log(`${unit.character.name} is down.`, { kind: "defeat", unitId: unit.id });
     this.emit({ type: "defeat", unitId: unit.id });
     if (!unit.asleep) this.askDeathChoice(unit); // Death saves (engine/deathsave.js): the GM decides
