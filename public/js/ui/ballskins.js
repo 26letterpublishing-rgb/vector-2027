@@ -1,7 +1,7 @@
 // What each Jidōhanbaiki ball looks like (Jason, 2026-12-22: each one unique, "Rare ones like Vector could be animated.
 // Similar balls (like I through IV) could all look the same"). Approved from 03 Other Resources/Jidohanbaiki Balls Preview.html.
 // A new Ability needs a line in DESIGNS (a test checks). DESIGNS: id -> [pattern, color 1, color 2, color 3, option].
-// "@" is the Ability's own color (its Attribute's). FX: the rare ones that move or glow.
+// "@" is the Ability's own color (its Attribute's). The rare ones' moving look: ui/ballfx.js.
 const COLORS = { K: "#14161c", W: "#f7f9fc", R: "#e5383b", O: "#ff8a1e", Y: "#ffd93b", G: "#2fbf5b", L: "#b6f03c", T: "#14b8a6", B: "#2f7bff",
   N: "#16265c", C: "#45e0ff", P: "#8b45ff", M: "#ff3fa4", I: "#ffb3d4", D: "#d9a520", S: "#b9c4d0", E: "#7a4a25", A: "#5b6573", V: "#c9a4ff",
   U: "#fff0cf", X: "#6e1423", F: "#14532d" };
@@ -84,31 +84,6 @@ export const PATTERNS = {
   cards: (g, W, H, [a, b, c], word = "♠♥♣♦") => { fill(g, W, H, a); g.font = "46px 'Segoe UI Symbol', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; const s = [...word]; tiles(g, W, H, 8, 4, (x, y, w, h, i, j) => { const k = (i + j * 2) % s.length; g.fillStyle = c && k % 2 ? c : b; g.fillText(`${s[k]}\ufe0e`, x + w / 2, y + h / 2 + 3); }); },
 };
 
-// Rare ones: what moves. Each gets (g, W, H, colors, seconds, random) after its pattern.
-export const EFFECTS = {
-  // the pattern slides round the ball
-  flow: { shift: 0.05 },
-  fast: { shift: 0.14 },
-  // the colors go round the rainbow
-  rainbow: { hue: 60 },
-  // a soft light in the pattern breathes
-  pulse: { over: (g, W, H, c, t) => { g.globalAlpha = 0.22 + 0.22 * Math.sin(t * 2.4); fill(g, W, H, c[1]); g.globalAlpha = 1; } },
-  // green-on-black letters fall
-  code: { over: (g, W, H, c, t, r) => { fill(g, W, H, c[0]); g.font = "700 24px monospace"; g.textAlign = "center"; const n = 20; for (let i = 0; i < n; i += 1) { const v = 34 + r() * 60, start = r() * H, x = (i + 0.5) * (W / n); for (let k = 0; k < 8; k += 1) { g.globalAlpha = 1 - k / 8; g.fillStyle = k ? c[1] : c[2]; g.fillText(String.fromCharCode(0x30a2 + ((i * 7 + k * 5 + Math.floor(t * 3)) % 80)), x, ((start + t * v - k * 24) % (H + 60) + H + 60) % (H + 60) - 20); } } g.globalAlpha = 1; } },
-  // lights twinkle
-  sparkle: { over: (g, W, H, c, t, r) => { for (let k = 0; k < 26; k += 1) { const x = r() * W, y = H * (0.12 + r() * 0.76), p = Math.sin(t * (1.2 + r() * 1.6) + r() * 6); if (p > 0) { g.globalAlpha = p; g.fillStyle = c[2] || "#fff"; star(g, x, y, 17 * p, 4, 0.18); } } g.globalAlpha = 1; } },
-  // a galaxy turns
-  galaxy: { shift: 0.03, over: (g, W, H, c, t, r) => { for (let k = 0; k < 10; k += 1) { const x = r() * W, y = H * (0.2 + r() * 0.6), d = 34 + r() * 46; const l = g.createRadialGradient(x, y, 0, x, y, d); l.addColorStop(0, k % 2 ? c[1] : c[2]); l.addColorStop(1, "transparent"); g.globalAlpha = 0.5 + 0.2 * Math.sin(t + k); g.fillStyle = l; g.fillRect(x - d, y - d, d * 2, d * 2); } g.globalAlpha = 1; } },
-  // hot blobs rise
-  lava: { over: (g, W, H, c, t, r) => { for (let k = 0; k < 16; k += 1) { const x = r() * W, v = 12 + r() * 22, s = 14 + r() * 24, y = H + 40 - ((r() * H * 1.4 + t * v) % (H + 80)); g.fillStyle = k % 3 ? c[1] : c[2]; wrap(g, W, () => { g.beginPath(); g.ellipse(x + Math.sin(t + k) * 7, y, s, s * (1.1 + 0.2 * Math.sin(t * 1.5 + k)), 0, 0, TAU); g.fill(); }); } } },
-  // a bright line scans top to bottom
-  scan: { over: (g, W, H, c, t) => { const y = ((t * 0.35) % 1.3 - 0.15) * H, l = g.createLinearGradient(0, y - 34, 0, y + 8); l.addColorStop(0, "transparent"); l.addColorStop(0.85, c[2] || c[1]); l.addColorStop(1, "transparent"); g.globalAlpha = 0.9; fill(g, W, H, l); g.globalAlpha = 1; } },
-  // the picture slips sideways now and then
-  glitch: { over: (g, W, H, c, t) => { if (t % 2.6 > 0.7) return; const f = Math.floor(t * 9), cv = g.canvas, s = cv.width / W; for (let k = 0; k < 5; k += 1) { const y = ((f * 53 + k * 97) % 100) / 100 * H, h = 12 + ((f + k * 7) % 4) * 8, dx = (((f * 31 + k * 17) % 60) - 30); g.drawImage(cv, 0, y * s, W * s, h * s, dx, y, W, h); } } },
-  // rings spread from the icon
-  ripple: { over: (g, W, H, c, t) => { g.lineWidth = 7; for (const x of [W / 4, (W * 3) / 4]) for (let k = 0; k < 3; k += 1) { const p = (t * 0.4 + k / 3) % 1; g.globalAlpha = 1 - p; g.strokeStyle = c[2] || c[1]; g.beginPath(); g.arc(x, H / 2, 50 + p * 76, 0, TAU); g.stroke(); } g.globalAlpha = 1; } },
-};
-
 export const DESIGNS = {
   // --- one per Attribute, in its color ---
   fusion: ["bubbles", "@", "W", "K", 18], explode: ["splat", "@", "K", "W"], mastery: ["up", "K", "@", "W"],
@@ -170,28 +145,16 @@ export const DESIGNS = {
   "ge:mandela-effect": ["split", "@", "M", "W"], "ge:retroactive-null": ["arrows", "N", "@", "W"], "ge:overwrite": ["solid", "K", "@", "W"], "ge:nullification": ["sky", "K", "@", "P"],
   "ge:superior-reverence": ["petals", "@", "D", "W"], "ge:unseen-movement": ["fade", "K", "@", "N"],
 };
-export const FX = {
-  vector: ["rainbow", "scan"], joker: ["flow", "sparkle"], showstopper: ["sparkle"], "well-rounded": ["rainbow"], jidohanbaiki: ["fast"], cascade: ["flow"], mastery: ["pulse"],
-  "ds:hunter-killer": ["scan"], "ds:swarm-strike": ["fast"], "cn:hurt-me-more": ["pulse"], "ce:agent-of-chaos": ["rainbow"], "ce:black-swan": ["sparkle"], "ce:unpredictable": ["glitch"],
-  "ce:critical-mass": ["lava"], "bc:black-market-arsenal": ["scan"], "sh:kill-window": ["ripple"], "sh:outcome-foresight": ["pulse"],
-  "ge:overwrite": ["code"], "ge:nullification": ["galaxy"], "ge:collapse": ["ripple"], "ge:mandela-effect": ["glitch"], "ge:retroactive-null": ["flow"], "ge:superior-reverence": ["sparkle"],
-};
 // Quick Aim I to V, Coin Flip II... look like their first one.
 export const FAMILY = (kind) => (DESIGNS[kind] ? kind : String(kind).replace(/-\d$/, ""));
-export const isMoving = (kind) => Boolean(FX[FAMILY(kind)]);
 
-// Paint one ball's skin (W × H, twice as wide as tall). own: the Ability's color; icon: a picture already tinted; t: seconds.
-export function paintBall(g, W, H, kind, own, icon = null, t = 0) {
+// Paint one ball's skin (W × H, twice as wide as tall). own: the Ability's color; icon: a picture already tinted.
+export function paintBall(g, W, H, kind, own, icon = null) {
   const id = FAMILY(kind), [pattern, ...rest] = DESIGNS[id] || ["solid", "@"];
-  const cols = rest.slice(0, 3).map((c) => (c === "@" ? own : COLORS[c])), option = rest[3] || undefined, fx = (FX[id] || []).map((n) => EFFECTS[n]);
+  const cols = rest.slice(0, 3).map((c) => (c === "@" ? own : COLORS[c])), option = rest[3] || undefined;
   g.save(); g.setTransform(W / 512, 0, 0, H / 256, 0, 0);
-  const hue = fx.find((f) => f.hue)?.hue;
   g.filter = "none";
   PATTERNS[pattern](g, 512, 256, cols, option, seeded(id));
-  const shift = fx.reduce((s, f) => s + (f.shift || 0), 0) * t % 1;
-  if (shift) { const c = paintBall.copy ||= g.canvas.ownerDocument.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(g.canvas, 0, 0); g.drawImage(c, shift * 512, 0, 512, 256); g.drawImage(c, (shift - 1) * 512, 0, 512, 256); }
-  for (const f of fx) f.over?.(g, 512, 256, cols, t, seeded(`${id}*`));
-  if (hue) { g.globalCompositeOperation = "hue"; const l = g.createLinearGradient(0, 0, 512, 0), off = (t * hue) % 360; for (let k = 0; k <= 12; k += 1) l.addColorStop(k / 12, `hsl(${(off + k * 30) % 360} 95% 58%)`); fill(g, 512, 256, l); g.globalCompositeOperation = "source-over"; }
   // The Ability's icon on both sides, on a dark disc so every color reads.
   const ring = cols[0] === COLORS.K || cols[0] === COLORS.N ? cols[1] || own : cols[0];
   for (const x of [128, 384]) { g.fillStyle = ring; disc(g, x, 128, 54); g.fillStyle = "#0b0e14"; disc(g, x, 128, 49); if (icon) g.drawImage(icon, x - 37, 91, 74, 74); }

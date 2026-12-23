@@ -2,10 +2,11 @@
 // The drawn balls leave the machine, fly around the screen and land in the corner of their own Ability card, where
 // they keep spinning (Jason, 2026-12-22). One see-through canvas over the page; positions are screen pixels.
 import * as THREE from "../vendor/three.module.min.js";
+import { ballAuras, ballMaterial, ballSize } from "./ballfx.js";
 
 const FLY = 0.95, LAND = 0.72, GAP = 0.18; // seconds
-// skin(id): the ball's texture; tick(now): repaints the ones that move.
-export function ballFlight({ balls, skin, tick = null, color, sound = {}, reduced = false, landed = false }) {
+// skin(id): the ball's texture; kind(id): which design (the rare ones: ui/ballfx.js).
+export function ballFlight({ balls, skin, kind = (id) => id, color, sound = {}, reduced = false, landed = false }) {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:9500;pointer-events:none;margin:0";
   document.body.append(canvas);
@@ -26,7 +27,7 @@ export function ballFlight({ balls, skin, tick = null, color, sound = {}, reduce
   };
   size();
   const list = balls.map((b, i) => {
-    const mesh = new THREE.Mesh(sphere, new THREE.MeshPhysicalMaterial({ map: skin(b.id), roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }));
+    const mesh = new THREE.Mesh(sphere, ballMaterial(kind(b.id), color(b.id), skin(b.id)));
     mesh.rotation.x = 0.25;
     scene.add(mesh);
     const trail = Array.from({ length: 14 }, (_, k) => {
@@ -35,6 +36,7 @@ export function ballFlight({ balls, skin, tick = null, color, sound = {}, reduce
     });
     return { ...b, i, mesh, trail, past: [], el: null, landAt: 0, from: null, down: false, d: b.d || 40 };
   });
+  const auras = ballAuras(scene, { calm: reduced, max: 900 });
   const born = performance.now();
   let frame = 0, stopped = false;
   const ease = (k) => 1 - (1 - k) ** 3;
@@ -59,22 +61,23 @@ export function ballFlight({ balls, skin, tick = null, color, sound = {}, reduce
           b.from ||= p;
           const k = Math.min(1, (t - b.landAt) / LAND), e = k * k * (3 - 2 * k), to = spot(b);
           p = { x: p.x + (to.x - p.x) * e, y: p.y + (to.y - p.y) * e - Math.sin(k * Math.PI) * 60, d: p.d + (to.d - p.d) * e };
-          if (k >= 1) { b.down = true; b.el.closest(".ability-ball")?.classList.add("in"); sound.land?.(b.i); }
+          if (k >= 1) { b.down = b.justDown = true; b.el.closest(".ability-ball")?.classList.add("in"); sound.land?.(b.i); }
         }
       }
       b.mesh.position.set(p.x, H - p.y, 0);
       const bounce = b.down ? 1 + 0.25 * Math.max(0, 1 - (b.pop = (b.pop || 0) + 0.06)) : 1;
-      b.mesh.scale.setScalar(p.d * bounce);
+      b.mesh.scale.setScalar(p.d * bounce * ballSize(kind(b.id), reduced)); b.r = p.d / 2;
+      if (b.justDown) { b.justDown = false; auras.burst(kind(b.id), color(b.id), b.mesh.position, p.d / 2); }
       b.mesh.rotation.y += b.down ? 0.016 : 0.16;
       b.past.unshift({ ...p }); b.past.length = Math.min(b.past.length, 30);
       b.trail.forEach((m, k) => { const q = b.past[(k + 1) * 2]; m.visible = !b.down && !reduced && Boolean(q); if (q) { m.position.set(q.x, H - q.y, -60 - k); m.scale.setScalar(q.d * 0.7 * (1 - k / 15)); } });
       const banned = b.el?.closest(".banned"); b.mesh.material.color.set(banned ? 0x555555 : 0xffffff);
     }
-    tick?.(now);
+    auras.update(list.filter((b) => b.mesh.visible).map((b) => ({ kind: kind(b.id), own: color(b.id), at: b.mesh.position, r: b.r })), camera, renderer, now);
     renderer.render(scene, camera);
     frame = requestAnimationFrame(loop);
   };
-  function stop() { if (stopped) return; stopped = true; cancelAnimationFrame(frame); canvas.remove(); for (const b of list) b.mesh.material.dispose(); sphere.dispose(); dot.dispose(); for (const b of list) for (const m of b.trail) m.material.dispose(); renderer.dispose(); }
+  function stop() { if (stopped) return; stopped = true; cancelAnimationFrame(frame); canvas.remove(); for (const b of list) b.mesh.material.dispose(); sphere.dispose(); dot.dispose(); for (const b of list) for (const m of b.trail) m.material.dispose(); auras.dispose(); renderer.dispose(); }
   frame = requestAnimationFrame(loop);
   if (!landed) sound.fly?.();
   return {

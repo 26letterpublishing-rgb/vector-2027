@@ -19,7 +19,8 @@ import { abilityIcon, abilityIconURL } from "./abilityicons.js";
 import { tintPicture } from "./itemart.js";
 import { sound } from "./sound.js";
 import { ballFlight } from "./ballflight.js";
-import { isMoving, paintBall } from "./ballskins.js";
+import { FAMILY, paintBall } from "./ballskins.js";
+import { ballAuras, ballMaterial, ballSize, RARE } from "./ballfx.js";
 
 // Jason: "obnoxious" Japanese TV-commercial text after the draw. Each burst
 // pops in somewhere around the machine: the Japanese big, romaji + English small.
@@ -69,29 +70,21 @@ function skinOf(id) {
   const g = canvas.getContext("2d");
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const skin = { texture, icon: null, at: 0, moving: isMoving(info.kind), paint(t = 0) { paintBall(g, SKIN_W, SKIN_H, info.kind, color, skin.icon, t); texture.needsUpdate = true; } };
+  const skin = { texture, icon: null, paint(t = 0) { paintBall(g, SKIN_W, SKIN_H, info.kind, color, skin.icon, t); texture.needsUpdate = true; } };
   skin.paint();
   const png = abilityIconURL(info.kind);
   // 16-bit icon in the ball's colour; the line drawing with no PNG.
   const svg = png ? null : abilityIcon(info.kind)
     .replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" color="${color}" `);
   const img = new Image();
-  img.onload = () => { skin.icon = img; skin.paint(performance.now() / 1000); };
+  img.onload = () => { skin.icon = img; skin.paint(); };
   if (png) tintPicture(png, color).then((url) => { img.src = url; }).catch(() => { img.src = png; });
   else img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   skinCache.set(key, skin);
   return skin;
 }
 const ballSkin = (id) => skinOf(id).texture;
-// The rare balls' skins move: the one waiting longest is repainted each frame, so a full machine stays smooth.
-function moveSkins(ids, now) {
-  let next = null;
-  for (const id of ids) { const s = skinOf(id); if (s.moving && (!next || s.at < next.at)) next = s; }
-  if (!next || now - next.at < 33) return;
-  next.at = now;
-  next.paint(now / 1000);
-}
-
+const kindOf = (id) => FAMILY(abilityInfo(id).kind);
 // The red sign: 自動販売機 / JIDŌHANBAIKI, lit.
 function signTexture() {
   const c = document.createElement("canvas");
@@ -139,7 +132,7 @@ function buildMachine(group) {
   group.add(box(0.06, 1.8, 0.06, trim, 0.9, 2.1, 0.62));
   // The glass.
   const glass = new THREE.Mesh(new THREE.BoxGeometry(1.76, 1.68, 0.02), new THREE.MeshPhysicalMaterial({
-    color: 0xddeeff, transparent: true, opacity: 0.16, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05,
+    color: 0xddeeff, transparent: true, depthWrite: false, opacity: 0.16, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05,
   }));
   glass.position.set(0, 2.1, 0.6);
   group.add(glass);
@@ -244,8 +237,8 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
 
   const sphere = new THREE.SphereGeometry(r, 24, 16);
   const balls = ids.map((id, i) => {
-    const mesh = new THREE.Mesh(sphere, new THREE.MeshPhysicalMaterial({ map: ballSkin(id), roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }));
-    mesh.castShadow = true;
+    const mesh = new THREE.Mesh(sphere, ballMaterial(kindOf(id), ballColor(id), ballSkin(id)));
+    mesh.castShadow = !RARE[kindOf(id)]?.clear;
     machine.add(mesh);
     const body = new CANNON.Body({ mass: 0.05, shape: new CANNON.Sphere(r), linearDamping: 0.05, angularDamping: 0.1, sleepSpeedLimit: 0.05 });
     const cols = Math.max(1, Math.floor((CASE.x1 - CASE.x0) / (r * 2.2)));
@@ -282,7 +275,15 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
   let shake = 0, frame = 0, last = performance.now();
   const start = last;
   const drops = [];
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, movers = [...new Set(ids)].filter((id) => isMoving(abilityInfo(id).kind));
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, auras = ballAuras(scene, { calm });
+  // The rare balls, for what flies off them (ui/ballfx.js)
+  const rareNow = (now) => balls.concat(drops).filter((b) => b.mesh.visible && RARE[kindOf(b.id)]).map((b) => {
+    const kind = kindOf(b.id), big = drops.includes(b);
+    b.mesh.scale.setScalar(ballSize(kind, calm));
+    b.at ||= new THREE.Vector3(); b.mesh.getWorldPosition(b.at);
+    if (big && !b.shown) { b.shown = true; auras.burst(kind, ballColor(b.id), b.at, 0.13); }
+    return { kind, own: ballColor(b.id), at: b.at, r: big ? 0.13 : r };
+  });
   const loop = (now) => {
     if (!layer.isConnected) return;
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -296,7 +297,8 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       machine.rotation.z = (Math.random() - 0.5) * 0.02 * shake;
     } else { machine.position.x = 0; machine.rotation.z = 0; }
     for (const f of flaps) f.pivot.rotation.x += ((f.open ? -1.2 : 0) - f.pivot.rotation.x) * 0.2;
-    if (!calm && !flight) moveSkins(movers, now);
+    machine.updateMatrixWorld();
+    auras.update(rareNow(now), camera, renderer, now);
     renderer.render(scene, camera);
     frame = requestAnimationFrame(loop);
   };
@@ -317,7 +319,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
     };
     try {
-      flight = ballFlight({ skin: ballSkin, tick: (now) => { if (!reduced) moveSkins(drawn, now); }, color: ballColor, reduced, landed, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) },
+      flight = ballFlight({ skin: ballSkin, kind: kindOf, color: ballColor, reduced, landed, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) },
         balls: drawn.slice(0, 3).map((id) => ({ id, d: 40, ...at(id) })) });
       for (const d of drops) d.mesh.visible = false;
     } catch (err) { console.error("the balls couldn't fly", err); } // the cards still show the numbers
@@ -330,6 +332,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
     setTimeout(() => {
       cancelAnimationFrame(frame);
       ro.disconnect();
+      auras.dispose();
       renderer.dispose();
       sphere.dispose();
       layer.remove();
@@ -346,40 +349,45 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
   const t = reduced ? 0.4 : 1;
   layer.querySelector(".vm-note").addEventListener("click", close);
   layer.addEventListener("click", (e) => { if (e.target === layer) close(); });
-  setTimeout(() => {
-    shake = 1;
-    sound.diceRoll();
-    // The balls bounce in the case.
-    for (const b of balls) { b.body.wakeUp(); b.body.applyImpulse(new CANNON.Vec3((Math.random() - 0.5) * 0.06, 0.12 + Math.random() * 0.08, (Math.random() - 0.5) * 0.06)); }
-  }, 350 * t);
-  setTimeout(() => {
-    shake = 0;
-    drawn.slice(0, 3).forEach((id, i) => {
-      // A ball of that Ability leaves the pile…
-      const k = balls.findIndex((b) => b.id === id);
-      if (k >= 0) { const [b] = balls.splice(k, 1); world.removeBody(b.body); machine.remove(b.mesh); }
-      // …and rolls out of chute i into the tray.
-      flaps[i].open = true;
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 28, 18), new THREE.MeshPhysicalMaterial({ map: ballSkin(id), roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }));
-      mesh.castShadow = true;
-      machine.add(mesh);
-      const body = new CANNON.Body({ mass: 0.08, shape: new CANNON.Sphere(0.13), linearDamping: 0.2, angularDamping: 0.2 });
-      body.position.set(CHUTE_X[i], 1.0, 0.86);
-      body.velocity.set((i - 1) * 0.3, -0.5, 0.6);
-      body.angularVelocity.set(4, 0, 0);
-      world.addBody(body);
-      drops.push({ id, mesh, body });
-    });
-    if (drawn.length) {
-      sound.blip(330); setTimeout(() => sound.blip(262), 120); setTimeout(() => sound.blip(392), 240);
-      hype(layer, t);
-    }
-  }, 1250 * t);
-  // The balls leave the tray and fly to their cards (Jason, 2026-12-22).
-  setTimeout(() => {
+  // Starts once the machine has been drawn (the first picture can take a moment on a slow phone).
+  const begin = () => {
     if (finished) return;
-    launch(false);
-    close();
-  }, 3000 * t);
+    setTimeout(() => {
+      shake = 1;
+      sound.diceRoll();
+      // The balls bounce in the case.
+      for (const b of balls) { b.body.wakeUp(); b.body.applyImpulse(new CANNON.Vec3((Math.random() - 0.5) * 0.06, 0.12 + Math.random() * 0.08, (Math.random() - 0.5) * 0.06)); }
+    }, 350 * t);
+    setTimeout(() => {
+      shake = 0;
+      drawn.slice(0, 3).forEach((id, i) => {
+        // A ball of that Ability leaves the pile…
+        const k = balls.findIndex((b) => b.id === id);
+        if (k >= 0) { const [b] = balls.splice(k, 1); world.removeBody(b.body); machine.remove(b.mesh); }
+        // …and rolls out of chute i into the tray.
+        flaps[i].open = true;
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 28, 18), ballMaterial(kindOf(id), ballColor(id), ballSkin(id)));
+        mesh.castShadow = true;
+        machine.add(mesh);
+        const body = new CANNON.Body({ mass: 0.08, shape: new CANNON.Sphere(0.13), linearDamping: 0.2, angularDamping: 0.2 });
+        body.position.set(CHUTE_X[i], 1.0, 0.86);
+        body.velocity.set((i - 1) * 0.3, -0.5, 0.6);
+        body.angularVelocity.set(4, 0, 0);
+        world.addBody(body);
+        drops.push({ id, mesh, body });
+      });
+      if (drawn.length) {
+        sound.blip(330); setTimeout(() => sound.blip(262), 120); setTimeout(() => sound.blip(392), 240);
+        hype(layer, t);
+      }
+    }, 1250 * t);
+    // The balls leave the tray and fly to their cards (Jason, 2026-12-22).
+    setTimeout(() => {
+      if (finished) return;
+      launch(false);
+      close();
+    }, 3000 * t);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(begin)));
   return { close };
 }

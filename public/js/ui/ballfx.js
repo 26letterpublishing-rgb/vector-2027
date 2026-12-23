@@ -1,0 +1,190 @@
+// The rare Jidōhanbaiki balls: a living skin (drawn by the graphics chip, so all of them move at full speed) and what
+// comes off them: glow, smoke, sparks, flames. RARE: Ability -> which skin, what flies off it, how it breathes.
+// Big flashes stay at 3 a second or fewer. calm (reduced motion): the skins stand still and nothing flies.
+import * as THREE from "../vendor/three.module.min.js";
+
+const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+const hue = (h, l = 0.6) => { const f = (n) => { const k = (n + h * 12) % 12; return l - Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; };
+const WHITE = [1, 1, 1], GOLD = hex("#ffd24a"), CYAN = hex("#45e0ff"), GREEN = hex("#3dff7c"), PINK = hex("#ff4fb0"), VIOLET = hex("#a45bff"), EMBER = hex("#ff7a1e"), BLOOD = hex("#ff2b3d");
+const TAU = Math.PI * 2, fr = (x) => x - Math.floor(x), rnd = (n) => fr(Math.sin(n * 127.1 + 3.7) * 43758.5453);
+const DOT = 0, HALO = 1, STAR = 2, PUFF = 3, RING = 4, BIT = 5; // shapes (PUFF and BIT are solid, the rest are light)
+const beat = (t) => { const p = fr(t * 1.15); return Math.exp(-((p - 0.1) ** 2) / 0.004) + 0.7 * Math.exp(-((p - 0.32) ** 2) / 0.006); };
+
+// p(shape, x, y, z, size, color, alpha): in ball widths from its middle; x right, y up, z toward the viewer.
+const halo = (p, c, a = 0.8, s = 2.3) => p(HALO, 0, 0, 1.02, s, c, a);
+const smoke = (p, t, c, a = 0.4, n = 9, up = 2.6, speed = 0.42) => { for (let i = 0; i < n; i += 1) { const k = fr(t * speed + i / n), s = rnd(i + 5) - 0.5; p(PUFF, s * 1.1 + Math.sin(k * 5 + i * 2) * 0.35 * k, 0.35 + k * up, 0.9 + rnd(i) * 0.3, 0.45 + k * 0.95, c, a * Math.sin(Math.PI * Math.min(1, k * 1.15 + 0.08))); } };
+const rise = (p, t, c, n = 8, speed = 0.9, up = 2.1, size = 0.24) => { for (let i = 0; i < n; i += 1) { const k = fr(t * speed * (0.7 + rnd(i) * 0.6) + rnd(i + 20)); p(DOT, (rnd(i + 40) - 0.5) * 2.1, -0.5 + k * up, 1.05, size * (1 - k * 0.6), typeof c === "function" ? c(i) : c, 1 - k); } };
+const orbit = (p, t, c, n, r, speed, tilt, size, shape = DOT) => { for (let i = 0; i < n; i += 1) { const a = t * speed + (i / n) * TAU; p(shape, Math.cos(a) * r, Math.sin(a) * r * tilt, Math.sin(a) < 0 ? 1.1 : -0.6, size, typeof c === "function" ? c(i) : c, 1); } };
+const burst = (p, t, c, n, every, reach = 2.2, size = 0.28, shape = DOT) => { const k = fr(t / every), turn = Math.floor(t / every); if (k > 0.55) return; const q = k / 0.55; for (let i = 0; i < n; i += 1) { const a = (i / n) * TAU + rnd(turn + i) * 0.7, d = 0.7 + (1 - (1 - q) ** 3) * reach * (0.6 + rnd(i * 3 + turn) * 0.4); p(shape, Math.cos(a) * d, Math.sin(a) * d, 1.1, size * (1 - q * 0.5), typeof c === "function" ? c(i) : c, 1 - q); } };
+const twinkle = (p, t, c, n, size = 0.85, speed = 1.5) => { for (let i = 0; i < n; i += 1) { const u = t * speed + i / n, k = fr(u), s = Math.floor(u) * 13 + i * 7, a = rnd(s) * TAU, d = 0.35 + rnd(s + 1) * 0.9; p(STAR, Math.cos(a) * d, Math.sin(a) * d, 1.15, size * Math.sin(k * Math.PI), c, 1); } };
+
+export const RARE = {
+  // Neon grid racing round, every color in turn, with a comet circling it.
+  vector: { skin: 0, off: (p, t) => { const c = hue(fr(t * 0.45)); halo(p, c, 1, 2.6); for (let i = 0; i < 9; i += 1) { const a = t * 4.4 - i * 0.16; p(DOT, Math.cos(a) * 1.45, Math.sin(a) * 0.55 + Math.cos(a) * 0.35, Math.sin(a) < 0 ? 1.1 : -0.7, 0.42 * (1 - i / 10), hue(fr(t * 0.45 + i * 0.05)), 1 - i / 10); } } },
+  // Harlequin diamonds that swap colors; confetti pops out.
+  joker: { skin: 1, off: (p, t) => { halo(p, fr(t) < 0.5 ? PINK : GREEN, 0.75); burst(p, t, (i) => hue(i / 12), 12, 1.1, 2, 0.24, BIT); } },
+  // Sweeping spotlights and camera flashes.
+  showstopper: { skin: 2, off: (p, t) => { halo(p, PINK, 0.85); twinkle(p, t, WHITE, 4, 1.25, 1.3); } },
+  // All eight Attribute colors spinning.
+  "well-rounded": { skin: 3, off: (p, t) => { halo(p, hue(fr(t * 0.5)), 0.7); orbit(p, t, (i) => hue(i / 8), 8, 1.4, 2.4, 0.95, 0.34); } },
+  // Chasing light bulbs, like the machine's own sign.
+  jidohanbaiki: { skin: 4, off: (p, t) => { const f = Math.floor(t * 5) % 2; halo(p, f ? GOLD : BLOOD, 0.8); for (let i = 0; i < 10; i += 1) { const a = (i / 10) * TAU; p(DOT, Math.cos(a) * 1.28, Math.sin(a) * 1.28, 1.05, 0.3, i % 2 === f ? GOLD : WHITE, i % 2 === f ? 1 : 0.25); } } },
+  // A waterfall, with spray and mist below.
+  cascade: { skin: 5, off: (p, t) => { halo(p, CYAN, 0.55); for (let i = 0; i < 9; i += 1) { const k = fr(t * 1.3 + i / 9); p(DOT, (rnd(i) - 0.5) * 1.9, 0.5 - k * k * 2.3, 1.06, 0.26, CYAN, 1 - k); } for (let i = 0; i < 4; i += 1) p(PUFF, (i - 1.5) * 0.55 + Math.sin(t * 2 + i) * 0.2, -1.05, 1, 0.65, [0.8, 0.96, 1], 0.28); } },
+  // Molten metal in the Attribute's color, with rays turning behind it.
+  mastery: { skin: 6, off: (p, t, own) => { halo(p, own, 0.7 + 0.3 * Math.sin(t * 5), 2.5); for (let i = 0; i < 3; i += 1) p(STAR, 0, 0, -1.1, 3 + 0.4 * Math.sin(t * 4 + i), own, 0.6); rise(p, t, own, 6); } },
+  // A radar sweep finds a target, then locks on.
+  "ds:hunter-killer": { skin: 7, off: (p, t) => { const k = fr(t * 0.8); halo(p, EMBER, k > 0.7 ? 1 : 0.4); p(RING, 0, 0, 1.12, 2.6 - 1.5 * Math.min(1, k / 0.7), EMBER, 1); if (k > 0.7) twinkle(p, t, EMBER, 1, 1.4, 3); } },
+  // Its own little swarm.
+  "ds:swarm-strike": { skin: 8, off: (p, t) => { halo(p, GOLD, 0.45); for (let i = 0; i < 11; i += 1) { const a = t * (3 + rnd(i) * 2.6) * (i % 2 ? 1 : -1) + i, d = 1.2 + 0.4 * Math.sin(t * 5 + i * 2); p(DOT, Math.cos(a) * d, Math.sin(a * 1.3 + i) * d, 1.08, 0.24, i % 3 ? GOLD : CYAN, 1); } } },
+  // Cracks that glow with a heartbeat.
+  "cn:hurt-me-more": { skin: 9, size: (t) => 1 + 0.1 * beat(t), off: (p, t) => { const b = Math.min(1, beat(t)); halo(p, BLOOD, 0.3 + 0.7 * b, 2 + 0.7 * b); p(RING, 0, 0, 1.1, 1 + fr(t * 1.15) * 1.7, BLOOD, 0.8 * (1 - fr(t * 1.15))); } },
+  // Every color boiling at once, in purple smoke.
+  "ce:agent-of-chaos": { skin: 10, off: (p, t) => { halo(p, hue(fr(t * 1.1)), 0.8, 2.4); smoke(p, t, hex("#9a4dff"), 0.5, 8); burst(p, t, () => hue(fr(t * 1.7)), 8, 1.3); } },
+  // Black feathers with an oil sheen, trailing dark smoke (pure black vanishes on a dark screen).
+  "ce:black-swan": { skin: 11, off: (p, t) => { smoke(p, t, [0.3, 0.31, 0.4], 0.6, 13, 3, 0.4); halo(p, hex("#c9d6ff"), 0.45, 2); twinkle(p, t, WHITE, 2, 0.95, 0.9); } },
+  // A new color and pattern before you can name the last one.
+  "ce:unpredictable": { skin: 12, size: (t) => 1 + 0.12 * Math.exp(-fr(t * 1.8) * 7), off: (p, t) => { const n = Math.floor(t * 1.8), c = hue(rnd(n)); halo(p, c, 1 - 0.6 * fr(t * 1.8), 2.6); burst(p, t, c, 9, 1 / 1.8, 1.5); } },
+  // A star about to blow: it swells, flashes, and burns.
+  "ce:critical-mass": { skin: 13, size: (t) => { const k = fr(t * 0.55); return 1 + (k < 0.8 ? 0.14 * (k / 0.8) ** 3 : 0.14 * (1 - (k - 0.8) / 0.2)); }, off: (p, t) => { const k = fr(t * 0.55); halo(p, k > 0.8 ? WHITE : EMBER, k > 0.8 ? 1 : 0.5 + k * 0.5, k > 0.8 ? 3.2 : 2.4); for (let i = 0; i < 12; i += 1) { const q = fr(t * 1.5 + i / 12), x = (rnd(i) - 0.5) * 1.7; p(DOT, x * (1 - q * 0.6), 0.25 + q * 1.8 * (0.6 + rnd(i + 9) * 0.6), 0.95, 0.75 * (1 - q), q < 0.35 ? GOLD : EMBER, 0.9 * (1 - q)); } if (k > 0.8) p(RING, 0, 0, 1.15, 1 + (k - 0.8) * 11, WHITE, 1 - (k - 0.8) * 5); } },
+  // Gunmetal, a laser scanning it, muzzle flashes.
+  "bc:black-market-arsenal": { skin: 14, off: (p, t) => { halo(p, GOLD, 0.4); const u = t * 2.2, n = Math.floor(u), k = fr(u), a = rnd(n) * TAU; if (k < 0.45) { p(STAR, Math.cos(a) * 1.05, Math.sin(a) * 1.05, 1.15, 1.7 * (1 - k), GOLD, 1); for (let i = 0; i < 5; i += 1) p(DOT, Math.cos(a + (i - 2) * 0.16) * (1.1 + k * 3), Math.sin(a + (i - 2) * 0.16) * (1.1 + k * 3), 1.1, 0.2, EMBER, 1 - k * 2.2); } smoke(p, t, [0.55, 0.58, 0.62], 0.3, 5, 2); } },
+  // Rings close on it, then the shot.
+  "sh:kill-window": { skin: 15, off: (p, t) => { const k = fr(t * 0.9); for (const q of [k, fr(k + 0.5)]) p(RING, 0, 0, 1.12, 3 - 2 * q, CYAN, q); halo(p, k > 0.9 ? WHITE : CYAN, k > 0.9 ? 1 : 0.5, k > 0.9 ? 3 : 2.2); } },
+  // A crystal ball: mist swirls inside and spills over the side.
+  "sh:outcome-foresight": { skin: 16, off: (p, t) => { halo(p, VIOLET, 0.65 + 0.3 * Math.sin(t * 3), 2.5); for (let i = 0; i < 9; i += 1) { const a = t * 1.5 + (i / 9) * TAU; p(PUFF, Math.cos(a) * 1.25, -0.6 + Math.sin(a) * 0.35, Math.sin(a) < 0 ? 1 : -0.6, 0.75, hex("#c39bff"), 0.34); } twinkle(p, t, WHITE, 2, 0.8, 0.8); } },
+  // Green code pouring down and dripping off.
+  "ge:overwrite": { skin: 17, off: (p, t) => { halo(p, GREEN, 0.8); for (let i = 0; i < 12; i += 1) { const k = fr(t * (0.9 + rnd(i)) + rnd(i + 3)); p(BIT, (Math.floor(rnd(i + 8) * 9) - 4) * 0.27, 0.9 - k * 2.9, 1.06, 0.17, k < 0.2 ? WHITE : GREEN, 1 - k); } } },
+  // A black hole, pulling light in.
+  "ge:nullification": { skin: 18, off: (p, t) => { for (let i = 0; i < 26; i += 1) { const a = t * 3.2 + (i / 26) * TAU; p(DOT, Math.cos(a) * 1.6, Math.sin(a) * 0.42 + Math.cos(a) * 0.3, Math.sin(a) < 0 ? 1.1 : -0.8, 0.36, i % 3 ? EMBER : GOLD, 0.8); } for (let i = 0; i < 8; i += 1) { const k = fr(t * 0.7 + i / 8), a = i * 2.4 + k * 4, d = 2.6 * (1 - k) + 0.7; p(DOT, Math.cos(a) * d, Math.sin(a) * d, 1.05, 0.22, VIOLET, k); } } },
+  // It caves in on itself, then springs back.
+  "ge:collapse": { skin: 19, size: (t) => { const k = fr(t * 0.6); return k < 0.65 ? 1 - 0.32 * (k / 0.65) ** 2 : 0.68 + 0.32 * (1 - Math.exp(-(k - 0.65) * 16) * Math.cos((k - 0.65) * 45)); }, off: (p, t) => { const k = fr(t * 0.6); if (k < 0.65) for (let i = 0; i < 12; i += 1) { const q = fr(k * 2 + i / 12), a = i * 2.4; p(DOT, Math.cos(a) * (2.6 - 2 * q), Math.sin(a) * (2.6 - 2 * q), 1.05, 0.26, VIOLET, q); } else p(RING, 0, 0, 1.12, 0.8 + (k - 0.65) * 8, WHITE, 1 - (k - 0.65) / 0.35); halo(p, VIOLET, 0.7); } },
+  // Two versions of itself, and you remember the other one.
+  "ge:mandela-effect": { skin: 20, off: (p, t) => { const d = 0.45 + 0.35 * Math.sin(t * 3.3), j = fr(t * 0.9) < 0.18 ? (rnd(Math.floor(t * 14)) - 0.5) * 1.4 : 0; p(HALO, -d + j, 0, 1, 2, CYAN, 0.9); p(HALO, d + j, 0, 1, 2, PINK, 0.9); } },
+  // A clock running backwards.
+  "ge:retroactive-null": { skin: 21, off: (p, t) => { halo(p, CYAN, 0.55); for (let i = 0; i < 12; i += 1) { const a = (i / 12) * TAU + Math.PI / 2, lit = Math.floor(fr(-t * 0.9) * 12) === i; p(DOT, Math.cos(a) * -1.4, Math.sin(a) * 1.4, 1.05, lit ? 0.6 : 0.24, lit ? WHITE : CYAN, 1); } } },
+  // Holy light, gold motes rising.
+  "ge:superior-reverence": { skin: 22, off: (p, t) => { halo(p, GOLD, 1, 2.8 + 0.3 * Math.sin(t * 2.5)); p(STAR, 0, 0, -1.1, 4.4 + 0.5 * Math.sin(t * 2.5), [1, 0.93, 0.7], 0.9); rise(p, t, GOLD, 11, 0.65, 2.9, 0.27); p(RING, 0, 1.4 + 0.08 * Math.sin(t * 2.5), 1.1, 0.75, GOLD, 1); } },
+  // Clear glass: nothing there but the light on it.
+  "ge:unseen-movement": { skin: 23, clear: true, off: (p, t) => { const k = fr(t * 0.45); if (k < 0.3) p(STAR, -0.42, 0.45, 1.1, 1.1 * Math.sin((k / 0.3) * Math.PI), WHITE, 0.9); } },
+};
+
+const LOOK = /* glsl */`
+uniform float uT; uniform int uLook; uniform vec3 uOwn; varying vec3 vP; varying vec2 vU;
+float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float ns(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fb(vec3 p){ return ns(p)*.55+ns(p*2.1)*.3+ns(p*4.3)*.15; }
+vec3 hu(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); }
+float ln(float x,float w){ return smoothstep(w,0.,abs(fract(x)-.5)); }
+// rgb: the color; a: how much of it is light of its own
+vec4 look(vec3 p, vec2 u, float t){
+  float a=atan(p.z,p.x)/6.28318, y=p.y; vec3 c=vec3(0.); float g=1.;
+  // The noise is worked out once, here: every call in the list below would make the first frame slower.
+  vec3 A=p*2., B=p*2.;
+  if(uLook==5) A=vec3(p.xz*9.,y*1.6+t*4.5); else if(uLook==6) A=p*3.+vec3(0.,-t*.9,t*.5); else if(uLook==9) A=p*3.3; else if(uLook==10){ A+=t*.7; B-=t*.6; }
+  else if(uLook==13) A=p*2.6+vec3(0.,-t*1.6,t*.6); else if(uLook==16){ A=p*2.2+vec3(sin(t*.8),t*.55,cos(t*.7))*1.2; B=p*3.5-t*.7; }
+  else if(uLook==18) A=vec3(a*9.+y*2.+t*1.6,y*5.,t*.4); else if(uLook==20) A=p*3.+floor(t*9.);
+  float n1=fb(A), n2=fb(B);
+  if(uLook==0){ float l=max(ln(a*16.+t*1.2,.13),ln(y*5.-t*1.6,.13)); c=mix(vec3(.01,.03,.05),hu(a+t*.45),l); g=.4+1.6*l; }
+  else if(uLook==1){ vec2 q=vec2(a*8.+t*.35,y*3.); float d=step(1.,mod(floor(q.x+q.y)+floor(q.x-q.y),2.)); vec3 k=fract(t)<.5?vec3(1.,.1,.55):vec3(.1,1.,.4); c=mix(vec3(.05,.02,.1),k,d); g=.9; }
+  else if(uLook==2){ float b=pow(max(0.,cos((a+t*.32)*6.28318*3.+y*2.5)),6.)+pow(max(0.,cos((a-t*.24)*6.28318*2.-y*3.)),8.); c=vec3(.55,.03,.3)+b*vec3(1.,.85,.6)+step(.93,h3(floor(p*13.)+floor(t*7.)))*vec3(1.,.9,.5); g=.45+b; }
+  else if(uLook==3){ c=hu(floor(fract(a+t*.55+y*.25)*8.)/8.); g=.75; }
+  else if(uLook==4){ vec2 q=vec2(a*18.,y*6.); float d=smoothstep(.42,.25,length(fract(q)-.5)); float on=step(.5,fract((floor(q.x)+floor(q.y))*.5+floor(t*5.)*.5)); c=mix(vec3(.75,.02,.08),mix(vec3(.35,.2,.03),vec3(1.,.9,.35),on),d); g=.35+d*on*1.5; }
+  else if(uLook==5){ float s=n1, f=smoothstep(.52,.75,s); c=mix(vec3(0.,.12,.55),vec3(0.,.65,1.),s); c=mix(c,vec3(1.),f); g=.45+f; }
+  else if(uLook==6){ float n=n1, v=smoothstep(.07,0.,abs(n-.5)); c=mix(uOwn*.35,uOwn,n)+v*vec3(1.,.95,.8); g=.5+v*1.6+.35*sin(t*5.); }
+  else if(uLook==7){ float w=fract(a-t*.8), s=pow(1.-w,5.); float gr=max(ln(y*4.,.06),ln(a*12.,.06)); c=vec3(.03,.05,.06)+vec3(1.,.35,.05)*(s+gr*.4); g=.5+s*1.4; }
+  else if(uLook==8){ vec2 q=vec2(a*22.,y*7.); q.x+=.5*mod(floor(q.y),2.); float e=smoothstep(.3,.5,length(fract(q)-.5)), b=h1(floor(q.x)*3.1+floor(q.y)*7.7+floor(t*3.)); c=mix(b>.6?vec3(.2,1.,1.):vec3(1.,.72,.05),vec3(.08,.05,0.),e); g=.3+(1.-e)*step(.6,b)*1.5; }
+  else if(uLook==9){ float q=fract(t*1.15), b=exp(-pow(q-.1,2.)/.004)+.7*exp(-pow(q-.32,2.)/.006); float n=abs(n1-.5), v=smoothstep(.05,0.,n)+.5*b*smoothstep(.16,0.,n); c=vec3(.05,.02,.03)+v*vec3(1.,.12,.1)*(.45+b); g=.5+v*(.4+1.8*b); }
+  else if(uLook==10){ vec3 q=p*2.+vec3(n1,n2,t*.4)*2.4; float m=fb(q); c=hu(m*2.4+t*.5); c=mix(c,vec3(1.),pow(m,5.)*2.); g=.95; }
+  else if(uLook==11){ float r=pow(1.-abs(fract(a*14.+sin(y*7.+t*1.4)*.35)-.5)*2.,3.), w=.5+.5*sin(y*9.-t*4.+a*12.); c=vec3(.015,.015,.03)+r*w*hu(a*2.+y+t*.3)*.55; g=.35+r*w; }
+  else if(uLook==12){ float k=floor(t*1.8), m=mod(k,4.); vec3 k1=hu(h1(k)), k2=hu(h1(k)+.45); float d=m<1.?step(.5,fract(a*7.)):m<2.?step(.5,fract(y*4.)):m<3.?step(length(fract(vec2(a*12.,y*4.))-.5),.32):step(.5,fract(a*5.+y*3.)); c=mix(k1,k2,d); c=mix(c,vec3(h3(floor(p*22.)+floor(t*20.))),step(fract(t*1.8),.14)); g=.9; }
+  else if(uLook==13){ float k=fract(t*.55), n=n1, hot=n+k*.35; c=mix(vec3(.25,.0,.0),vec3(1.,.28,.0),smoothstep(.3,.55,hot)); c=mix(c,vec3(1.,.95,.5),smoothstep(.55,.8,hot)); c=mix(c,vec3(1.),smoothstep(.78,.84,k)*(1.-smoothstep(.86,1.,k))); g=.7+hot; }
+  else if(uLook==14){ float w=mod(floor(a*36.)+floor(y*12.),2.), s=smoothstep(.13,0.,abs(y-sin(t*3.)*.95)); c=mix(vec3(.05,.06,.07),vec3(.2,.22,.25),w)+s*vec3(1.,.75,.1); g=.2+s*2.; }
+  else if(uLook==15){ float d=min(length((u-vec2(.25,.5))*vec2(2.,1.)),length((u-vec2(.75,.5))*vec2(2.,1.))), r=ln(d*7.+t*2.,.16), k=fract(t*.9); c=mix(vec3(.01,.05,.1),vec3(.15,.9,1.),r)+step(.9,k)*.8; g=.4+r; }
+  else if(uLook==16){ float n=n1, m=n2; c=mix(vec3(.12,.02,.35),vec3(.72,.4,1.),n)+smoothstep(.55,.75,m)*vec3(.5,.7,1.); g=.55+n*.8; }
+  else if(uLook==17){ vec2 q=vec2(a*24.,y*8.); float x=floor(q.x), v=1.5+h1(x)*3., f=fract(q.y/9.+t*v*.22+h1(x+9.)), l=pow(f,5.); float ch=step(.45,h3(vec3(floor(q*vec2(3.,3.)),floor(t*6.+x)))); c=vec3(0.,.05,.02)+ch*(l*vec3(.15,1.,.4)+smoothstep(.94,1.,f)*vec3(.8)); g=.5+l*ch*1.6; }
+  else if(uLook==18){ float s=n1, b=smoothstep(.45,.0,abs(y+.15*sin(a*6.28+t)))*s; c=b*vec3(1.9,.8,.25)+vec3(.0,.0,.02)+step(.988,h3(floor(p*20.)))*vec3(.7); g=.3+b*1.6; }
+  else if(uLook==19){ float d=min(length((u-vec2(.25,.5))*vec2(2.,1.)),length((u-vec2(.75,.5))*vec2(2.,1.))), k=fract(t*.6), r=ln(d*6.+(k<.65?k*7.:0.),.2); c=mix(vec3(.05,.0,.12),vec3(.68,.3,1.),r)+(k>=.65?exp(-(k-.65)*14.):0.); g=.4+r; }
+  else if(uLook==20){ float n=n1, s=smoothstep(-.1,.1,sin(t*2.2)+(n-.5)*.7); float st=step(.5,fract(a*6.)), dt=step(length(fract(vec2(a*10.,y*4.))-.5),.3); c=mix(mix(vec3(0.,.12,.2),vec3(.1,.9,1.),st),mix(vec3(.25,0.,.12),vec3(1.,.3,.7),dt),s); g=.8; }
+  else if(uLook==21){ float s=ln(a*5.+y*2.4+t*1.5,.17), k=ln(a*24.,.1)*step(.55,abs(y)); c=vec3(.01,.06,.12)+s*vec3(.2,.9,1.)+k*vec3(1.); g=.4+s; }
+  else { float r=pow(.5+.5*cos(a*6.28318*12.+t*2.5),3.); c=mix(vec3(.85,.5,.04),vec3(1.,.97,.8),r*(.45+.55*abs(y)))+.18*sin(t*2.5); g=.65+r*.7; }
+  return vec4(max(c,0.),g);
+}`;
+const time = { value: 0 };
+// The ball's material: the plain skin, or a living one for a rare ball (its icon stays on both sides).
+export function ballMaterial(kind, own, map) {
+  const rare = RARE[kind], m = new THREE.MeshPhysicalMaterial({ map: rare?.clear ? null : map, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
+  if (!rare) return m;
+  if (rare.clear) Object.assign(m, { transparent: true, depthWrite: false, roughness: 0.02 });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uT: time, uLook: { value: rare.skin }, uOwn: { value: new THREE.Vector3(...hex(own)) } });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; varying vec2 vU;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = normalize(position); vU = uv;");
+    if (rare.clear) {
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uT; varying vec3 vP;")
+        // Clear in the middle, bright at the edge, with a curved window shine and a glint that slides across.
+        .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+          vec3 vn=normalize(vNormal); float rim=pow(1.-abs(vn.z),2.6), low=smoothstep(.55,.95,-vn.y*.75+vn.z*.45)*.5;
+          float win=smoothstep(.13,.05,length(vec2(vn.x+.42,(vn.y-.46)*1.5)))*.95, sm=smoothstep(.07,.02,length(vn.xy-vec2(.5,-.5)))*.7;
+          float sl=smoothstep(.1,0.,abs(vn.x*.8+vn.y*.6-(fract(uT*.45)*3.6-1.8)))*.55;
+          gl_FragColor=vec4(mix(vec3(.62,.85,1.),vec3(1.),clamp(win+sm+sl,0.,1.)),clamp(.07+rim*.85+low*.35+win+sm+sl,0.,1.));`);
+      return;
+    }
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${LOOK}`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        vec4 lk=look(normalize(vP),vU,uT); lk.rgb=pow(min(lk.rgb,vec3(1.5)),vec3(2.2));
+        float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=smoothstep(47.,44.,dc);
+        diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
+  };
+  m.customProgramCacheKey = () => (rare.clear ? "ball-glass" : "ball-rare");
+  return m;
+}
+export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);
+
+// Everything that flies off the rare balls of one scene: two draws, whatever the number of balls.
+export function ballAuras(scene, { calm = false, max = 2600 } = {}) {
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), eye = new THREE.Vector3(), at = new THREE.Vector3(), buf = new THREE.Vector2();
+  const layerOf = (light) => {
+    const g = new THREE.BufferGeometry(), pos = new Float32Array(max * 3), tint = new Float32Array(max * 4), look = new Float32Array(max * 2);
+    for (const [name, a, n] of [["position", pos, 3], ["tint", tint, 4], ["look", look, 2]]) { const b = new THREE.BufferAttribute(a, n); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, b); }
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uH: { value: 600 } }, blending: THREE.CustomBlending, premultipliedAlpha: true,
+      // Light adds to what is behind it (the page too); smoke and confetti cover it.
+      blendSrc: THREE.OneFactor, blendDst: light ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: light ? THREE.ZeroFactor : THREE.OneFactor, blendDstAlpha: light ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
+      vertexShader: "attribute vec4 tint; attribute vec2 look; uniform float uH; varying vec4 vT; varying float vS; void main(){ vT=tint; vS=look.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=max(1.,look.x*projectionMatrix[1][1]*uH/gl_Position.w); }",
+      fragmentShader: `varying vec4 vT; varying float vS; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=length(q), a;
+        if(vS<.5) a=exp(-d*d*5.)-.0067; else if(vS<1.5) a=smoothstep(.22,.46,d)*pow(max(0.,1.-d),1.35)*1.7; else if(vS<2.5) a=max(0.,.045/(abs(q.x)+.045)*pow(max(0.,1.-abs(q.y)),2.)*pow(max(0.,1.-abs(q.x)),3.)+.045/(abs(q.y)+.045)*pow(max(0.,1.-abs(q.x)),2.)*pow(max(0.,1.-abs(q.y)),3.));
+        else if(vS<3.5) a=pow(max(0.,1.-d*d),1.6); else if(vS<4.5) a=smoothstep(.12,.0,abs(d-.86)); else a=step(max(abs(q.x),abs(q.y)),.8);
+        a=clamp(a*vT.a,0.,1.); if(a<.004) discard; gl_FragColor=vec4(vT.rgb*a,a); }` });
+    const mesh = new THREE.Points(g, m); mesh.frustumCulled = false; mesh.renderOrder = light ? 3 : 2; scene.add(mesh);
+    return { g, m, pos, tint, look, n: 0, mesh };
+  };
+  const light = layerOf(true), solid = layerOf(false);
+  const bursts = [];
+  return {
+    // balls: [{ kind, own, at: Vector3 (world), r, seed }]
+    update(balls, camera, renderer, now, less = 1) {
+      time.value = calm ? 0.35 : now / 1000 % 4000;
+      const H = renderer.getDrawingBufferSize(buf).y;
+      light.n = solid.n = 0;
+      if (!calm) {
+        right.setFromMatrixColumn(camera.matrixWorld, 0); up.setFromMatrixColumn(camera.matrixWorld, 1);
+        const draw = (b, off, t) => {
+          if (camera.isPerspectiveCamera) eye.copy(camera.position).sub(b.at).normalize(); else eye.setFromMatrixColumn(camera.matrixWorld, 2);
+          off((shape, x, y, z, size, c, a) => {
+            const l = shape === PUFF || shape === BIT ? solid : light; if (l.n >= max || a <= 0) return;
+            at.copy(b.at).addScaledVector(right, x * b.r).addScaledVector(up, y * b.r).addScaledVector(eye, z * b.r);
+            const i = l.n++; l.pos.set([at.x, at.y, at.z], i * 3); l.tint.set([c[0], c[1], c[2], a * less], i * 4); l.look.set([size * b.r, shape], i * 2);
+          }, t, b.tint ||= hex(b.own));
+        };
+        for (const b of balls) { const rare = RARE[b.kind]; if (rare) draw(b, rare.off, time.value); }
+        for (const b of [...bursts]) { const k = (now - b.born) / 700; if (k > 1) { bursts.splice(bursts.indexOf(b), 1); continue; }
+          draw(b, (p) => { p(RING, 0, 0, 1.2, 1 + k * 3.4, b.tint || WHITE, 1 - k); p(HALO, 0, 0, 1.2, 3.4, WHITE, (1 - k) ** 2); for (let i = 0; i < 16; i += 1) { const a = (i / 16) * TAU, d = 0.8 + (1 - (1 - k) ** 3) * 2.8 * (0.7 + rnd(i) * 0.4); p(DOT, Math.cos(a) * d, Math.sin(a) * d - k * k * 0.8, 1.2, 0.34 * (1 - k * 0.6), i % 2 ? WHITE : b.tint, 1 - k); } }, 0); }
+      }
+      for (const l of [light, solid]) { l.m.uniforms.uH.value = H; l.g.setDrawRange(0, l.n); for (const k of ["position", "tint", "look"]) l.g.attributes[k].needsUpdate = true; }
+    },
+    // A rare ball just came out of the chute, or landed on its card.
+    burst(kind, own, where, r) { if (RARE[kind] && !calm) bursts.push({ kind, own, tint: hex(own), at: where.clone(), r, born: performance.now() }); },
+    dispose() { for (const l of [light, solid]) { scene.remove(l.mesh); l.g.dispose(); l.m.dispose(); } },
+  };
+}

@@ -7990,3 +7990,10 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - A check sent during a fight doesn't offer it*: there Exertion belongs to the fight's own rolls.
 - Exertion dice fuse and explode (Jason, same day: "Exertion dice can fuse and explode. Please fix"): with Die Fusion or
   Dice Explosions! for the Attribute being rolled, in fights and on checks. A 12 on an Exertion d12 adds a d20.
+
+## Rare balls you can't miss (Jason, 2026-12-23: "its perfect. push it")
+- The old motion was "nearly impossible to notice". 23 rare balls now glow, smoke, flash, burn or change color, each its own
+  way, in the machine, in flight and on the Milestone card. They burst with light when they drop and when they land.
+- Unseen Movement is a clear glass ball, with a glass ball as its icon (it had none).
+- Big flashes stay at 3 a second or fewer*. A phone set to reduce motion gets still balls and nothing flying off*.
+- The draw starts once the machine is on screen, so a slow phone doesn't miss it*.
