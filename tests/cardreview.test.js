@@ -91,13 +91,13 @@ test("Deep Breath: nothing without the Ability or without Exertion", () => {
   }
 });
 
-test("Vector: one ball once 5 Milestones are behind you; all damage ×(1 + Score ÷ 100)", () => {
+test("Vector: one ball once 9 Milestones are behind you; all damage ×(1 + Score ÷ 100)", () => {
   const c = makeDuelFighter({ id: "x", name: "X", team: "pc", rating: 1 });
   c.abilities = [];
   const balls = () => lottery(c).find((e) => e.id === "vector")?.balls || 0;
-  c.milestonesSeen = 4;
+  c.milestonesSeen = 8;
   assert.equal(balls(), 0);
-  c.milestonesSeen = 5;
+  c.milestonesSeen = 9;
   assert.equal(balls(), 1);
   c.milestonesSeen = 40;
   assert.equal(balls(), 1);

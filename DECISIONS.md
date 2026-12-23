@@ -7920,3 +7920,8 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
   the pick! Choose an Ability and all its balls are removed." with 玉 (ball) and 運 (luck)* right beside it.
 - Machine tapped away before the balls come out: they're on the cards at once.*
 - Not decided yet: a limit on D8/D10 purchases per Milestone XP reward.
+
+## Vector from Milestone 10, Overwrite every 12 (Jason, 2026-12-22)
+- "Let's change Vector to Milestone 10, and Overwrite gets 1 ball every 12 Milestones." Vector's ball can first come up in
+  the Milestone 10 award (it was 6). Overwrite: floor(Milestones ÷ 12), so first in the Milestone 13 award; 2 balls after 24.
+  Characters who already have either keep it.*

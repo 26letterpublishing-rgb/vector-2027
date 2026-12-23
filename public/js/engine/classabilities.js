@@ -155,10 +155,10 @@ export const GHOST_EYES = [
   { id: "ge:mandela-effect", title: "Mandela Effect", kind: "roleplay", nul: 8, text: "Once per session, ask the GM to alter reality about someone. Roll Null: the bigger the change, the higher the difficulty (rename someone 3, change their age 10, they've been dead for 3 years 20). The GM can refuse any change, and it never rewrites another player's character without that player agreeing." },
   { id: "ge:retroactive-null", title: "Retroactive Null", kind: "roleplay", nul: 8, text: "Once per session, roll Null + Mathematics, difficulty 15, to reset time by up to 5 minutes, as long as no fight happened in that time. The play clock goes back; the GM may reset the game to an earlier save. A failed roll still uses it." },
   // Overwrite (Jason, 2026-12-08: "Spend 1 Reverence to add 'Null roll' x 0.1 Amp to your damage"; name: Overwrite).
-  // Balls (Jason, 2026-12-08): "1 Ball for every 10 milestones that have been awarded" (none before 10).
+  // Balls (Jason, 2026-12-08): "1 Ball for every 10 milestones that have been awarded"; every 12 since 2026-12-22 (none before 12).
   // "it unlocks only for the ghostwalker class" (Ghost Eyes bought on the Black Market aren't enough); "remove the null 9
   // requirement".
-  { id: "ge:overwrite", title: "Overwrite", kind: "combat", ballsPerMilestones: 10, className: "Ghostwalker", text: "In a fight, spend 1 Reverence and roll Null to Amp your next hit: +0.1 for each point rolled (a 3 is Amp ×1.3). It multiplies with your other Amps. A miss doesn't use it up." },
+  { id: "ge:overwrite", title: "Overwrite", kind: "combat", ballsPerMilestones: 12, className: "Ghostwalker", text: "In a fight, spend 1 Reverence and roll Null to Amp your next hit: +0.1 for each point rolled (a 3 is Amp ×1.3). It multiplies with your other Amps. A miss doesn't use it up." },
   { id: "ge:nullification", title: "Nullification", kind: "combat", nul: 10, text: "Once per fight, after the damage of one attack against you is rolled and before it's applied, cancel all of it." },
   { id: "ge:superior-reverence", title: "Superior Reverence", kind: "roleplay", nul: 10, text: "Spend 3 Reverence to gain a Milestone. Once per session." },
   // Unseen Movement (Jason, 2026-12-16): Ghostwalker only; balls by Null: "NUL 13 1 ball. 14 2 balls. 15 4, and 16 8."

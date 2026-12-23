@@ -65,13 +65,21 @@ test("Overwrite: no Reverence, no Overwrite", () => {
   assert.equal(useFightAbility(combat, "john", "ge:overwrite").ok, false);
 });
 
-test("Overwrite's balls: 1 for every 10 Milestones awarded (none before 10)", async () => {
+test("Overwrite's balls: 1 for every 12 Milestones awarded (none before 12)", async () => {
   const { lottery } = await import("../public/js/engine/abilities.js");
   const { createCharacter } = await import("../public/js/engine/creation.js");
   const c = createCharacter({ id: "g", name: "G", race: "Human", className: "Ghostwalker", skills: ["Athletics", "Brawn", "Melee", "Firearms"] }); // starts with a Ghost Eye
   const balls = () => lottery(c).find((e) => e.id === "ge:overwrite")?.balls || 0;
-  for (const [m, want] of [[0, 0], [9, 0], [10, 1], [19, 1], [20, 2], [35, 3]]) { c.milestonesSeen = m; assert.equal(balls(), want, `${m} Milestones`); }
+  for (const [m, want] of [[0, 0], [11, 0], [12, 1], [23, 1], [24, 2], [36, 3]]) { c.milestonesSeen = m; assert.equal(balls(), want, `${m} Milestones`); }
   // Ghostwalkers only: another Class with Ghost Eyes (from the Black Market) never draws it.
   c.className = "Signal Hunter";
   assert.equal(balls(), 0);
+});
+
+test("Vector's ball first comes up in the Milestone 10 award (Jason, 2026-12-22)", async () => {
+  const { lottery } = await import("../public/js/engine/abilities.js");
+  const { createCharacter } = await import("../public/js/engine/creation.js");
+  const c = createCharacter({ id: "v", name: "V", race: "Human", className: "Signal Hunter", skills: ["Athletics", "Brawn", "Melee", "Firearms"] });
+  const balls = () => lottery(c).find((e) => e.id === "vector")?.balls || 0;
+  for (const [behind, want] of [[5, 0], [8, 0], [9, 1], [30, 1]]) { c.milestonesSeen = behind; assert.equal(balls(), want, `award ${behind + 1}`); }
 });

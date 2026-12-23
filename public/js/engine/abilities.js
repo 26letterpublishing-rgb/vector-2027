@@ -344,9 +344,9 @@ SKILL_ABILITIES.joker = {
   text: "Your biggest damage multiplier is doubled.",
 };
 // Vector (Jason, 2026-12-13): "Multiply all your damage by your Vector score (Vector score of 60 multiplies your damage by
-// 1.6)" and "1 ball added after Milestone 5, period": first possible at Milestone 6*, for everyone. Its own multiplier on
+// 1.6)" and "1 ball added after Milestone 5, period": first possible at Milestone 6, then Milestone 10 (Jason, 2026-12-22), for everyone. Its own multiplier on
 // every hit they deal (chaostricks.js withChaos). *No Attribute: gold card with the rainbow sheen.
-export const VECTOR_AFTER = 5;
+export const VECTOR_AFTER = 9; // Milestones already behind them: the 10th award is the first that can offer it
 SKILL_ABILITIES.vector = {
   title: "Vector", attr: null, requires: {}, tagText: "Every character",
   ballsFor: (c) => (characterMilestones(c) >= VECTOR_AFTER ? 1 : 0),
