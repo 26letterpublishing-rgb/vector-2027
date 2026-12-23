@@ -2,7 +2,7 @@
 // home): a modal layer, the NEW ATTRIBUTE UNLOCKED / "UP!" cards, GM-prompted
 // checks (3D or physical dice, Reverence reroll), gifts and GM messages.
 // Styles: css/celebrate.css.
-import { ATTRIBUTE_NAMES } from "../engine/config.js";
+import { ATTRIBUTE_NAMES, CONFIG } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { verdictText, checkTotal } from "../engine/dice.js";
 import { showResultText, resultKind } from "./resulttext.js";
@@ -10,8 +10,8 @@ import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
 import { showNetResult } from "./netachievement.js";
 import { showGmGift } from "./giftcards.js";
-import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, coreInfo, exertionMax, rollingDice } from "../engine/rules.js";
+import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { showAttributeAward } from "./attraward.js";
 import { unlockedAttributes } from "../engine/attrawards.js";
@@ -260,7 +260,7 @@ export function showExertionCard(character, { showSource = false } = {}, onDone 
     const colors = [color, "#ffffff", "#ffe680", "#fb923c", "#4ade80"];
     return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
   }).join("");
-  const text = "Dig deep when it counts. Spend a point of Exertion to add a d12 to a To-Hit or Dodge roll. Spending any Exertion on a roll also pushes through the pain: the penalty from lost Core marks is ignored for that roll.";
+  const text = "Dig deep when it counts. Spend a point of Exertion to add a d12 to a To-Hit roll, a Dodge or any other check. Spending any Exertion on a roll also pushes through the pain: the penalty from lost Core marks is ignored for that roll.";
   let spinner = null;
   const { layer, close } = openModal(`
     <div class="celebrate unlocked exertion" style="--attr:${color}" role="dialog" aria-label="${title}">
@@ -772,16 +772,29 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const c = getCharacter();
     if (!c) return;
     // The GM sends the exact dice (Mastery! makes them bigger); older GMs don't.
-    const pool = Array.isArray(check.pool) && check.pool.length ? check.pool : rollingDice(c, check.attr);
+    const own = Array.isArray(check.pool) && check.pool.length ? check.pool : rollingDice(c, check.attr);
+    // Exertion outside a fight (Jason, 2026-12-23), as in one: a d12 per point, and any spend ignores the Core penalty.
+    let pool = own, exertion = 0;
+    const core = () => (exertion ? 0 : corePenalty(c));
     const skillLv = check.skill ? skillForRolls(c, check.skill) : 0;
     const bonus = (values) => checkBonus(c, values, { skill: Boolean(check.skill), inFight: inFight() }); // Lucky 7's, Agent of Chaos
-    const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: corePenalty(c), modifier: bonus(values) }).total;
+    const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: core(), modifier: bonus(values) }).total;
     const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
     // Keep-two is only mentioned once a pool has 3 or more dice (Jason, 2026-12-04: not until it matters)
-    const many = pool.length >= 3;
-    const describe = `${check.attr} ${poolText(pool)}${many ? " · keep 2" : ""}${check.skill ? ` · ${check.skill} +${skillLv}${gearSkillNames(c, check.skill) ? ` (${gearSkillNames(c, check.skill)})` : ""}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
+    let many = pool.length >= 3;
+    const describeRoll = () => `${check.attr} ${poolText(own)}${exertion ? ` + ${exertion}d12 Exertion` : ""}${many ? " · keep 2" : ""}${check.skill ? ` · ${check.skill} +${skillLv}${gearSkillNames(c, check.skill) ? ` (${gearSkillNames(c, check.skill)})` : ""}` : ""}${core() ? ` · Core −${core()}` : ""}`;
     // Die Fusion and Dice Explosions! build the pool throw by throw.
+    let describe = describeRoll();
     let run = newDiceRun(pool, pool.map(() => check.attr));
+    const useExertion = (n) => {
+      exertion = Math.min(Math.max(0, Number(n) || 0), getCharacter()?.exertion?.current || 0);
+      pool = [...own, ...Array(exertion).fill(CONFIG.exertion.dieSides)];
+      many = pool.length >= 3;
+      describe = describeRoll();
+      run = newDiceRun(pool, checkOwners({ attribute: check.attr, count: own.length, exertion }), { exertion });
+    };
+    // Spent when the result goes to the GM; the GM's computer keeps the real count.
+    const paid = () => { const e = getCharacter()?.exertion; if (e && exertion) e.current = Math.max(0, (e.current || 0) - exertion); return exertion; };
     let revealed = false; // the roll reveal already showed SUCCESS!/FAILURE
     const fuses = hasAbility(c, "fusion", check.attr);
     const peek = (results) => addThrow(JSON.parse(JSON.stringify(run)), c, results).values;
@@ -791,7 +804,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     // The extra die (hallucination #76, engine/extradie.js): one that isn't theirs joins once their dice have settled.
     const extraDie = () => { const e = getCharacter()?.extraDie; return e?.sides && !inFight() && !extraUsed.has(e.id) && !slotTaken() ? e : null; }; // (never while another hallucination is active)
     const submit = () => {
-      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted, extra: Boolean(run.extra) });
+      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted, extra: Boolean(run.extra), exertion: paid() });
       const t = inverted ? invertTotal(total(run.values), check.dc) ?? total(run.values) : total(run.values);
       const verdict = verdictText(t, check.dc, check.secret) || "Sent to the GM";
       // Insight (Black Market): no result card; the roll reveal said it (Jason, 2026-12-06).
@@ -812,7 +825,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const canReroll = () => (reverenceOf(getCharacter()) ?? 0) >= cost();
     const throwTitle = () => `${c.name} · ${title}${run.throws.length ? " 💥" : ""}`;
     // Settings > Dice colors (Jason, 2026-12-02: checks were still all green): each die in its Attribute's colour
-    const checkColors = () => (diceColorsOn() ? colorsForRoll({ sides: run.pending.sides, sprouts: true, owners: run.pending.owners }) : null);
+    const checkColors = () => (diceColorsOn() ? colorsForRoll({ sides: run.pending.sides, sprouts: run.throws.length > 0, owners: run.pending.owners, attribute: check.attr, exertion }) : null);
     const rollForMe = () => {
       const r = getRoller();
       const sides = run.pending.sides;
@@ -821,7 +834,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       if (visitor) loadImpLaugh();
       r.rollPool({
         keepDice: reveal || Boolean(visitor),
-        sides, colors: checkColors(), fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
+        sides, colors: checkColors(), fusion: fuses, fuseGroups: fuses ? [...run.pending.owners] : null, title: throwTitle(),
         holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
         table: diceColorsOn() ? tintTable(tableDice(run)) : tableDice(run),
         fusePartners: fusePartners(run, c),
@@ -857,11 +870,11 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
             submit();
           };
           if (reveal && !after.pending) {
-            const ct = checkTotal({ results: after.values, skill: skillLv, corePenalty: corePenalty(c), modifier: bonus(after.values) });
+            const ct = checkTotal({ results: after.values, skill: skillLv, corePenalty: core(), modifier: bonus(after.values) });
             await playRollReveal({
               host: $("diceRollShell"), difficulty: check.dc || null, hideDifficulty: Boolean(check.secret), kept: ct.kept,
               skill: check.skill ? { name: check.skill, value: skillLv } : null,
-              mods: corePenalty(c) ? [["Core", -corePenalty(c)]] : [],
+              mods: core() ? [["Core", -core()]] : [],
               total: ct.total, kind: resultKind(ct.total, check.dc),
             });
             revealed = true;
@@ -904,14 +917,14 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       key: `check:${check.id}:manual`, title: `${c.name} · ${title}`, subtitle: describe,
       // How to roll: dice, rules, modifiers and their sum (Jason, 2026-11-30).
       guide: {
-        dice: `${poolText(pool)} ${check.attr}`,
+        dice: `${poolText(own)} ${check.attr}${exertion ? ` + ${exertion}d12 Exertion` : ""}`,
         rules: [many ? "Keep your two highest dice." : "Add your dice together.", ...(hasAbility(c, "explode", check.attr) ? [`Dice Explosions! (${check.attr}): ${abilityInfo(`explode:${check.attr}`).text}`] : []), ...(fuses ? [`Die Fusion (${check.attr}): ${abilityInfo(`fusion:${check.attr}`).text}`] : [])],
-        mods: [...(check.skill ? [[check.skill, skillLv]] : []), ...(corePenalty(c) ? [["Core penalty", -corePenalty(c)]] : [])],
-        sum: skillLv - corePenalty(c),
+        mods: [...(check.skill ? [[check.skill, skillLv]] : []), ...(core() ? [["Core penalty", -core()]] : [])],
+        sum: skillLv - core(),
       },
       reverence: canReroll() ? reverenceOf(getCharacter()) : null, cost, onReroll: spend,
       onSubmit: (t) => {
-        lobby.sendCheckResult(check.id, null, null, t);
+        lobby.sendCheckResult(check.id, null, null, t, { exertion: paid() });
         const verdict = verdictText(t, check.dc, check.secret) || "Sent to the GM";
         if (check.quiet) { flashResult(t, check.dc); return; }
         showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
@@ -953,9 +966,13 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       onExtra: coin,
       kicker: check.kicker || (check.self ? "Your self-check · the GM sees the result" : "The GM asks for a check"), title, target: check.kicker ? check.text || "" : check.self ? "" : check.text || "",
       lines: [["Roll", describe], ["Difficulty", check.secret ? "secret" : check.dc ? String(check.dc) : "open roll"]],
-      note: many ? "Keep your two highest dice, add the Skill." : "Add your dice and the Skill.",
+      note: many || (!inFight() && own.length > 1 && c.exertion?.current > 0 && exertionMax(c) > 0) ? "Keep your two highest dice, add the Skill." : "Add your dice and the Skill.",
       confirmLabel: "Roll for Me", cancelLabel: null,
-      onConfirm: rollForMe, onPhysical: physical,
+      // (*Not during a fight: the fight keeps the Exertion then.)
+      exertion: !inFight() && exertionMax(c) > 0 ? { current: c.exertion?.current || 0, max: Math.max(exertionMax(c), c.exertion?.current || 0) } : null,
+      core: !inFight() && exertionMax(c) > 0 ? coreInfo(c, "check") : null,
+      onConfirm: ({ option }) => { useExertion(option); rollForMe(); },
+      onPhysical: ({ option }) => { useExertion(option); physical(); },
     });
   }
 

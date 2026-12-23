@@ -124,7 +124,7 @@ export function vitalsHTML(c) {
   const hpMore = `${calc(`${CONFIG.stabilityMarks + (c.extraStability?.max || 0)} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC || c.extraStability?.lost ? `Lost: ${lostS + (c.extraStability?.lost || 0)} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}
       <div class="hp-sub"><b>Threshold</b> <span>${hthShown ? `${attrNum("HTH", threshold)} damage per mark${core !== threshold ? ` · ✕ ${core}` : ""}` : `${t} damage per mark`}</span></div>${thresholdText}
       <div class="hp-sub"><b>${corePenalty(c) < 0 ? "Hurt Me More" : "Core penalty"}</b> <span>${corePenalty(c) ? `${corePenalty(c) > 0 ? "−" : "+"}${Math.abs(corePenalty(c))}` : "none"}</span></div>
-      ${calc(`Lost ✕ Core marks make every roll you make worse, damage included. Spending any Exertion on an attack or Dodge ignores it for that roll (and that attack's damage).${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
+      ${calc(`Lost ✕ Core marks make every roll you make worse, damage included. Spending any Exertion on a check, an attack or a Dodge ignores it for that roll (and that attack's damage).${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
       ${at(2, corePenaltyFx(c))}`;
   const hpBox = shows("hpText")
     ? `<div class="vital hp-vital ${app.hpOpen ? "open" : ""}" data-hp-toggle role="button" tabindex="0" aria-expanded="${Boolean(app.hpOpen)}"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability + extraLeft(c)} ○ · ${c.hp.core} ✕</span></div>
@@ -139,7 +139,7 @@ export function vitalsHTML(c) {
     ? `<button type="button" class="chip-btn rest-btn" data-rest>Rest</button>` : "";
   const exertionBox = exertionMax(c) > 0 ? `<div class="vital"><div class="vital-head"><strong>Exertion</strong>${shows("exertion") ? `<span>${c.exertion.current}/${c.exertion.max}</span>` : ""}</div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
-      ${shows("exertion") ? calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Spent Exertion stays spent until you rest.`) : ""}${shows("exertion") ? at(2, exertionFx(c)) : ""}${restBtn}</div>` : "";
+      ${shows("exertion") ? calc(`${exertionMath}Each point adds a d12 to a To-Hit roll, a Dodge or any other check, and ignores the Core penalty for that roll. Spent Exertion stays spent until you rest.`) : ""}${shows("exertion") ? at(2, exertionFx(c)) : ""}${restBtn}</div>` : "";
   const decisionBox = shows("decision") ? `<div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
       ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}`)}

@@ -87,6 +87,11 @@ export function exertionMax(character) {
   return CONFIG.exertion.base + Math.floor(ratingForDice(wil.dice) / CONFIG.exertion.perWillpower) + energy + lungsExertion(character);
 }
 
+// The lost Core marks box of a roll window.
+export function coreInfo(c, rollName) {
+  return { lost: CONFIG.coreMarks - c.hp.core, total: CONFIG.coreMarks, penalty: corePenalty(c), resilience: c.skills?.Resilience || 0, rollName };
+}
+
 // New Exertion is there to use straight away (Jason, 2026-12-23): call it after something raised the maximum, with
 // what exertionMax was before. Points already spent stay spent.
 export function growExertion(character, before) {

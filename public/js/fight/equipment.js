@@ -428,10 +428,10 @@ function exploreInsight(c, dealer, attr) {
     getCharacter: () => current?.c,
     getRoller: () => roller,
     lobby: {
-      sendCheckResult: (id, values, throws, manual) => {
+      sendCheckResult: (id, values, throws, manual, extra) => {
         const k = current;
         if (!k) return;
-        const total = manual ?? checkTotal({ results: values, skill: skillForRolls(k.c, k.skill), corePenalty: corePenalty(k.c) }).total;
+        const total = manual ?? checkTotal({ results: values, skill: skillForRolls(k.c, k.skill), corePenalty: extra?.exertion ? 0 : corePenalty(k.c) }).total;
         bmInsight(k.c, k.dealer, resultKind(total, k.dc));
         current = null;
         blackMarketRefresh();

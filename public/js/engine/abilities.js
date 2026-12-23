@@ -1083,7 +1083,8 @@ export { dieUp, rollingDice };
 
 // A roll that can grow. Fusion and Explosions work on Attribute checks
 // (Jason: checks only, not damage). `owners` names the Attribute each die
-// belongs to (null for an Exertion d12, which never fuses or explodes).
+// belongs to. Exertion d12s belong to the Attribute being rolled, so they
+// fuse and explode with its dice (Jason, 2026-12-23).
 //
 // Each throw of the dice is settled as it lands:
 //   1. Matching dice of an Attribute with Die Fusion fuse in pairs into one
@@ -1107,7 +1108,7 @@ export function brutalOf(character) {
 }
 export const brutalName = (b) => (b?.fuse && b?.explode ? "Brutal Fusion and Brutal Explosions" : b?.fuse ? "Brutal Fusion" : "Brutal Explosions");
 export function newDiceRun(sides, owners, opts = {}) {
-  return { values: [], loose: [], throws: [], fused: [], damage: Boolean(opts.damage), brutal: opts.brutal || null, pending: { sides: [...sides], owners: [...owners] } };
+  return { values: [], loose: [], throws: [], fused: [], damage: Boolean(opts.damage), brutal: opts.brutal || null, ...(opts.exertion ? { exertion: opts.exertion } : {}), pending: { sides: [...sides], owners: [...owners] } };
 }
 const runFuses = (run, character, attr) => (run.damage ? Boolean(run.brutal?.fuse) : Boolean(attr) && hasAbility(character, "fusion", attr));
 const runExplodes = (run, character, attr) => (run.damage ? Boolean(run.brutal?.explode) : Boolean(attr) && hasAbility(character, "explode", attr));
@@ -1122,7 +1123,7 @@ export function fusePartners(run, character) {
 
 // The whole pool so far, for the 3D table: fused dice first, then the rest (rollPool's `table`).
 export function tableDice(run) {
-  return [...(run?.fused || []).map((f) => ({ fused: true, value: f.value })), ...(run?.loose || []).map((d) => ({ sides: d.sides, value: d.value, group: d.attr }))];
+  return [...(run?.fused || []).map((f) => ({ fused: true, value: f.value })), ...(run?.loose || []).map((d) => ({ sides: d.sides, value: d.value, group: d.attr, ...(d.exertion ? { exertion: true } : {}) }))];
 }
 
 export function addThrow(run, character, results) {
@@ -1154,8 +1155,10 @@ export function addThrow(run, character, results) {
   }
   run.loose = run.loose.filter((_, j) => !usedLoose.has(j));
   const next = { sides: [], owners: [] };
+  // Exertion d12s come last in the first throw; they only keep their own color.
+  const gold = run.exertion && !run.throws.length ? sides.length - run.exertion : Infinity;
   results.forEach((v, i) => {
-    if (!fusedIdx.has(i)) run.loose.push({ attr: owners[i], value: v, sides: sides[i] });
+    if (!fusedIdx.has(i)) run.loose.push({ attr: owners[i], value: v, sides: sides[i], ...(i >= gold ? { exertion: true } : {}) });
     // A die at its max still explodes when it fused (Jason: 2d6 both on 6
     // fuse into a 12, and 2d8 are added to the pool).
     const attr = owners[i];
@@ -1171,12 +1174,12 @@ export function addThrow(run, character, results) {
 }
 
 // Which Attribute each die of a check belongs to: the main Attribute's dice,
-// then any extra Attribute's dice (Aim's PER), then Exertion d12s (null).
+// then any extra Attribute's dice (Aim's PER), then Exertion d12s (the main Attribute's).
 export function checkOwners({ attribute, count, extra = null, exertion = 0 }) {
   return [
     ...Array(count).fill(attribute),
     ...Array(extra?.count || 0).fill(extra?.attribute || null),
-    ...Array(exertion).fill(null),
+    ...Array(exertion).fill(attribute),
   ];
 }
 

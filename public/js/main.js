@@ -312,7 +312,7 @@ export const host = roomCode ? null : new HostRoom({
     // Everything else (checks rolled, Milestone choices, messages to the GM,
     // self-checks, rest requests, XP and Reverence) goes to the GM Menu's
     // lobby, which runs alongside the fight.
-    else if (!["buy", "prime"].includes(message.type)) toGmMenu({ type: "from-player", from: playerId, message });
+    else if (!["buy", "prime"].includes(message.type)) { payCheckExertion(playerId, message); toGmMenu({ type: "from-player", from: playerId, message }); }
   },
   // The room was reopened with a new GM key (server restart / Render waking
   // up): the lobby and a reload of this fight need the new key too.
@@ -339,6 +339,16 @@ if (ENCOUNTER && !roomCode) answerAsGm(() => ENCOUNTER.code);
 var gmMenuFrame = null; // var: the room callbacks above may ask before this line runs
 var gmMenuReady = false;
 var gmMenuQueue = [];
+// Exertion spent on a check while the fight page is open (before or after the fight): this page's fighter pays too, or its
+// next save would give the points back. Once per check (a phone may send its result again).
+var paidChecks = new Set();
+function payCheckExertion(playerId, message) {
+  if (message.type !== "check-result" || !message.exertion || paidChecks.has(message.id)) return;
+  paidChecks.add(message.id);
+  const unitId = Object.entries(ENCOUNTER.seats || host.seats || {}).find(([, pid]) => pid === playerId)?.[0];
+  const e = combat.unit(unitId)?.character?.exertion;
+  if (e) e.current = Math.max(0, e.current - Math.max(0, Math.floor(Number(message.exertion) || 0)));
+}
 // A phone came back during a fight: the GM Menu's lobby sends it any check it missed.
 if (host && ENCOUNTER) host.onHello = (from) => toGmMenu({ type: "hello", from });
 function toGmMenu(msg) {
@@ -778,7 +788,7 @@ export function maybeStartRoll() {
     });
     return;
   }
-  // Die Fusion: only that Attribute's dice fuse (Exertion d12s never do).
+  // Die Fusion: only that Attribute's dice fuse (its Exertion d12s too).
   // Brutal Fusion: every damage die fuses, and a fused pair counts double.
   const fuseGroups = spec.damage
     ? (spec.brutal?.fuse ? spec.sides.map(() => "DMG") : null)

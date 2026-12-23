@@ -289,7 +289,7 @@ export function checkTutorials(c, { inFight }) {
   if (coreMarksLost(c) > 0) teach("tut-core", "Lost Core marks hurt your rolls",
     `Each lost ✕ Core mark is −1 on every roll you make, damage included.${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nPush through the pain: spending any Exertion on a roll also ignores what's left of it for that roll. Lost marks stay lost until you rest.`);
   if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",
-    `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nSpent Exertion stays spent from fight to fight until you rest.`);
+    `Each point of Exertion adds a d12 to a To-Hit roll, a Dodge or any other check, and ignores the Core penalty for that roll.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nSpent Exertion stays spent from fight to fight until you rest.`);
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
     `Open the Stats tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating. Growing a die to a d8 or d10 is limited to two per Attribute for each Milestone's XP.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
   // (Reverence is explained by its REVERENCE UNLOCKED card instead.)

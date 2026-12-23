@@ -21,7 +21,7 @@ export function setDiceColors(on) {
 
 // One colour per die, in the order of spec.sides (Exertion d12s come last).
 // The dice already on the table (rollPool's `table`), each in its own colour.
-export const tintTable = (table, damage = false) => table.map((d) => (d.fused ? d : { ...d, tint: damage ? DIE_COLORS.damage : d.group ? attrTint(d.group) : DIE_COLORS.exertion }));
+export const tintTable = (table, damage = false) => table.map((d) => (d.fused ? d : { ...d, tint: damage ? DIE_COLORS.damage : d.group && !d.exertion ? attrTint(d.group) : DIE_COLORS.exertion }));
 
 export function colorsForRoll(spec) {
   const total = spec.sides.length;

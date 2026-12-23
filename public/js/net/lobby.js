@@ -16,7 +16,7 @@ import { giveAttributeAwards } from "../engine/attrawards.js";
 import { timeoutSignal, watchStream } from "./watchdog.js";
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
+import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -1604,7 +1604,7 @@ export class LobbyHost {
     return list.length;
   }
 
-  checkResult(playerId, { id, results, throws, total, coin, tricks, invert, extra }) {
+  checkResult(playerId, { id, results, throws, total, coin, tricks, invert, extra, exertion }) {
     const entry = this.checks?.find((c) => c.id === id && c.playerId === playerId && c.status === "waiting");
     const character = this.characters[playerId];
     if (!entry || !character) return;
@@ -1624,9 +1624,19 @@ export class LobbyHost {
       this.broadcast();
       return;
     }
+    // Exertion spent on the check (Jason, 2026-12-23): only points they have, a d12 each; any spend ignores the Core penalty.
+    const spent = Math.min(Math.max(0, Math.floor(Number(exertion) || 0)), character.exertion?.current || 0);
+    const pay = () => {
+      if (!spent) return;
+      character.exertion.current -= spent;
+      entry.text = `${entry.text ? `${entry.text} ` : ""}(${spent} Exertion)`;
+      this.save();
+      this.broadcast();
+    };
     if (total != null) {
       const t = Math.floor(Number(total));
       if (!Number.isFinite(t) || t < 0 || t > 9999) return;
+      pay();
       Object.assign(entry, { status: "done", results: [], typed: true, total: t, ...checkVerdict(t, entry.dc), doneAt: Date.now() });
       this.streamCheck(playerId, entry);
       this.afterCheck(playerId, entry, character);
@@ -1634,8 +1644,9 @@ export class LobbyHost {
     }
     // The phone sends every throw; replaying them here checks the dice and
     // applies Die Fusion / Dice Explosions! the same way.
-    const pool = Array.isArray(entry.pool) && entry.pool.length ? entry.pool : rollingDice(character, entry.attr);
-    const owners = pool.map(() => entry.attr);
+    const own = Array.isArray(entry.pool) && entry.pool.length ? entry.pool : rollingDice(character, entry.attr);
+    const pool = [...own, ...Array(spent).fill(CONFIG.exertion.dieSides)];
+    const owners = checkOwners({ attribute: entry.attr, count: own.length, exertion: spent });
     // The extra die (hallucination #76) is the last throw.
     const joined = extra && Array.isArray(throws) && throws.length > 1 && throws.every(Array.isArray) ? replayExtra(character, pool, owners, throws) : null;
     const run = joined ? joined.run : replayRun(character, pool, owners, Array.isArray(throws) ? throws : [results]);
@@ -1644,32 +1655,33 @@ export class LobbyHost {
     if (run) results = run.values;
     else if (Array.isArray(results) && results.length && results.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) entry.unchecked = true;
     else return;
-    const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: corePenalty(character), modifier: entry.unchecked ? 0 : checkBonus(character, results, { skill: Boolean(entry.skill) }) });
+    const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: spent ? 0 : corePenalty(character), modifier: entry.unchecked ? 0 : checkBonus(character, results, { skill: Boolean(entry.skill) }) });
     // Dice tricks (engine/dicetricks.js): count Weighted Dice / Probability Bend / Lucky Glitch; Inverted Outcome flips a critical.
-    const dt = tricks?.length || invert ? hostCheckTricks(character, entry, { tricks, invert, throws }, check.total, this.bmRoom.session) : null;
+    const dt = tricks?.length || invert ? hostCheckTricks(character, { ...entry, pool }, { tricks, invert, throws }, check.total, this.bmRoom.session) : null;
     if (dt?.unchecked) entry.unchecked = true;
     if (dt?.glitch) this.send({ type: "rev-glitch", before: dt.glitch.before, after: dt.glitch.after }, playerId);
     if (dt?.notes.length) entry.text = `${entry.text ? `${entry.text} ` : ""}(${dt.notes.join(", ")})`;
     const final = dt ? dt.total : check.total;
     Object.assign(entry, { status: "done", results, total: final, ...checkVerdict(final, entry.dc), doneAt: Date.now() });
+    pay();
     if (joined?.sides) entry.text = `${entry.text ? `${entry.text} ` : ""}(Extra die: d${joined.sides} rolled ${joined.value})`;
     if (dt || joined?.sides) { this.save(); this.broadcast(); } // the player's uses (and Reverence) on their sheet
     // *The stream never shows the extra die (a hallucination is private): what it added counts as "Other".
-    if (joined) this.streamCheck(playerId, entry, { pool, throws: joined.mine, check: checkTotal({ results: joined.own.values }), character });
-    else this.streamCheck(playerId, entry, { pool, throws: run ? (Array.isArray(throws) ? throws : [results]) : null, check, character });
+    if (joined) this.streamCheck(playerId, entry, { pool, owners, spent, throws: joined.mine, check: checkTotal({ results: joined.own.values }), character });
+    else this.streamCheck(playerId, entry, { pool, owners, spent, throws: run ? (Array.isArray(throws) ? throws : [results]) : null, check, character });
     this.afterCheck(playerId, entry, character);
   }
 
   // The finished check for the stream overlay: the dice as thrown, the parts of the total and the result. Never the GM's
   // words, and no Difficulty when it's secret. Insight on a dealer stays private; self-checks have their own switch.
-  streamCheck(playerId, entry, { pool = [], throws = null, check = null, character = null } = {}) {
+  streamCheck(playerId, entry, { pool = [], owners = pool.map(() => entry.attr), spent = 0, throws = null, check = null, character = null } = {}) {
     if (entry.insight || entry.attr === "NUL") return; // Null is a secret Attribute: it never goes on the stream
     const rolls = [];
     if (throws) { // each throw with its dice (Dice Explosions! add more)
-      const run = newDiceRun(pool, pool.map(() => entry.attr));
+      const run = newDiceRun(pool, owners);
       for (const values of throws) { if (!run.pending) break; rolls.push({ sides: [...run.pending.sides], values: [...values] }); addThrow(run, character, values); }
     }
-    const core = character ? corePenalty(character) : 0, skill = entry.skill && character ? skillForRolls(character, entry.skill) : 0;
+    const core = character && !spent ? corePenalty(character) : 0, skill = entry.skill && character ? skillForRolls(character, entry.skill) : 0;
     const other = check ? entry.total - (check.kept || []).reduce((a, b) => a + b, 0) - skill + core : 0; // Lucky 7's, dice tricks…
     const kind = entry.critical === "success" ? "crit-win" : entry.critical === "fail" ? "crit-lose" : entry.success == null ? null : entry.success ? "win" : "lose";
     this.streamEvent(entry.self ? "self" : "checks", playerId, {
@@ -2320,7 +2332,7 @@ export class LobbyGuest {
   // total: a result the player worked out by hand (physical dice).
   sendCheckResult(id, results, throws = null, total = null, extra = {}) {
     // Kept and sent again until the GM's computer has it (it used to be lost: the GM saw "rolling…" for good).
-    return this.sendLater( { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.invert ? { invert: true } : {}), ...(extra?.extra ? { extra: true } : {}) }, { fail: (text) => this.handlers.onError?.(text) });
+    return this.sendLater( { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.invert ? { invert: true } : {}), ...(extra?.extra ? { extra: true } : {}), ...(extra?.exertion ? { exertion: extra.exertion } : {}) }, { fail: (text) => this.handlers.onError?.(text) });
   }
 }
 

@@ -1724,7 +1724,8 @@ agreed with every default I proposed, plus his changes noted below.
 
 - Jason's answers: Fusion and Explosions work on **Attribute checks only**,
   not damage. Each die belongs to its Attribute: Aim's PER dice follow PER's
-  Abilities, and Exertion d12s never fuse or explode.
+  Abilities. Exertion d12s fuse and explode with the Attribute being rolled
+  (Jason, 2026-12-23; until then they never did).
 - Claude Code's calls (open for Jason):
   - Jason: "If 2D6 both roll a 6, the two dice would fuse and use the same
     Spaceship Architect animation. Then while that is still on screen, 2D8
@@ -7980,3 +7981,12 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - Buying Willpower raises the maximum on the sheet straight away, and the new point comes filled (it used to wait for the
   next fight or rest). Points already spent stay spent. Same rule as Energy and Synthetic Lungs (`growExertion`, rules.js).
 - Maximum Exertion is still WIL ÷ 2, rounded down: four d12s (Rating 20) give 10.
+
+## Exertion on checks (Jason, 2026-12-23: "players can still spend Exertion. At least they should")
+- The check window has the same Exertion picker as a fight's rolls: a d12 per point, keep the two highest, and any spend
+  ignores the lost Core penalty on that roll. It works for Roll for Me and Roll Manually, on every kind of check outside a
+  fight (self-checks, Keywords and Insight too*). A Reverence reroll keeps the Exertion dice. Coin Flip never uses it*.
+- The GM's computer takes the points off and writes "(2 Exertion)" on the check. The points come back with a rest.
+- A check sent during a fight doesn't offer it*: there Exertion belongs to the fight's own rolls.
+- Exertion dice fuse and explode (Jason, same day: "Exertion dice can fuse and explode. Please fix"): with Die Fusion or
+  Dice Explosions! for the Attribute being rolled, in fights and on checks. A 12 on an Exertion d12 adds a d20.

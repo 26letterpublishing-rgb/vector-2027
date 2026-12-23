@@ -67,8 +67,8 @@ test("Mastery! no longer changes what is rolled (Jason, 2026-12-22: it unlocks b
 
 test("Die Fusion: matching pairs of that Attribute fuse once into one die worth both", () => {
   const c = withRatings({ DEX: 8 }, ["fusion:DEX"]);
-  const run = addThrow(newDiceRun([6, 6, 6, 6, 12], ["DEX", "DEX", "DEX", "DEX", null]), c, [5, 5, 5, 2, 5]);
-  assert.deepEqual(run.values.sort((a, b) => b - a), [10, 5, 5, 2], "two 5s → 10; the third 5 stays; the Exertion 5 never fuses");
+  const run = addThrow(newDiceRun([6, 6, 6, 6, 12], ["DEX", "DEX", "DEX", null]), c, [5, 5, 5, 2, 5]);
+  assert.deepEqual(run.values.sort((a, b) => b - a), [10, 5, 5, 2], "two 5s → 10; the third 5 stays; a die of no Attribute never fuses");
   assert.equal(run.pending, null);
   const without = addThrow(newDiceRun([6, 6], ["DEX", "DEX"]), withRatings({ DEX: 8 }), [5, 5]);
   assert.deepEqual(without.values, [5, 5]);
@@ -78,7 +78,7 @@ test("Dice Explosions!: a max die sprouts one size bigger, joins the pool, and c
   const c = withRatings({ REA: 14 }, ["explode:REA"]);
   const run = newDiceRun([10, 8, 12], ["REA", "REA", null]);
   addThrow(run, c, [10, 3, 12]);
-  assert.deepEqual(run.pending, { sides: [12], owners: ["REA"] }, "the Exertion d12 on 12 doesn't explode");
+  assert.deepEqual(run.pending, { sides: [12], owners: ["REA"] }, "a die of no Attribute doesn't explode");
   addThrow(run, c, [12]);
   assert.deepEqual(run.pending.sides, [20]);
   addThrow(run, c, [7]);
@@ -94,10 +94,10 @@ test("a sprouted die fuses with an unfused die already in the pool", () => {
   const run = newDiceRun([6, 6, 12], ["DEX", "DEX", null]);
   addThrow(run, c, [3, 6, 3]);
   assert.deepEqual(run.pending.sides, [8]);
-  assert.deepEqual(run.values, [3, 6, 3], "the Exertion 3 never fuses");
+  assert.deepEqual(run.values, [3, 6, 3], "a die of no Attribute never fuses");
   assert.deepEqual(fusePartners(run, c), [{ group: "DEX", value: 3 }, { group: "DEX", value: 6 }]);
   addThrow(run, c, [3]);
-  assert.deepEqual(run.values.sort((a, b) => b - a), [6, 6, 3], "d6 3 + sprouted d8 3 → 6; the d6 6 and Exertion 3 stay");
+  assert.deepEqual(run.values.sort((a, b) => b - a), [6, 6, 3], "d6 3 + sprouted d8 3 → 6; the d6 6 and the other 3 stay");
   assert.equal(run.fused[0].withPool, true);
   // A fused die is out: only one waiting die of a value can take a new match.
   const r2 = newDiceRun([6, 6, 6], ["DEX", "DEX", "DEX"]);
@@ -112,10 +112,24 @@ test("fused max dice still explode (2d6 on 6 → a 12, plus 2d8); Aim's PER dice
   assert.deepEqual(jason.values, [12]);
   assert.deepEqual(jason.pending, { sides: [8, 8], owners: ["DEX", "DEX"] });
   const owners = checkOwners({ attribute: "DEX", count: 2, extra: { attribute: "PER", count: 1 }, exertion: 1 });
-  assert.deepEqual(owners, ["DEX", "DEX", "PER", null]);
+  assert.deepEqual(owners, ["DEX", "DEX", "PER", "DEX"]);
   const run = addThrow(newDiceRun([10, 10, 10, 12], owners), c, [10, 10, 10, 12]);
   assert.deepEqual(run.values.sort((a, b) => b - a), [20, 12, 10]);
-  assert.deepEqual(run.pending, { sides: [12, 12, 12], owners: ["DEX", "DEX", "PER"] });
+  assert.deepEqual(run.pending, { sides: [12, 12, 12, 20], owners: ["DEX", "DEX", "PER", "DEX"] }, "the Exertion d12 on 12 explodes too");
+});
+
+test("Exertion d12s fuse and explode with the Attribute being rolled (Jason, 2026-12-23)", () => {
+  const c = withRatings({ DEX: 16 }, ["fusion:DEX", "explode:DEX"]);
+  const owners = checkOwners({ attribute: "DEX", count: 2, exertion: 2 });
+  const pair = addThrow(newDiceRun([6, 6, 12, 12], owners, { exertion: 2 }), c, [5, 2, 5, 9]);
+  assert.deepEqual(pair.values.sort((a, b) => b - a), [10, 9, 2], "a d6 5 and an Exertion 5 fuse");
+  assert.deepEqual(pair.loose.map((d) => Boolean(d.exertion)), [false, true], "it keeps its own color");
+  const max = addThrow(newDiceRun([6, 6, 12, 12], owners), c, [5, 2, 12, 12]);
+  assert.deepEqual(max.values.sort((a, b) => b - a), [24, 5, 2]);
+  assert.deepEqual(max.pending, { sides: [20, 20], owners: ["DEX", "DEX"] });
+  const plain = addThrow(newDiceRun([6, 6, 12, 12], owners), withRatings({ DEX: 16 }), [5, 2, 12, 12]);
+  assert.equal(plain.pending, null, "without the Abilities nothing changes");
+  assert.deepEqual(plain.values, [5, 2, 12, 12]);
 });
 
 test("in combat an exploded To-Hit throws the new dice before the Dodge", () => {

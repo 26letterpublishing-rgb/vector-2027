@@ -3522,7 +3522,7 @@ export class Combat {
     if (!run) {
       const spec = this.rollSpec();
       const opts = p.step === "damage-roll" ? { damage: true, brutal: spec.brutal } : {};
-      run = { ...newDiceRun(spec.sides, spec.owners, opts), step: p.step };
+      run = { ...newDiceRun(spec.sides, spec.owners, { ...opts, exertion: spec.exertion }), step: p.step };
     } else if (preview) run = JSON.parse(JSON.stringify(run));
     return addThrow(run, who, results);
   }

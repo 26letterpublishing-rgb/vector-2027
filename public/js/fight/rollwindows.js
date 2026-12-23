@@ -6,7 +6,7 @@ import { STAGGER_SECONDS, poiseMax, npcPoiseAnswer } from "../engine/abilities.j
 import { diceText, fmt } from "../engine/combat.js";
 import { CONFIG, ROCKET_RULES, TACKLE_RULES } from "../engine/config.js";
 import { hexCenter } from "../engine/hexgrid.js";
-import { attributeDice, corePenalty, rollingDice } from "../engine/rules.js";
+import { attributeDice, coreInfo, corePenalty, rollingDice } from "../engine/rules.js";
 import { autoRollOn, rollWindowHasChoice } from "../ui/autoroll.js";
 import { escapeHtml } from "../ui/history.js";
 import { closePrompt, isPromptOpen, openPrompt, promptKey } from "../ui/rollprompt.js";
@@ -79,9 +79,7 @@ export function openShowstopperPrompt(p) {
 }
 
 // Lost Core marks for a roll window: the crosses and the penalty they cause.
-export function coreInfo(c, rollName) {
-  return { lost: CONFIG.coreMarks - c.hp.core, total: CONFIG.coreMarks, penalty: corePenalty(c), resilience: c.skills?.Resilience || 0, rollName };
-}
+export { coreInfo };
 
 // "Enter Physical Dice": remember that the next roll for this attack should
 // be typed in rather than thrown on screen (see maybeStartRoll).
