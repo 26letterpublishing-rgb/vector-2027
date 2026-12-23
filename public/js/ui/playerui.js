@@ -102,10 +102,10 @@ const messagesKey = (room) => `vector.messages.${room}`;
 export function loadMessages(room) {
   try { return JSON.parse(localStorage.getItem(messagesKey(room)) || "[]"); } catch { return []; }
 }
-export function saveMessage(room, { from, text, file = null }) {
+export function saveMessage(room, { from, text, file = null, who = "" }) {
   try {
     const list = loadMessages(room);
-    list.push({ from, text: String(text || "").slice(0, 400), at: new Date().toISOString(), unread: from !== "me", ...(file ? { file } : {}) });
+    list.push({ from, text: String(text || "").slice(0, 400), at: new Date().toISOString(), unread: from !== "me", ...(file ? { file } : {}), ...(who ? { who: String(who).slice(0, 40) } : {}) });
     localStorage.setItem(messagesKey(room), JSON.stringify(list.slice(-100)));
   } catch { /* storage may be blocked */ }
 }
@@ -1037,6 +1037,6 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     },
     onGift: showGift,
     // A Network task's result: the full-screen NEW ACHIEVEMENT / OBJECTIVE FAILED card (Jason, 2026-12-16).
-    onMessage: (text, msg) => (msg?.net ? showNetResult(msg.net) : showNotice(msg?.from === "network" ? "The Network" : "Message from the GM", text, "#4ade80", getCharacter()?.name || "")),
+    onMessage: (text, msg) => (msg?.net ? showNetResult(msg.net) : showNotice(msg?.from === "network" ? "The Network" : msg?.from === "player" ? `From ${msg.who}` : "Message from the GM", text, "#4ade80", getCharacter()?.name || "")),
   };
 }

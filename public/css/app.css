@@ -1536,3 +1536,13 @@ html { touch-action: pan-x pan-y; }
 /* No pull-down-to-reload (Jason, 2026-12-15: "dragging down activates a reload of the app"). */
 html, body { overscroll-behavior: none; }
 .map, .rings svg, .mini-map { touch-action: pan-x pan-y !important; }
+
+/* Give (Charm 5) */
+.karma-hero .chip-btn { margin-top: 6px; }
+.give-amount { display: grid; gap: 6px; margin: 4px 0 12px; font-size: 13px; }
+.give-amount input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--attr); background: #06100a; color: #fff; font: 700 18px ui-monospace, Consolas, monospace; }
+.give-amount small { color: var(--muted); }
+.give-error { color: #ffc2e3; margin: 0 0 10px; }
+.equip-item { flex-wrap: wrap; }
+.equip-item > .equip-slot-item { min-width: 140px; }
+.equip-sell:has(.give) { flex: 1 1 100%; justify-content: flex-end; }

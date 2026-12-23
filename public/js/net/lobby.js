@@ -18,7 +18,7 @@ import { keepForPlayer, playerGot, unconfirmed, firstTime, dropFiles, outboxKey 
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner, spriteOwner, freeSprite, ownSprite } from "../engine/creation.js";
 import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
-import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
+import { ATTRIBUTES, EVERY_SKILL, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax, growExertion } from "../engine/rules.js";
 import { buy, addBigDice } from "../engine/advancement.js";
@@ -62,6 +62,7 @@ import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
 import { applyMazePrize } from "../engine/maze096.js"; // #89 the 096 maze (2026-12-22)
 import { applyEscapePrize } from "../engine/escape.js"; // #87 Escape the Network (2026-12-22)
+import { giveThing, NPC } from "../engine/give.js"; // Give (Charm 5)
 import { applyClawPrize, gainAbility } from "../engine/clawprize.js"; // #80 the claw machine (2026-12-21)
 const SKULL_BITE = "The flaming skull bites you"; // the start of #47's GM Inbox line (ui/hallucinations.js)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
@@ -438,6 +439,23 @@ export class LobbyHost {
     if (target && target !== playerId && this.characters[target] && !result.counterfeit) this.send({ type: "message", from: "gm", text: `${c.name} used a ${result.item.name} on you. ${result.text}` }, target);
     this.broadcast();
     this.onItemUse?.({ name: c.name, item: result.item, text: result.text, kind: result.counterfeit ? "counterfeit" : result.rule.kind });
+    this.onChange();
+  }
+  // Give (Charm 5; Jason, 2026-12-23; engine/give.js): an item, Karma or Yomi to another PC or an NPC, at once. Never while a
+  // fight runs (the fight page keeps its own copy of everyone's gear). The other PC and the GM hear about it in their inboxes.
+  playerGive(playerId, { what, index, name, amount, to }) {
+    if (!this.characters[playerId]) return;
+    const target = String(to || "");
+    const result = this.embedded ? { ok: false, error: "You can give things away once the fight is over." }
+      : giveThing({ party: this.characters, from: playerId, to: target, what: String(what || ""), index, name: String(name || ""), amount });
+    if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
+    this.save();
+    const npc = target === NPC;
+    this.toInbox({ from: playerId, fromName: result.from, to: "gm", toName: "GM", text: `${result.from} gave ${result.thing} to ${npc ? "an NPC" : result.to}.` });
+    for (const pid of npc ? [playerId] : [playerId, target]) this.send({ type: "shop-update", character: this.playerView(this.characters[pid]) }, pid);
+    this.send({ type: "item-used", name: "Give", title: "Given", text: `You gave ${result.thing} to ${npc ? "an NPC" : result.to}.`, counterfeit: false }, playerId);
+    if (!npc) this.send({ type: "message", from: "player", who: result.from, text: `${result.from} gave you ${result.thing}.` }, target);
+    this.broadcast();
     this.onChange();
   }
   // Fence and Exchange Rate (Black Courier; engine/courier.js).
@@ -1376,7 +1394,7 @@ export class LobbyHost {
       // checked here, and the result lands in the GM's inbox.
       const c = this.characters[playerId];
       const skill = String(message.skill || "");
-      if (!c || !ALL_SKILLS.includes(skill) || !(c.skills?.[skill] > 0)) return;
+      if (!c || !EVERY_SKILL.includes(skill) || !(c.skills?.[skill] > 0)) return;
       const attr = skillFamily(skill);
       if (!c.attributes[attr]?.visible) return this.send({ type: "error", text: `You can't roll ${skill} on your own. Ask the GM for this check.` }, playerId);
       // A new self-check replaces one still waiting (its window may have been closed).
@@ -1494,6 +1512,7 @@ export class LobbyHost {
     if (message.type === "bm-insight") return this.bmInsightAsk(playerId, String(message.dealer || ""), String(message.attr || ""));
     if (message.type === "bm-burn") return this.bmBurn(playerId, String(message.dealer || ""));
     if (message.type === "use-item") return this.useItem(playerId, message);
+    if (message.type === "give") return this.playerGive(playerId, message);
     if (message.type === "mandela") return this.mandela(playerId, message);
     if (message.type === "courier") return this.courier(playerId, message);
     if (message.type === "shapeshift") return this.shapeshift(playerId, String(message.sprite || ""));
@@ -1747,7 +1766,7 @@ export class LobbyHost {
     try { localStorage.setItem(checksKey(this.code), JSON.stringify(this._checks)); } catch { /* storage full or blocked */ }
   }
   sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null, self = false, insight = null, secondOf = null }) {
-    if (![...ATTRIBUTES, "NUL"].includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
+    if (![...ATTRIBUTES, "NUL"].includes(attr) || (skill && !EVERY_SKILL.includes(skill))) return 0;
     // Null (Ghost Eyes): only characters with Ghost Eyes have it; nobody else is asked.
     const list = this.targets(to).filter((pid) => attr !== "NUL" || this.characters[pid]?.attributes?.NUL);
     const outgoing = [];
@@ -2474,7 +2493,7 @@ export class LobbyGuest {
       return this.sendLater(message, { fail, apply: (c) => { const r = exchange(c, String(message.dir || ""), 1); return r.ok ? { ok: true, after: () => { this.handlers.onShopUpdate?.({ type: "shop-update", character: c }); this.handlers.onItemUsed?.({ type: "item-used", name: "Exchange Rate", text: r.text, counterfeit: false }); } } : r; } });
     }
     // The rest needs the GM's computer (listings, dealers, counterfeits, other players): it waits for it.
-    const what = { "bm-buy": "Your Black Market order", "bm-open": "The Black Market", "bm-close": "Closing the Black Market", "bm-insight": "Your Insight check", "bm-burn": "Burning that dealer", "use-item": "Using that item", mandela: "The Mandela Catalog", courier: "Fencing that item" }[message.type] || "That";
+    const what = { "bm-buy": "Your Black Market order", "bm-open": "The Black Market", "bm-close": "Closing the Black Market", "bm-insight": "Your Insight check", "bm-burn": "Burning that dealer", "use-item": "Using that item", mandela: "The Mandela Catalog", courier: "Fencing that item", give: "Giving that away" }[message.type] || "That";
     return this.sendLater(message, { fail, waiting: what });
   }
   bmOpen() { return this.bmTell({ type: "bm-open" }); }

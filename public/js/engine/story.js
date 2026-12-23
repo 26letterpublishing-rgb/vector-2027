@@ -25,7 +25,7 @@
 //   ::PER + Awareness / 14::   a check (Attribute, optional Skill, optional Difficulty)
 //   ::Keyword:SPOT CROWN::      sends that keyword's check
 //   ::Switch:DOCK BURNED::      a toggle chip: clicking it flips that switch (engine/switches.js)
-import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./config.js";
+import { ATTRIBUTES, ATTRIBUTE_NAMES, EVERY_SKILL } from "./config.js";
 import { switchName, cleanSwitchAction, cleanSwitches } from "./switches.js";
 
 export const STORY_FORMAT = "vector-story";
@@ -53,7 +53,7 @@ export function attrOf(word) {
   const w = String(word || "").trim().toLowerCase();
   return [...ATTRIBUTES, "NUL"].find((a) => a.toLowerCase() === w || ATTRIBUTE_NAMES[a].toLowerCase() === w) || null;
 }
-const skillOf = (word) => ALL_SKILLS.find((s) => s.toLowerCase() === String(word || "").trim().toLowerCase()) || null;
+const skillOf = (word) => EVERY_SKILL.find((s) => s.toLowerCase() === String(word || "").trim().toLowerCase()) || null;
 
 // The default Quick Check buttons (Spaceship Architect's set, in Vector's Skills).
 export function defaultQuick() {

@@ -25,6 +25,7 @@ import { skullSVG } from "../ui/blackmarket.js";
 import { BM_RULES } from "../engine/blackmarket.js";
 import { maxDrones } from "../engine/drones.js"; // Drone Shepherd
 import { CALLED_RULES } from "../engine/calledshot.js"; // Called Shot
+import { GIVE_RULES, canGive } from "../engine/give.js"; // Give (Charm 5)
 // ---------- Insight cards and tutorials (players only) ----------
 // Cards wait their turn: never on top of a roll window, the damage show, a
 // dice roll or another card.
@@ -398,6 +399,8 @@ export const UNLOCK_ART = {
   hold: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="20"/><path d="M32 34V22M32 34l8 6"/><path d="M26 8h12M32 8v6"/><rect x="24" y="52" width="6" height="8" rx="1" fill="currentColor" fill-opacity=".35"/><rect x="34" y="52" width="6" height="8" rx="1" fill="currentColor" fill-opacity=".35"/></svg>`,
   tackle: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="14" r="5"/><path d="M20 20l12 8 14 2M32 28l-6 12-10 4M40 30l4 12"/><path d="M8 54h48" stroke-width="2"/><path d="M42 40c4 2 8 6 10 12" stroke-dasharray="3 4"/><circle cx="50" cy="44" r="4" fill="currentColor" fill-opacity=".3"/></svg>`,
   // Called Shot: a crosshair on a helmet (the stand-in drawing under the 16-bit picture).
+  // Give: a box changing hands (under the 16-bit picture).
+  give: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="14" width="28" height="22" fill="currentColor" fill-opacity=".2"/><path d="M18 22h28M32 14v22M8 46h14l8 5h16l10-7M8 56h30"/></svg>`,
   called: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 40c0-12 8-22 18-22s18 10 18 22v6H14z" fill="currentColor" fill-opacity=".2"/><path d="M14 40h36"/><circle cx="32" cy="32" r="14" stroke-width="2"/><path d="M32 12v10M32 42v10M12 32h10M42 32h10" stroke-width="2"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/></svg>`,
   prone: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="40" r="5"/><path d="M17 42h22l8 4M26 42l4 -6h10M34 36h20" /><path d="M54 36l4-2" stroke-width="2"/><path d="M6 50h52" stroke-width="2"/><path d="M44 18c4-4 10-4 14 0M48 22c2-2 4-2 6 0" stroke-width="2"/></svg>`,
 };
@@ -433,6 +436,18 @@ export function checkActionUnlocks(c) {
         text: `Lie down on purpose in ${PRONE_RULES.dropSeconds} second. Shots from ${PRONE_RULES.gunMinDistance} or more hexes away get ${PRONE_RULES.gunToHit} To-Hit against you, and some guns (like sniper rifles) get a bonus when fired from the ground. Melee attacks get an easier time (−${-TACKLE_RULES.proneMeleeDefense} to your Defense), you can't use Melee from the ground, and you Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`,
         affects: [["Get down", `${PRONE_RULES.dropSeconds}s (counts as Recovery)`], ["Guns from afar", `${PRONE_RULES.gunToHit} To-Hit on you at ${PRONE_RULES.gunMinDistance}+ hexes`], ["Sniper rifles", "a bonus from the ground (on the gun's stats)"]],
         button: "Hit the dirt!",
+      },
+    },
+    {
+      // Give (Jason, 2026-12-23): "Let's have Charm 5 unlock the ability to give items to other PCs. It would need a new card."
+      ok: canGive(c), key: "give-unlocked",
+      info: {
+        key: "give-unlocked", title: "GIVE UNLOCKED!", name: "Give", req: `Charm ${GIVE_RULES.rating}`, attr: "CHA", art: UNLOCK_ART.give, icon: "unlock-give",
+        tagline: "What's mine is yours.",
+        text: `You can now give your ${c.yomiUnlocked ? "items, Karma, and Yomi" : "items and Karma"} to another player's character, or to an NPC. It happens at once.`,
+        affects: [["Give", c.yomiUnlocked ? "items, Karma, and Yomi" : "items and Karma"], ["To", "anyone in your party, or an NPC"], ["When", "outside of combat"]],
+        button: "Here, take it.",
+        where: "You'll find it on your Equipment tab.",
       },
     },
     {
@@ -544,7 +559,7 @@ export function renderInbox() {
     const before = box.querySelector(".inbox-thread"), up = before && before.scrollHeight - before.scrollTop - before.clientHeight > 24 ? before.scrollTop : null; // reading older ones: stay there
     const was = box.querySelector("textarea"), typed = was && { value: was.value, disabled: was.disabled, focus: document.activeElement === was, from: was.selectionStart, to: was.selectionEnd };
     box.innerHTML = room ? `<div class="inbox-head">Messages with the GM</div>
-      <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : m.from === "network" ? "The Network" : "GM"}</small>${escapeHtml(m.text)}${m.file ? `<div>${fileChipHTML(room, m.file)}</div>` : ""}</div>`).join("") : `<small>No messages yet.</small>`}</div>
+      <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : m.from === "network" ? "The Network" : m.from === "player" ? escapeHtml(m.who || "Your party") : "GM"}</small>${escapeHtml(m.text)}${m.file ? `<div>${fileChipHTML(room, m.file)}</div>` : ""}</div>`).join("") : `<small>No messages yet.</small>`}</div>
       <form class="inbox-compose" data-inbox-send><textarea rows="2" maxlength="400" placeholder="Write to the GM…" aria-label="Message to the GM"></textarea><button type="submit" class="chip-btn go">Send</button></form>` : "";
     const form = box.querySelector("[data-inbox-send]"), draft = form?.querySelector("textarea");
     if (draft && typed) {

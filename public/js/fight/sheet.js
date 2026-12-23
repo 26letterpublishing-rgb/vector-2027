@@ -5,7 +5,7 @@ import { SKILL_ABILITIES, abilityInfo, lottery, savedStrikes } from "../engine/a
 import { checkTotal } from "../engine/dice.js";
 import { MONTHS } from "../engine/playclock.js";
 import { attributeOptions, bigDiceFull, bigDiceLeft, bigDiceName, skillOption } from "../engine/advancement.js";
-import { ALL_SKILLS, ATTRIBUTES, ATTRIBUTE_NAMES } from "../engine/config.js";
+import { ALL_SKILLS, EVERY_SKILL, NULL_ATTR, ATTRIBUTES, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
 import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel, skillForRolls, gearSkillBonus, gearSkillNames } from "../engine/rules.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
@@ -23,7 +23,7 @@ import { openVendingMachine } from "../ui/vending.js";
 import { actionsHTML, attrNum } from "./actionstab.js";
 import { setCustomStrikes } from "./actionwindows.js";
 import { DAMAGE_PREVIEWS, animTabAllowed, animationsHTML, bindAnimations, demoNetwork, previewDamage } from "./animtab.js";
-import { changeArmor, changeAttachment, equipmentHTML, openShop, openBlackMarketFor, repairGear, sellGear, useItemFor, mandelaFor, courierAct } from "./equipment.js";
+import { changeArmor, changeAttachment, equipmentHTML, openShop, openBlackMarketFor, repairGear, sellGear, useItemFor, mandelaFor, giveAway, courierAct } from "./equipment.js";
 import { openShapeshift } from "./shapeshift.js"; // Draco Prime
 import { viewerTier, vitalsHTML } from "./vitals.js";
 import { priceFx } from "./formulas.js";
@@ -79,7 +79,7 @@ export function attributeCard(c, key, visibleCount, spend = null) {
 // Prices follow the Deep Dive (level × a multiplier set by the governing
 // Attribute's Rating), so a stronger Attribute makes its Skills cheaper.
 export function skillsXpHTML(c, spend) {
-  const owned = ALL_SKILLS.filter((s) => (c.skills[s] || 0) > 0);
+  const owned = EVERY_SKILL.filter((s) => (c.skills[s] || 0) > 0);
   const row = (s) => {
     const o = skillOption(c, s);
     const ok = spend && spend.xp >= o.cost;
@@ -99,7 +99,7 @@ export function skillsXpHTML(c, spend) {
   // in its governing Attribute's colour, grouped by Attribute.
   // Grouped by Attribute only once they wear its colour (tier 2); until then plain A to Z (Jason, 2026-12-15: "Until
   // skills are color coded by their attributes, list them alphabetically").
-  const order = (s) => (tier >= 2 ? ATTRIBUTES.indexOf(skillFamily(s)) : 0);
+  const order = (s) => (tier >= 2 ? [...ATTRIBUTES, NULL_ATTR].indexOf(skillFamily(s)) : 0);
   owned.sort((a, b) => order(a) - order(b) || a.localeCompare(b));
   learnable.sort((a, b) => order(a.s) - order(b.s) || a.s.localeCompare(b.s));
   const learn = spend ? `<details class="skill-learn" ${app.learnOpen ? "open" : ""}><summary>Learn a new Skill…</summary><div class="learn-list">${learnable.map(({ s, o }) => {
@@ -114,9 +114,9 @@ export function skillsXpHTML(c, spend) {
 // levels in the side panels. I think these should show below attributes."
 // Grouped by governing Attribute, in its colour.
 export function skillsListHTML(c) {
-  const owned = ALL_SKILLS.filter((s) => (c.skills?.[s] || 0) > 0);
+  const owned = EVERY_SKILL.filter((s) => (c.skills?.[s] || 0) > 0);
   if (!owned.length) return `<h4 class="sheet-h">Skills</h4><div class="sub" style="color:var(--muted)">No Skills yet.</div>`;
-  const groups = ATTRIBUTES.map((k) => ({ k, skills: owned.filter((s) => skillFamily(s) === k).sort() })).filter((g) => g.skills.length);
+  const groups = [...ATTRIBUTES, NULL_ATTR].map((k) => ({ k, skills: owned.filter((s) => skillFamily(s) === k).sort() })).filter((g) => g.skills.length);
   return `<h4 class="sheet-h">Skills</h4><div class="skill-groups">${groups.map((g) => `<div class="skill-group" style="--attr:${ATTRIBUTE_COLORS[g.k]}">
       <span class="skill-group-attr">${g.k}</span>
       <span class="skill-chips">${g.skills.map((s) => skillNameButton(s, `${escapeHtml(s)} <b>${c.skills[s]}</b>`, "skill-chip")).join("")}</span>
@@ -297,6 +297,7 @@ export function renderSheet() {
   $("sheetBody").querySelector("[data-blackmarket]")?.addEventListener("click", openBlackMarketFor);
   $("sheetBody").querySelector("[data-shapeshift]")?.addEventListener("click", openShapeshift); // Draco Prime (fight/shapeshift.js)
   $("sheetBody").querySelectorAll("[data-use-item]").forEach((b) => b.addEventListener("click", () => useItemFor(Number(b.dataset.useItem))));
+  $("sheetBody").querySelectorAll("[data-give]").forEach((b) => b.addEventListener("click", () => giveAway(b.dataset.give, Number(b.dataset.index))));
   $("sheetBody").querySelectorAll("[data-mandela]").forEach((b) => b.addEventListener("click", () => mandelaFor(Number(b.dataset.mandela))));
   $("sheetBody").querySelectorAll("[data-fence]").forEach((b) => b.addEventListener("click", () => courierAct("fence", { index: Number(b.dataset.fence), name: b.dataset.name })));
   $("sheetBody").querySelectorAll("[data-exchange]").forEach((b) => b.addEventListener("click", () => courierAct("exchange", { dir: b.dataset.exchange })));

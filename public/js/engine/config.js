@@ -1093,3 +1093,7 @@ export const SKILLS = {
 };
 
 export const ALL_SKILLS = [...new Set(Object.values(SKILLS).flat())].sort();
+// Skills of Null (Jason, 2026-12-23): each comes at level 1 with the Ghost Eyes Ability of the same name, never any other
+// way, and only adds to Null rolls. Kept out of ALL_SKILLS so creation, NPCs and the "learn a Skill" list never show them.
+export const NULL_SKILLS = { "ge:digital-invisibility": "Digital Invisibility", "ge:reality-bending": "Reality Bending" };
+export const EVERY_SKILL = [...ALL_SKILLS, ...Object.values(NULL_SKILLS)];

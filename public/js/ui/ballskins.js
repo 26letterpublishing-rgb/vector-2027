@@ -140,6 +140,7 @@ export const DESIGNS = {
   "sh:leaked-script": ["barcode", "U", "K", "R"],
   // --- Ghost Eyes: pale blue, things that aren't quite there ---
   "ge:blind-spot": ["target", "@", "K", "K"], "ge:static-touch": ["static", "@", "W", "N"], "ge:lucky-glitch": ["static", "N", "@", "L", 20], "ge:unobserved": ["eyes", "K", "@", "N"],
+  "ge:digital-invisibility": ["static", "K", "@", "S", 26], "ge:reality-bending": ["static", "P", "@", "W", 14],
   "ge:afterimage": ["stripes", "@", "W", "C", 16], "ge:unwritten": ["bands", "W", "@", "", 8], "ge:probability-bend": ["waves", "@", "P", "N", 4], "ge:door-that-wasnt-there": ["squares", "N", "@", "K", 6],
   "ge:erase-witness": ["confetti", "@", "W", "S", 60], "ge:collapse": ["target", "K", "@", "P"], "ge:mandela-teleport": ["halves", "@", "P", "W"], "ge:mandela-catalog": ["squares", "@", "W", "P"],
   "ge:mandela-effect": ["split", "@", "M", "W"], "ge:retroactive-null": ["arrows", "N", "@", "W"], "ge:overwrite": ["solid", "K", "@", "W"], "ge:nullification": ["sky", "K", "@", "P"],

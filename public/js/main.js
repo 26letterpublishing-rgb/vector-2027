@@ -3146,12 +3146,12 @@ async function startGuest(name) {
     ...popups,
     // Messages from the GM are kept in the inbox too.
     onMessage: (text, msg) => {
-      saveMessage(roomCode, { from: msg?.from === "network" ? "network" : "gm", text, file: msg?.file || null });
+      saveMessage(roomCode, { from: ["network", "player"].includes(msg?.from) ? msg.from : "gm", who: msg?.who || "", text, file: msg?.file || null });
       if ($("inboxPanel").classList.contains("open")) { renderInbox(); markMessagesRead(roomCode); } else renderInbox();
       // A picture or PDF: no popup, it waits in the inbox (Jason, 2026-12-04).
       if (msg?.file) return;
       // Not on top of the tutorial or the new character's cards (Jason, 2026-12-04): it waits its turn
-      if (messagesWait()) { app.heldMessages.push(msg?.from === "network" ? { text, msg } : text); return; }
+      if (messagesWait()) { app.heldMessages.push(["network", "player"].includes(msg?.from) ? { text, msg } : text); return; }
       popups.onMessage(text, msg);
     },
     onError: (text) => { app.purchase = null; app.milestonePicked = null; showNotice("Not this time", text, "#ff3fa4"); },

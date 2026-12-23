@@ -50,14 +50,14 @@ test("XP raises Null only for characters who have it", () => {
 test("Ghost Eyes Abilities: five from the start, the rest at their Null", () => {
   const c = make("Ghostwalker");
   const ids = () => lottery(c).filter((e) => e.id.startsWith("ge:"));
-  assert.deepEqual(ids().map((e) => [e.id, e.balls]), [["ge:blind-spot", 6], ["ge:static-touch", 5], ["ge:lucky-glitch", 7], ["ge:unobserved", 6], ["ge:afterimage", 8]]);
+  assert.deepEqual(ids().map((e) => [e.id, e.balls]), [["ge:blind-spot", 6], ["ge:static-touch", 5], ["ge:lucky-glitch", 7], ["ge:unobserved", 6], ["ge:afterimage", 8], ["ge:digital-invisibility", 5], ["ge:reality-bending", 5]]);
   c.attributes.NUL.dice = dicePoolForRating(7);
   assert.ok(ids().some((e) => e.id === "ge:collapse" && e.balls === 4));
   assert.ok(!ids().some((e) => e.id === "ge:mandela-effect"));
   assert.equal(abilityInfo("ge:afterimage").attr, "NUL");
   assert.equal(abilitySection("ge:afterimage"), "Null");
   assert.equal(lottery(make("Drone Shepherd")).filter((e) => e.id.startsWith("ge:")).length, 0);
-  assert.equal(GHOST_EYES.length, 18); // 2026-12-08: Overwrite (Null 9); 2026-12-16: Unseen Movement
+  assert.equal(GHOST_EYES.length, 20); // 2026-12-08: Overwrite (Null 9); 2026-12-16: Unseen Movement; 2026-12-23: Digital Invisibility, Reality Bending
 });
 
 test("Ghostwalkers have no placeholder Class Abilities", () => {

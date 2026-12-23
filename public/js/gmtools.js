@@ -4,7 +4,7 @@
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
 import { closedSections, foldCard, foldable, setSectionClosed, settingsOrder } from "./ui/gmsettings.js";
 import { milestoneXp } from "./engine/abilities.js";
-import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, CONFIG } from "./engine/config.js";
+import { ATTRIBUTES, ATTRIBUTE_NAMES, EVERY_SKILL, CONFIG } from "./engine/config.js";
 import { EXTRA_STABILITY_MAX } from "./engine/extrastability.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
 import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcWearChoices, npcWeaponListing, CUSTOM_PREFIX, isCustomWear, parseNpcArmor } from "./engine/npcgear.js";
@@ -672,7 +672,7 @@ function promptHTML(ui) {
       <div class="form-grid">
         <label class="field">Who<select data-p="to">${recipientOptions(ui)}</select></label>
         <label class="field">Attribute<select data-p="attr">${[...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}">${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("")}</select></label>
-        <label class="field">Skill<select data-p="skill"><option value="">None</option>${ALL_SKILLS.map((s) => `<option>${escapeHtml(s)}</option>`).join("")}</select></label>
+        <label class="field">Skill<select data-p="skill"><option value="">None</option>${EVERY_SKILL.map((s) => `<option>${escapeHtml(s)}</option>`).join("")}</select></label>
         <label class="field">Difficulty <small>0 = open roll · default ${defaultDifficulty(h.milestones)}</small><input data-p="dc" type="number" min="0" max="9999" value="${defaultDifficulty(h.milestones)}"></label>
         <button type="button" class="mini-btn ${h.secretDc ? "go" : ""}" data-secret-dc aria-pressed="${h.secretDc}" title="Players and the stream see the roll and SUCCESS! or FAILURE, never the number">Secret Difficulty: ${h.secretDc ? "on" : "off"}</button>
       </div>

@@ -8095,3 +8095,14 @@ Jason: "Let's make it so two PCs cannot use the same character token. Make sure 
 - **Icons**: in creation a taken icon is dark and says who has it; Create waits for another pick, and the GM's computer checks too (whoever finishes first keeps it). \*A character made while the GM was offline, or loaded from a file, gets a free icon at random if theirs is taken. \*A Draco Prime counts by their own icon: Shapeshift can still copy anyone. \*Two PCs who already share one keep it. NPCs don't count.
 - **Nordic Flaxen**: worn armor always had its own Thresholds. Natural Square Armor (Cyborg Ninja) copied the doubled one; it now uses the undoubled one (`armorThreshold`). \*An NPC's Extra Stability is health, so it stays doubled.
 - **Grey**: d12s for INT, PER, REA and WIL already cost 10 XP; a test now guards it, and Mastery's details say it to a Grey.
+
+## Digital Invisibility and Reality Bending (Jason, 2026-12-23)
+Jason: "These abilities will unlock a new skill at level 1 under the same name, goverened by NUL, and their costs to raise are based on NUL just like other skills. These skills will only aid in NUL rolls, and have no other mechanical use in the app. They are just for roleplay." And: "available to anyone with Ghost Eyes, but the balls are far more rare for non-ghostwalkers who have Ghost Eyes." Approved ("I agree with your balls"): 5 balls each for a Ghostwalker, 1 each for anyone else with Ghost Eyes.
+- The Skill comes only with its Ability; it's never in the "learn a new Skill" list, creation, or on NPCs. The GM can pick it for a check like any Skill. \*Teaching can't pass it on.
+- \*The Ability texts, one-line Skill texts, icons, and ball designs are mine.
+
+## Give (Jason, 2026-12-23)
+Jason: "Let's have Charm 5 unlock the ability to give items to other PCs. It would need a new card. Clicking give will bring up a popup for the player to choose a PC or 'Give to an NPC'. If they give to an NPC the GM gets in inbox notification and that's it. If they give to a PC that PC gets an inbox notification and the new item in their inventory. Give can only happen outside of combat and is instant. The GM will get an inbox notification that the transaction happened as well. Players can also give Karma and Yomi the same way."
+- \*Anything worn or holstered has to come off first; a gun goes with its attachments and rounds. For a stack, Karma, and Yomi the popup asks how many. GM Awards can't be given. Dead characters aren't listed.
+- \*The other player also sees a short popup, besides the inbox line. Someone who never had Yomi sees their Yomi once they get some.
+- \*Coupon Exploit goods stay unsellable after they change hands.

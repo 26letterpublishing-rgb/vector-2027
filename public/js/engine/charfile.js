@@ -5,7 +5,7 @@
 // character }. Loading never trusts the file: every field is rebuilt from
 // known values and clamped (the GM's computer still has the final say: a
 // player's loaded file waits for the GM to accept it).
-import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
+import { ATTRIBUTES, ALL_SKILLS, EVERY_SKILL, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { cleanRecord } from "./record.js";
@@ -79,7 +79,7 @@ export function cleanCharacter(raw) {
   }
   const skills = {};
   for (const [skill, level] of Object.entries(upgradeSkills(raw.skills))) {
-    if (ALL_SKILLS.includes(skill)) {
+    if (EVERY_SKILL.includes(skill) && (ALL_SKILLS.includes(skill) || attributes.NUL)) {
       const n = int(level, 0, 99, 0);
       if (n > 0) skills[skill] = n;
     }

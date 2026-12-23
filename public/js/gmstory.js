@@ -4,7 +4,7 @@
 // tab and the floating Quick Check panel and wires their buttons. Everything
 // goes through ui.host (LobbyHost): its story is saved per room and in
 // campaign files.
-import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
+import { ATTRIBUTES, ATTRIBUTE_NAMES, EVERY_SKILL } from "./engine/config.js";
 import { escapeHtml } from "./ui/history.js";
 import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { keywordName, defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, STORY_LIMITS, EFFECT_KINDS, EFFECT_NAMES, EFFECT_SLOTS, AMOUNT_KINDS, NO_EFFECT, cleanEffects, activeEffects, effectText, storyFile, storyFileName, readStoryFile, mergeStory, moveSentMarks, renameKeywordChips, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
@@ -15,7 +15,7 @@ import { clearDrafts } from "./ui/drafts.js";
 import { doubleTap } from "./ui/doubletap.js";
 
 const attrOptions = (sel) => [...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
-const skillOptions = (sel) => `<option value="">No Skill</option>${ALL_SKILLS.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
+const skillOptions = (sel) => `<option value="">No Skill</option>${EVERY_SKILL.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
 const checkText = (k) => `${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}`;
 // What a Keyword's success does: "1 XP · turns on VAN SPOTTED" (both ON SUCCESS effects).
 const successText = (k) => activeEffects(k).map(effectText).join(" · ") || EFFECT_NAMES.none;

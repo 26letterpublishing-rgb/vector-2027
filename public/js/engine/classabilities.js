@@ -145,6 +145,10 @@ export const GHOST_EYES = [
   { id: "ge:lucky-glitch", title: "Lucky Glitch", kind: "both", balls: 7, text: "Once per session, reroll any one roll: yours, or one made against you." },
   { id: "ge:unobserved", title: "Unobserved", kind: "both", balls: 6, text: "While no one has line of sight to you, add +Null to Stealth and Thievery. In a fight, your next Dodge gets +Null." },
   { id: "ge:afterimage", title: "Afterimage", kind: "combat", balls: 8, text: "The first time you would take damage each fight, you take none and appear on a random empty hex next to you." },
+  // Jason, 2026-12-23: for roleplay; each brings a Null Skill (NULL_SKILLS in config.js). "far more rare for non-ghostwalkers
+  // who have Ghost Eyes": 5 balls for a Ghostwalker, 1 for anyone else.
+  { id: "ge:digital-invisibility", title: "Digital Invisibility", kind: "roleplay", balls: 1, ownBalls: 5, text: "Cameras, scanners, and the Network lose track of you. You gain the Skill Digital Invisibility at level 1. It adds to Null rolls." },
+  { id: "ge:reality-bending", title: "Reality Bending", kind: "roleplay", balls: 1, ownBalls: 5, text: "What's real gives a little when you push. You gain the Skill Reality Bending at level 1. It adds to Null rolls." },
   { id: "ge:unwritten", title: "Unwritten", kind: "roleplay", nul: 4, text: "Your Vector Score doesn't go down when you do Network Tasks (it can still go up)." },
   { id: "ge:probability-bend", title: "Probability Bend", kind: "both", nul: 5, text: "Once per session, set one die to the face you choose." },
   { id: "ge:door-that-wasnt-there", title: "The Door That Wasn't There", kind: "roleplay", nul: 5, text: "While no one is watching, walk through one wall or locked door." },

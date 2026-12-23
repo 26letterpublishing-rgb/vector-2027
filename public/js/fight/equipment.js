@@ -16,6 +16,8 @@ import { aftermarketRolls, aftermarketTags, aftermarketDice, diceText as amDice 
 import { openBlackMarket, blackMarketRefresh, blackMarketError, bmArtURL, showCounterfeit } from "../ui/blackmarket.js";
 import { useRule, usable, useTargets, useItem, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { MANDELA, mandelaPool, mandelaSwap } from "../engine/mandela.js";
+import { NPC, canGive, giveable, giveMax, giveTargets, giveThing } from "../engine/give.js"; // Give (Charm 5)
+import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { COURIER, canFence, canExchange, fenceValue, fenceItem, exchange } from "../engine/courier.js";
 import { checkTotal } from "../engine/dice.js";
 import { POCKET_SLOTS, pocketFits, colorName } from "../engine/shop.js";
@@ -298,14 +300,14 @@ export function equipmentHTML(c) {
   const CARRY_WORD = { holster: "Holster", back: "Sling on back", sheath: "Sheathe", bag: "Carry" };
   // Sell (greyed out with "(no profit)" when the fee eats it) and Discard.
   const sellButtons = (i) => {
-    if (!unlocked || !between) return "";
+    if (!unlocked || !between) return ""; // (Give goes here too: one group that wraps on a phone)
     const ref = escapeHtml(i.uid || i.catalogId || "");
-    if (!ref) return "";
+    if (!ref) return giveBtn(i);
     const profit = sellProfit(i);
     const sell = profit == null ? ""
       : profit > 0 ? `<button type="button" class="chip-btn sell" data-sell="${ref}" title="${needsRepair(i) ? "Broken: a quarter of the price" : "Half price"}, minus the ${SELL_FEE} Karma fee">Sell · +${profit}</button>`
         : `<span class="sell-off"><button type="button" class="chip-btn sell" disabled>Sell</button><small>(no profit)</small></span>`;
-    return `<span class="equip-sell">${sell}<button type="button" class="chip-btn discard" data-discard="${ref}">Discard</button></span>`;
+    return `<span class="equip-sell">${giveBtn(i)}${sell}<button type="button" class="chip-btn discard" data-discard="${ref}">Discard</button></span>`;
   };
   const spareRow = (i) => CARRY_WORD[i.slot]
     ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath", bag: "Bag" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}${amHTML(i)}</span>
@@ -323,6 +325,9 @@ export function equipmentHTML(c) {
   const mandelaBtn = (i) => (mine && between && ownsAbility(view, MANDELA.id) && mandelaPool(view, i).length ? `<button type="button" class="chip-btn" data-mandela="${items.indexOf(i)}" title="Mandela Catalog">Mandela</button>` : "");
   // Fence (Black Courier): sell it on the Black Market for Yomi.
   const fenceBtn = (i) => (mine && between && canFence(view) && fenceValue(i) ? `<button type="button" class="chip-btn" data-fence="${items.indexOf(i)}" data-name="${escapeHtml(i.name)}" title="Sell on the Black Market">Fence · +${fenceValue(i)} ¥</button>` : "");
+  // Give (Charm 5): to another PC or an NPC, outside of combat.
+  const giver = mine && giveOpen() && canGive(view);
+  const giveBtn = (i) => (giver && giveable(view, i) ? `<button type="button" class="chip-btn give" data-give="item" data-index="${items.indexOf(i)}">Give</button>` : "");
   const charges = (i) => (i.charges != null ? ` · ${i.charges} charge${i.charges === 1 ? "" : "s"}` : "");
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${mandelaBtn(i)}${fenceBtn(i)}${sellButtons(i)}</div>`;
   // The warning (Jason: "There should be a warning to the players about this").
@@ -332,7 +337,7 @@ export function equipmentHTML(c) {
   // Armor (Jason, 2026-11-29): the Wearing slots wait until there is armor.
   const hasArmor = items.some((i) => i.uid && Array.isArray(i.points) && i.points.length && !i.weapon && !i.mech) || ARMOR_SLOTS.some((s) => worn[s]);
   // Karma, big and green at the top (Jason, 2026-11-29).
-  return `<div class="karma-hero" aria-label="Karma ${view.karma || 0}"><span class="karma-label">Karma</span><b class="karma-value">${(view.karma || 0).toLocaleString()}</b>${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div>
+  return `<div class="karma-hero" aria-label="Karma ${view.karma || 0}"><span class="karma-label">Karma</span><b class="karma-value">${(view.karma || 0).toLocaleString()}</b>${giver && view.karma >= 1 ? `<button type="button" class="chip-btn" data-give="karma">Give Karma</button>` : ""}${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div>
     ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
     ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(colorName(l.color))} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
     ${hasArmor ? `<div class="equip-head">Wearing</div>
@@ -363,12 +368,13 @@ export function equipmentHTML(c) {
 const bmOpenFor = (view) => (guest ? Boolean(lobbyClient?.character?.blackMarket) : exploreShop()) && Boolean(view);
 function blackMarketHTML(view, shopper) {
   const yomi = view?.yomiUnlocked ? `<div class="yomi-line" aria-label="Yomi ${view.yomi || 0}">¥ΘΜΙ :: ${(view.yomi || 0).toLocaleString()}</div>` : "";
+  const give = shopper && view.yomiUnlocked && view.yomi >= 1 && giveOpen() && canGive(view) ? `<div class="gm-row" style="justify-content:flex-start;margin-top:6px"><button type="button" class="chip-btn" data-give="yomi">Give Yomi</button></div>` : "";
   const door = shopper && bmOpenFor(view) ? `<button type="button" class="bm-open" data-blackmarket>░▒▓ ßĿΛСҜ МΛЯҜΣΓ ▓▒░ <small>${glyph("connect")}</small></button>` : "";
   // Exchange Rate (Black Courier): Karma ⇄ Yomi, 250 to 1.
   const mine = guest ? lobbyClient?.character : sheetUnit()?.character;
   const swap = view && canExchange(view) && view === mine
     ? `<div class="gm-row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap"><button type="button" class="chip-btn" data-exchange="yomi">${COURIER.karmaPerYomi} Karma → 1 ¥</button><button type="button" class="chip-btn" data-exchange="karma">1 ¥ → ${COURIER.karmaPerYomi} Karma</button></div>` : "";
-  return yomi + swap + door;
+  return yomi + give + swap + door;
 }
 // Fence and Exchange Rate: the GM's computer does it (Explore Features: here).
 export function courierAct(op, args) {
@@ -547,6 +553,37 @@ function useParty() {
   const mine = sheetUnit();
   const party = Object.fromEntries(combat.state.units.filter((u) => u.team === mine?.team).map((u) => [u.id, u.character]));
   return { party, me: mine?.id };
+}
+// Give (Jason, 2026-12-23): "Clicking give will bring up a popup for the player to choose a PC or 'Give to an NPC'."
+// In a room only while no fight runs (the GM's computer checks too).
+const giveOpen = () => (guest ? !app.fightLive : !fightingUnit());
+export async function giveAway(what, index) {
+  if (!giveOpen()) { showNotice("Not during a fight", "Give things away once the fight is over.", "#ffcf42"); return; }
+  const c = guest ? lobbyClient?.character : sheetUnit()?.character;
+  const item = what === "item" ? c?.items?.[index] : null;
+  if (!canGive(c) || (what === "item" && !giveable(c, item))) return;
+  const max = item ? giveMax(item) : Math.floor(c[what] || 0);
+  if (max < 1) return;
+  const word = item ? item.name : what === "karma" ? "Karma" : "Yomi";
+  const { party, me } = useParty();
+  const people = giveTargets(party, me), color = ATTRIBUTE_COLORS.CHA;
+  const { layer, close } = openModal(`<div class="confirm-card pop-in give-card" style="--attr:${color}" role="dialog" aria-label="Give ${escapeHtml(word)}">
+    <div class="kicker">Give</div><h2>${item && max === 1 ? `Give the ${escapeHtml(word)} to…` : `Give ${escapeHtml(word)} to…`}</h2>
+    ${max > 1 ? `<label class="give-amount">How many? <input type="number" inputmode="numeric" min="1" max="${max}" step="1" value="${item && !item.ammo ? 1 : ""}" placeholder="1 to ${max.toLocaleString("en-US")}"><small>You have ${max.toLocaleString("en-US")}.</small></label>` : ""}
+    <p class="give-error" role="alert" hidden></p>
+    <div class="use-pick">${people.map((p) => `<button class="menu-btn primary" data-to="${escapeHtml(p.id)}" type="button">${escapeHtml(p.name)}</button>`).join("")}<button class="menu-btn" data-to="${NPC}" type="button">Give to an NPC</button><button class="menu-btn" data-cancel type="button">Cancel</button></div></div>`);
+  const input = layer.querySelector("input"), error = layer.querySelector(".give-error");
+  layer.querySelector("[data-cancel]").addEventListener("click", close);
+  layer.querySelectorAll("[data-to]").forEach((b) => b.addEventListener("click", () => {
+    const amount = input ? Number(input.value) : 1;
+    if (!Number.isInteger(amount) || amount < 1 || amount > max) { error.textContent = `Choose a number from 1 to ${max.toLocaleString("en-US")}.`; error.hidden = false; input.focus(); return; }
+    close();
+    const order = { what, index, name: item?.name || "", amount, to: b.dataset.to };
+    if (guest) { lobbyClient.bmTell({ type: "give", ...order }); return; }
+    const r = giveThing({ party, from: me, ...order });
+    if (!r.ok) { showNotice("Give", r.error, "#ff3fa4"); return; }
+    itemUsed({ name: "Give", title: "Given", text: `You gave ${r.thing} to ${r.to || "an NPC"}.` });
+  }));
 }
 // Mandela Catalog: the item becomes a random one of equal or lesser value from where it came from.
 export async function mandelaFor(index) {

@@ -989,7 +989,7 @@ export const ghostOpen = (character, e) => hasGhostEyes(character) && (!e.classN
 const nulRating = (character) => (character?.attributes?.NUL ? attributeRating(character, "NUL") : 0);
 // ballsByNul: balls by Null Rating (the highest Rating it reaches counts; 16 is the top Rating)
 const ballsByNul = (table, character) => { let n = 0; for (const [at, balls] of Object.entries(table)) if (nulRating(character) >= Number(at)) n = balls; return n; };
-export const ghostBalls = (e, character = null) => (e.ballsPerMilestones ? Math.floor(characterMilestones(character) / e.ballsPerMilestones) : e.ballsByNul ? ballsByNul(e.ballsByNul, character) : e.balls ?? GHOST_HIGH_BALLS);
+export const ghostBalls = (e, character = null) => (e.ballsPerMilestones ? Math.floor(characterMilestones(character) / e.ballsPerMilestones) : e.ballsByNul ? ballsByNul(e.ballsByNul, character) : (character?.className === "Ghostwalker" ? e.ownBalls : null) ?? e.balls ?? GHOST_HIGH_BALLS);
 
 function heritageInfo(id) {
   const g = GHOST_BY_ID[id];
