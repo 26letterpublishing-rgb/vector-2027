@@ -947,7 +947,7 @@ function defaultHexes() {
 if (ENCOUNTER?.layout && !guest && !savedFight) { combat.applyLayout(ENCOUNTER.layout); map.refreshTerrain(); }
 app.startHexes = defaultHexes();
 function placeStartingHexes() {
-  for (const [id, hex] of Object.entries(app.startHexes)) combat.place(id, hex);
+  for (const [id, hex] of Object.entries(app.startHexes)) combat.place(id, hex, { near: true });
   // Someone with no hex of their own (they joined the last fight in the middle of it): the first free one on their side.
   for (const unit of combat.state.units) {
     if (unit.pos) continue;
@@ -1140,7 +1140,7 @@ function onHexTap(hex) {
   }
   // Mech: the Laser Sword's dash. Tap where to land, then pick the target.
   if (app.sel?.actionId === "laser-dash" && p?.type === "decision" && p.unitId === app.sel.unitId) {
-    const why = combat.dashOk(combat.unit(p.unitId), hex);
+    const why = UN.asSeen(combat, p.unitId, () => combat.dashOk(combat.unit(p.unitId), hex));
     if (why) { combat.log(why, { kind: "warn", unitId: p.unitId }); app.sig = ""; return; }
     app.sel = { ...app.sel, destHex: hex };
     app.sig = "";
@@ -1159,7 +1159,7 @@ function onHexTap(hex) {
     }
     // Heights: find the route (around walls if needed). A hex that can't be
     // reached is refused.
-    const blocked = combat.hexBlockedFor(unit, hex);
+    const blocked = UN.asSeen(combat, unit.id, () => combat.hexBlockedFor(unit, hex));
     if (blocked) { combat.log(`${unit.character.name} can't stop there: ${blocked}.`, { kind: "warn", unitId: unit.id }); app.sig = ""; return; }
     const plan = combat.planMoveFor(unit, hex, app.sel.actionId === "rocket-feet");
     if (!plan) {

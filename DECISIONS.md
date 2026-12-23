@@ -8062,4 +8062,13 @@ My picks, not yet approved\*:
 - Round eight (late-game fights): \*someone who joins a running fight wearing a Mech comes in piloting it, unless that Mech still stands on the map.
 - \*A move, dash or Sky Lift cut short settles on the hex they're over; if they can't stand there, they step to the nearest hex they can stand on.
 - \*Overwrite, a weapon's Amp and Redline count for objects in a blast too.
-- OPEN (question 33): Jason asked whether there is a two-characters-per-hex rule. None was found here and none is built.
+
+## Two characters per hex (Jason, 2026-12-23)
+Jason: "only two characters are allowed per hex. Its an old rule i must have accidentally skipped. If someone is pushed to a full hex they slide to the next left or right hex. if thats not possible they simply don't get pushed".
+Jason: "Test issues where three players attempt to enter the same hex at the same time. Make sure there's a way the app handles that".
+- Nobody can choose to stop on a full hex (Move, Sprint, Rocket Feet, dash, Sky Lift, Sidestep, the GM's setup). A Mech still fills a hex alone.
+- Several arriving at the same moment: the game's usual tie order (PCs first, shorter Execution, shorter Preparation, higher REA, a coin) gives the first two the hex. \*The rest stop on the nearest hex with room, and the history says why.
+- My picks, not yet approved\*: \*bodies on the ground or carried don't count. \*Walking, dashing or flying across a full hex is fine. \*A push of several hexes can pass over a full hex; with no room at the end, they stop on the last hex that has room.
+- \*Left or right: the side nearest to the push's direction first. \*A Mech in the way still stops a push (no slide).
+- \*Someone who gets back up on a full hex steps aside. \*In a hold, the pair stays and the third steps aside.
+- \*A hidden character doesn't make a hex look full to others; whoever walks in finds them and stops next to it.

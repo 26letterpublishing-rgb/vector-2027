@@ -55,6 +55,7 @@ import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static 
 import * as CS from "./calledshot.js"; // Called Shot (Melee 3 / Firearms 3)
 import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Dice, Inverted Outcome, Lucky Glitch, Probability Bend
 
+const HEX_LIMIT = 2; // characters standing on one hex (Jason, 2026-12-23)
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
 
@@ -541,21 +542,51 @@ export class Combat {
   mechHex(m) { return hexAt(this.board, this.mechPos(m)); }
   mechAt(hex) { return (this.state.mechs || []).find((m) => sameHex(this.mechHex(m), hex)) || null; }
 
-  // A hex nobody else may enter: a Mech fills its hex (Jason). For a Mech
+  // Two characters per hex, no more (Jason, 2026-12-23). Who counts: everyone standing there. *Not a body on the
+  // ground or carried, nor someone only passing over (walking, dashing, coasting, on a cargo Drone).
+  // real: where hidden characters really are, for whoever ends up there; a choice goes by what that player sees.
+  standingOn(hex, { except = null, real = false } = {}) {
+    return this.state.units.filter((u) => {
+      const pos = real ? UN.realPos(u) : u.pos;
+      return u.id !== except && pos && !u.left && !u.defeated && !u.carriedBy && !this.passingOver(u) && sameHex(hexAt(this.board, pos), hex);
+    });
+  }
+  passingOver(u) {
+    const a = u.action;
+    if (a?.id === "move" && ["preparation", "execution"].includes(u.phase)) return true;
+    if (a?.dash && !a.dash.landed) return true;
+    if (a?.coast?.started && !a.coast.stopped && u.phase === "recovery") return true;
+    return this.state.units.some((x) => x.action?.id === "ds-lift" && x.action.started && x.action.liftId === u.id);
+  }
+  hexFull(hex, unit, real = false) {
+    return !unit?.defeated && this.standingOn(hex, { except: unit?.id, real }).length >= HEX_LIMIT;
+  }
+
+  // A hex nobody else may enter: a Mech fills its hex (Jason), and so do two characters. For a Mech
   // itself, any hex with someone on it is taken too.
-  hexBlockedFor(unit, hex) {
+  hexBlockedFor(unit, hex, { real = false } = {}) {
     // (Any other Mech: mechAt gives the first one, which may be their own.)
     if ((this.state.mechs || []).some((m) => m.id !== unit.mechId && sameHex(this.mechHex(m), hex))) return "a Mech fills that hex";
     if (this.inMech(unit) && this.state.units.some((u) => u.id !== unit.id && u.pos && sameHex(this.hexOf(u), hex))) return "someone is standing there";
+    if (this.hexFull(hex, unit, real)) return "two characters are already there";
     return null;
   }
 
   // Someone whose move ended on a hex they can't stand on (a Mech's, or anyone's for a Mech) steps to a free one next to it.
   stepOff(unit) {
-    if (!unit?.pos || !this.hexBlockedFor(unit, this.hexOf(unit))) return null;
+    if (!unit?.pos || !this.hexBlockedFor(unit, this.hexOf(unit), { real: true })) return null;
+    if (unit.detainedBy || unit.detaining) {
+      // A hold keeps its two together: the other one there makes room.
+      const other = this.standingOn(this.hexOf(unit), { except: unit.id, real: true }).find((u) => !u.detainedBy && !u.detaining);
+      return other ? this.stepOff(other) : null;
+    }
     const here = this.hexOf(unit), next = this.freeNeighbor(unit, here);
-    const free = next && !this.hexBlockedFor(unit, next) ? next : this.roomNear(unit, here); // (a body lying there doesn't count as free for a Mech)
-    if (!free) return null;
+    const free = next && !this.hexBlockedFor(unit, next, { real: true }) ? next : this.roomNear(unit, here); // (a body lying there doesn't count as free for a Mech)
+    if (!free) {
+      // No empty hex left for a Mech: whoever is under it steps out of its way instead.
+      if (this.inMech(unit)) for (const u of this.state.units) if (u.id !== unit.id && u.pos && !u.left && !u.carriedBy && !this.inMech(u) && !this.passingOver(u) && sameHex(this.hexOf(u), here)) this.stepOff(u);
+      return null;
+    }
     unit.pos = hexCenter(this.board, free);
     this.layoutHex(here);
     this.layoutHex(free);
@@ -564,7 +595,7 @@ export class Combat {
 
   // Nobody's hex next door is free: the nearest one they may stand on (a person may share a hex, a Mech may not).
   roomNear(unit, from) {
-    const ok = this.hexesWithin(from, 1, Infinity).filter((h) => !this.hexBlockedFor(unit, h));
+    const ok = this.hexesWithin(from, 1, Infinity).filter((h) => !this.hexBlockedFor(unit, h, { real: true }));
     const easy = (h) => hexDistance(from, h) === 1 && levelGapOk(this.board, from, h) && punchClear(this.board, hexCenter(this.board, from), hexCenter(this.board, h), this.state.openedDoors || {});
     return ok.find(easy) || ok.sort((a, b) => hexDistance(from, a) - hexDistance(from, b))[0] || null;
   }
@@ -601,6 +632,7 @@ export class Combat {
     for (const m of s.mechs) {
       for (const u of s.units) if (u.pos && u.id !== m.pilotId && sameHex(this.hexOf(u), this.mechHex(m))) this.stepOff(u);
     }
+    for (const u of s.units) this.stepOff(u); // (never more than two on a hex)
   }
 
   // Someone who joins a running fight wearing a Mech comes in piloting it, as at Begin Combat (not when it's still
@@ -1034,9 +1066,15 @@ export class Combat {
   }
 
   // ---------- setup ----------
-  place(unitId, hex) {
+  place(unitId, hex, { near = false } = {}) {
     if (this.state.status !== "setup" || !inBoard(this.board, hex)) return false;
     const unit = this.unit(unitId);
+    if (this.hexFull(hex, unit)) {
+      // near: the closest hex with room, for the fight's own starting spots.
+      const room = near ? this.hexesWithin(hex, 1, Infinity).filter((h) => !this.hexFull(h, unit)).sort((a, b) => hexDistance(hex, a) - hexDistance(hex, b))[0] : null;
+      if (!room) { this.log(`${unit.character.name} can't go there: two characters are already on that hex.`, { kind: "warn", unitId }); return false; }
+      hex = room;
+    }
     const previous = unit.pos ? this.hexOf(unit) : null;
     unit.pos = hexCenter(this.board, hex);
     this.layoutHex(hex);
@@ -1774,7 +1812,7 @@ export class Combat {
         if (a?.id === "reload" || ((a?.id === "fire" || a?.id === "rocket") && a.reload)) this.reloadGun(unit, a.gunUid);
         // Kip-Up / Hit the Deck (mini Abilities): like a Move, act right after.
         if ((a?.id === "stand" && ownsAbility(unit.character, "kip-up")) || (a?.id === "prone" && ownsAbility(unit.character, "hit-the-deck"))) { this.toDecision(unit, CONFIG.atbThreshold, { sameTurn: true }); continue; }
-        if (a?.coast) this.layoutHex(this.hexOf(unit)); // Sprint coast over: settle into the hex
+        if (a?.coast) { a.coast.stopped = true; this.layoutHex(this.hexOf(unit)); this.stepOff(unit); } // Sprint coast over: settle into the hex
         // Rocket Feet: a Move with a Recovery; afterwards they may act at once, like any Move.
         if (a?.rocketFeet) { this.toDecision(unit, CONFIG.atbThreshold, { sameTurn: true }); continue; }
         // Anticipation: the Decision meter carries what it filled meanwhile.
@@ -2448,7 +2486,7 @@ export class Combat {
     return this.state.units.filter((u) => !u.defeated && u.pos).map((u) => {
       const d = hexDistance(this.hexOf(u), hex);
       return d < shares.length ? { unit: u, distance: d, share: shares[d] } : null;
-    }).filter(Boolean);
+    }).filter(Boolean).sort((a, b) => b.distance - a.distance); // farthest first: pushed away, they make room for the next
   }
 
   // High ground (Jason, 2026-11-28): "+1 per level of height the attacker is
@@ -3167,7 +3205,8 @@ export class Combat {
     else this.toDecision(unit, CONFIG.atbThreshold, { sameTurn: true });
     // Only now: layoutHex leaves out whoever is still moving, so they'd stand exactly on top of someone.
     this.layoutHex(hex);
-    this.stepOff(unit); // someone else got there first
+    const why = this.hexBlockedFor(unit, hex, { real: true });
+    if (this.stepOff(unit)) this.log(`${unit.character.name} stops next to that hex: ${why}.`, { kind: "move", unitId: unit.id }); // someone else got there first
     this.faceNearestEnemy(unit);
   }
 
@@ -3226,6 +3265,7 @@ export class Combat {
         c.stopped = true;
         this.log(`${unit.character.name} stops at ${hit}.`, { kind: "move", unitId: unit.id });
         this.layoutHex(this.hexOf(unit));
+        this.stepOff(unit);
         return;
       }
       unit.pos = next;
@@ -4611,7 +4651,7 @@ export class Combat {
     const here = this.hexOf(unit);
     return neighbors(this.board, here).filter((h) => {
       const to = hexCenter(this.board, h);
-      return !this.mechAt(h) && levelGapOk(this.board, here, h) && punchClear(this.board, unit.pos, to, this.state.openedDoors || {});
+      return !UN.asSeen(this, unit.id, () => this.hexBlockedFor(unit, h)) && levelGapOk(this.board, here, h) && punchClear(this.board, unit.pos, to, this.state.openedDoors || {});
     });
   }
 
@@ -4628,6 +4668,7 @@ export class Combat {
       target.pos = hexCenter(this.board, ok);
       this.layoutHex(from);
       this.layoutHex(ok);
+      this.stepOff(target); // (someone hidden was there)
       this.log(`${target.character.name} sidesteps.`, { kind: "move", unitId: target.id });
       this.emit({ type: "sidestep", unitId: target.id, to: { ...target.pos } });
     }
@@ -4663,7 +4704,7 @@ export class Combat {
     if (!body) return;
     body.carriedBy = null;
     if (unit.pos) body.pos = { ...unit.pos };
-    if (body.pos) this.layoutHex(this.hexOf(body));
+    if (body.pos) { this.layoutHex(this.hexOf(body)); this.stepOff(body); } // (dropped while crossing a Mech's hex: it lands beside it)
     this.log(`${why}.`, { kind: "action", unitId: unit.id });
     this.emit({ type: "carry", unitId: unit.id, bodyId: body.id, carrying: false });
   }
@@ -5314,6 +5355,13 @@ export class Combat {
     return true;
   }
 
+  // The hex left or right of a full one, seen from where the push comes from: the one nearest to the push's line first.
+  slideHex(unit, from, to) {
+    const off = (h) => { const c = hexCenter(this.board, h); return Math.hypot(c.x - to.aim.x, c.y - to.aim.y); };
+    return neighbors(this.board, from.hex).filter((h) => hexDistance(h, to.hex) === 1 && !this.hexBlockedFor(unit, h, { real: true })
+      && punchClear(this.board, from.pos, hexCenter(this.board, h), this.state.openedDoors || {})).sort((a, b) => off(a) - off(b))[0] || null;
+  }
+
   // Push a person `steps` hexes straight away from a point. Walls (and closed
   // doors) and the arena's edge stop them early.
   pushBack(unit, from, steps, attacker) {
@@ -5330,24 +5378,38 @@ export class Combat {
     const stride = SQRT3 * this.board.radius;
     const start = { ...unit.pos };
     const startHex = this.hexOf(unit);
-    let moved = 0;
+    // Where they'd end up, hex by hex. A full hex (two characters) can be flown over, not landed on.
+    const way = [{ hex: startHex, pos: start }];
     for (let i = 0; i < steps; i += 1) {
-      const next = { x: unit.pos.x + (dx / len) * stride, y: unit.pos.y + (dy / len) * stride };
+      const at = way.at(-1).pos;
+      const next = { x: at.x + (dx / len) * stride, y: at.y + (dy / len) * stride };
       const hex = hexAt(this.board, next);
       if (!hex || !inBoard(this.board, hex)) break;
       const center = hexCenter(this.board, hex);
-      if (!punchClear(this.board, unit.pos, center, this.state.openedDoors || {})) break;
+      if (!punchClear(this.board, at, center, this.state.openedDoors || {})) break;
       if (this.mechAt(hex)) break; // a Mech's hex stops them
-      unit.pos = center;
-      moved += 1;
+      way.push({ hex, pos: center, aim: next });
     }
-    if (!moved) return;
+    // Jason, 2026-12-23: pushed to a full hex, they slide to the hex left or right of it; no room there either: no push
+    // (*further pushes: they end on the last hex of the way that has room).
+    let moved = way.length - 1, slid = false, land = null;
+    for (; moved > 0; moved -= 1) {
+      land = way[moved].hex;
+      if (!this.hexBlockedFor(unit, land, { real: true })) break;
+      land = this.slideHex(unit, way[moved - 1], way[moved]);
+      if (land) { slid = true; break; }
+    }
+    if (!moved) {
+      if (way.length > 1) this.log(`${unit.character.name} isn't pushed: there's no room behind them.`, { kind: "move", unitId: unit.id });
+      return;
+    }
+    unit.pos = hexCenter(this.board, land);
     this.endGuard(unit, "pushed back");
     // A push stops a move in progress.
     if (unit.action?.id === "move" && ["preparation", "execution"].includes(unit.phase)) this.toDecision(unit, 0);
     this.layoutHex(startHex);
     this.layoutHex(this.hexOf(unit));
-    this.log(`${unit.character.name} is blown back ${moved} hex${moved === 1 ? "" : "es"}.`, { kind: "move", unitId: unit.id });
+    this.log(`${unit.character.name} is blown back ${moved} hex${moved === 1 ? "" : "es"}${slid ? ", sliding past a full hex" : ""}.`, { kind: "move", unitId: unit.id });
     this.emit({ type: "pushed", unitId: unit.id, from: start, to: { ...unit.pos }, hexes: moved });
   }
 
@@ -5427,6 +5489,7 @@ export class Combat {
     unit.asleep = false;
     this.clearDeathSave(unit); // healed before the death save: no roll
     this.toDecision(unit, 0);
+    this.stepOff(unit); // two others already stand there
     this.log(`${unit.character.name} is back up!`, { kind: "action", unitId: unit.id });
     this.emit({ type: "revive", unitId: unit.id });
     this.updateVictory();

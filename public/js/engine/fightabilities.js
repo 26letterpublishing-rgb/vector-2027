@@ -153,6 +153,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     if (other.action?.dash) Object.assign(other.action.dash, { from: { ...other.pos }, to: { ...other.pos }, landed: true });
     combat.layoutHex(combat.hexOf(unit));
     combat.layoutHex(combat.hexOf(other));
+    combat.stepOff(unit);
     combat.stepOff(other); // a Mech that landed on someone else
     combat.log(`${name}: Mandela Teleport! ${name} and ${other.character.name} have always been standing where the other was.`, { kind: "action", unitId });
   } else if (id === "bc:bulk-order") {
