@@ -8106,3 +8106,6 @@ Jason: "Let's have Charm 5 unlock the ability to give items to other PCs. It wou
 - \*Anything worn or holstered has to come off first; a gun goes with its attachments and rounds. For a stack, Karma, and Yomi the popup asks how many. GM Awards can't be given. Dead characters aren't listed.
 - \*The other player also sees a short popup, besides the inbox line. Someone who never had Yomi sees their Yomi once they get some.
 - \*Coupon Exploit goods stay unsellable after they change hands.
+
+## Distractions: 1 in 3 per Drone (Jason, 2026-12-23)
+Jason, after seeing the numbers for 50%, 33%, and 25%: "33%". Each Drone on Defense now has a 1 in 3 chance (was 50%) to take 1 off an enemy Firearms shot: 20 Drones average −6.7 (was −10).

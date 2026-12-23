@@ -8,6 +8,7 @@ import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { cleanCharacter } from "../public/js/engine/charfile.js";
 import { placeOrder, deliverDue, wearItem } from "../public/js/engine/shop.js";
 import { DRONE_RULES, maxDrones, workingDrones, awardDrone, repairDrones, droneShotSeconds, droneWaveSeconds, droneRecord, cleanDroneChoice } from "../public/js/engine/drones.js";
+import { DRONE_SHEPHERD } from "../public/js/engine/classabilities.js";
 
 const give = (c, ...ids) => { c.abilities = [...(c.abilities || []), ...ids.map((id) => ({ id, name: id, milestone: 1 }))]; };
 function shepherd({ int = 4, have = 3, abilities = [] } = {}) {
@@ -248,7 +249,7 @@ test("Drone Shield: a Firearms shot at the Shepherd; 10% per Drone to take it in
   assert.notEqual(combat.state.pending?.step, "defense-exertion", "Jane doesn't Dodge it");
 });
 
-test("Distractions (Defense): −1 To-Hit per Drone, 50% each, on enemy Firearms shots at the Shepherd's side", () => {
+test("Distractions (Defense): −1 To-Hit per Drone, 1 in 3 each, on enemy Firearms shots at the Shepherd's side", () => {
   const { combat, op } = fight({ abilities: ["ds:distractions"], rng: () => 0.1, have: 3, gun: true });
   for (const [id] of [["prone"], ["stand"]]) { untilDecides(combat, "jane"); combat.choose("jane", { id }); resume(combat); }
   assert.equal(air(combat), 3);
@@ -419,4 +420,9 @@ test("INT 20: 20 Drones (25 with Flock+) are earned, saved, fly in, shoot, fall 
     assert.equal(workingDrones(jane.character), 0);
     assert.equal(repairDrones(jane.character), most);
   }
+});
+
+test("Distractions: each Drone distracts on a roll under 1 in 3 (Jason, 2026-12-23)", () => {
+  assert.equal(DRONE_RULES.distractChance, 1 / 3);
+  assert.match(DRONE_SHEPHERD.find((e) => e.id === "ds:distractions").text, /1 in 3 chance/);
 });
