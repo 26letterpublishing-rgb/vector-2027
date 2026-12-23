@@ -8068,7 +8068,7 @@ Jason: "only two characters are allowed per hex. Its an old rule i must have acc
 Jason: "Test issues where three players attempt to enter the same hex at the same time. Make sure there's a way the app handles that".
 - Nobody can choose to stop on a full hex (Move, Sprint, Rocket Feet, dash, Sky Lift, Sidestep, the GM's setup). A Mech still fills a hex alone.
 - Several arriving at the same moment: the game's usual tie order (PCs first, shorter Execution, shorter Preparation, higher REA, a coin) gives the first two the hex. \*The rest stop on the nearest hex with room, and the history says why.
-- My picks, not yet approved\*: \*bodies on the ground or carried don't count. \*Walking, dashing or flying across a full hex is fine. \*A push of several hexes can pass over a full hex; with no room at the end, they stop on the last hex that has room.
-- \*Left or right: the side nearest to the push's direction first. \*A Mech in the way still stops a push (no slide).
-- \*Someone who gets back up on a full hex steps aside. \*In a hold, the pair stays and the third steps aside.
-- \*A hidden character doesn't make a hex look full to others; whoever walks in finds them and stops next to it.
+- Approved by Jason the same day ("Yes"): bodies on the ground or carried don't count. Walking, dashing or flying across a full hex is fine. A push of several hexes can pass over a full hex; with no room at the end, they stop on the last hex that has room.
+- \*Left or right: the side nearest to the push's direction first. A Mech in the way still stops a push, no slide (approved).
+- Someone who gets back up on a full hex steps aside (approved). \*In a hold, the pair stays and the third steps aside.
+- (Approved) A hidden character doesn't make a hex look full to others; whoever walks in finds them and stops next to it.
