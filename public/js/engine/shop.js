@@ -275,7 +275,7 @@ const ATTACHMENT_WHERE = {
   silencer: "Most pistols, SMGs, rifles, hunting and sniper rifles (not shotguns, most revolvers, heavy guns, or guns already suppressed)",
   scope: "Rifles, hunting rifles, the Slug Gun and the heavy-hitting pistols and revolvers (not guns already scoped)",
   "extended-mag": "Guns with a box magazine whose size isn't part of their balance",
-  tripod: "Sniper rifles",
+  tripod: "Sniper rifles and some heavy guns",
 };
 // Third-Eye Knuckles (Jason's sheet, Melee tab; first "Brass Knuckles", renamed
 // 2026-12-01 when its picture came out with an eye in it): carried in a pocket.
@@ -474,6 +474,8 @@ export function cartMartSells(item, stock, character = null) {
   return true;
 }
 export const catalogItem = (id) => CATALOG.find((i) => i.id === id && !i.blackMarket) || null;
+// Colors are saved as "Grey" (old characters have them); on screen it's "Gray", and Grey is the Race (Jason, 2026-12-23).
+export const colorName = (color) => String(color || "").replace(/\bGrey\b/g, "Gray");
 const colorOf = (item, color) => (item.colors?.includes(color) ? color : item.colors?.[0] || null);
 
 // Clean a cart from a player: [{ id, qty, color }] of real Cart Mart items.
@@ -567,7 +569,7 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   // (A gun in this same cart counts too: its ammo can ride along.)
   const withCart = { ...character, orders: [...(character.orders || []), { lines }] };
   const missing = opts.stock ? lines.find((l) => !cartMartSells(catalogItem(l.id), opts.stock, withCart)) : null;
-  if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name} yet.` };
+  if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name}.` };
   primePerks(character, nowMs);
   const pick = opts.coupon ? couponPick(lines) : null;
   const packages = cartPackages(lines);

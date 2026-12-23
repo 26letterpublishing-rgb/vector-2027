@@ -267,7 +267,7 @@ function marksPicture(lost) {
 export function thresholdHTML(c) {
   const t = hpThreshold(c) ?? 1, hth = c.attributes.HTH;
   const row = (dmg, lost, words) => `<div class="tut-hit"><b>${dmg} damage</b>${marksPicture(lost)}<small>${words}</small></div>`;
-  return `<p>Your <b>Threshold is ${t}</b>. That's how much damage one mark can soak up.${insightTier(c) >= 4 ? `<br><small>(Half your biggest Health die, d${Math.max(...hth.dice)}${tankyThreshold(c) ? ", plus half your Resilience (Tanky)" : ""}, × HTH Rating ${ratingForDice(hth.dice)}${c.race === "Nordic Flaxen" ? ", ×2 for Nordic Flaxen" : ""})</small>` : ""}${c.race === "Grey" ? `<br><small>Grey: your Core ✕ marks soak only ${Math.max(1, Math.ceil(t / 2))} each.</small>` : ""}</p>
+  return `<p>Your <b>Threshold is ${t}</b>. That's how much damage one mark can soak up.${insightTier(c) >= 4 ? `<br><small>(Half your biggest Health die, d${Math.max(...hth.dice)}, × HTH Rating ${ratingForDice(hth.dice)}${c.race === "Nordic Flaxen" ? ", ×2 for Nordic Flaxen" : ""}${tankyThreshold(c) ? `, then +${tankyThreshold(c)} for Tanky` : ""})</small>` : ""}${c.race === "Grey" ? `<br><small>Grey: your Core ✕ marks soak only ${Math.max(1, Math.ceil(t / 2))} each.</small>` : ""}</p>
     <div class="tut-hit"><b>Your marks</b>${marksPicture(0)}<small>${markIconSVG("S", false, 16)} Stability · ${markIconSVG("C", false, 16)} Core</small></div>
     ${row(1, 1, "Even 1 damage breaks a mark.")}
     ${row(t, 1, `Up to ${t}: still just 1 mark.`)}
@@ -352,7 +352,7 @@ export function checkMilestones(c) {
       } catch (err) { console.error("milestone card failed", err); finish(); }
     };
     // One the GM gave this player alone: A PERSONAL MILESTONE first, once (ui/giftcards.js; Jason, 2026-12-16).
-    const introKey = `${lobbyClient.character.id || lobbyClient.character.name}:${entry.n}`;
+    const introKey = `${lobbyClient.character.id || lobbyClient.character.name}:${entry.n}${entry.seed ? `:${entry.seed}` : ""}`; // (two personal ones can share a number)
     if (entry.personal && !entry.rerolled && !personalSeen().includes(introKey)) {
       markPersonalSeen(introKey);
       showPersonalMilestone({ name: lobbyClient.character.name || "" }).then(openCard);
@@ -515,7 +515,7 @@ export function checkActionUnlocks(c) {
       key, title: "+1 DRONE!", name: "New Drone", req: `Milestone ${n}`, attr: "INT", icon: "drone-award",
       art: `<img src="assets/drones/scout-drone-isometric-spinning-64.png" alt="" style="width:96px;height:96px;image-rendering:pixelated">`,
       tagline: "The flock grows.",
-      text: `A new Drone joins your flock, on top of your Milestone choice. You now have ${c.drones?.have ?? "more"} Drones.${attributeRating(c, "INT") < 16 ? " Raise INT to get more Drones." : ""}`, // Jason, 2026-12-20
+      text: `A new Drone joins your flock, on top of your Milestone choice. You now have ${c.drones?.have ?? "more"} Drones.${attributeRating(c, "INT") < 20 ? " Raise INT to get more Drones." : ""}`, // Jason, 2026-12-20
       affects: [["Drones", String(c.drones?.have ?? "")], ["Most at once", String(maxDrones(c))]],
       button: "Welcome aboard.",
       where: "Your Drones fly in during fights.",

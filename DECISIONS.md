@@ -7997,3 +7997,27 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - Unseen Movement is a clear glass ball, with a glass ball as its icon (it had none).
 - Big flashes stay at 3 a second or fewer*. A phone set to reduce motion gets still balls and nothing flying off*.
 - The draw starts once the machine is on screen, so a slow phone doesn't miss it*.
+
+## The bug hunt's rulings (Jason, 2026-12-23: "Lets go one by one on each of these, then fix all bugs")
+- **Lucky 7's:** "Each 7 rolled should count. It should work for all checks." +2 for every 7 thrown, fused ones too, on every
+  roll that isn't damage, in fights and out. Checks the game rolls by itself in a fight (Mark, Call Out, Wireless Takeover,
+  Purge Nanites, a Dodge against a Drone) follow the same rules as hand-rolled ones. Agent of Chaos and Coin Flip stay
+  outside fights.
+- **Luck Snowball:** "Yes, all of them": every critical success on any check gives +1 Reverence (10 at most).
+- **The Opening:** stays as it is. **Carnage with no Dodge:** stays as it is. **A cone on a held pair:** stays as it is.
+- **Called Shot:** "They stay ready": Mark and Overwrite aren't used up by one.
+- **Mark:** "Party only" (ally NPCs count; in a free-for-all, only whoever marked).
+- **Afterimage:** "Avoid the whole attack" (every bullet of a burst).
+- **A Network task the GM rejects:** "Give back the time they had". Its timer is hidden while it waits for the GM*.
+- **Party rest:** "Skip dead characters".
+- **Names:** "Take my name out everywhere. Even the rulebook. Use Grey for the race and Gray for the color, everywhere."
+  Item colors are still saved as "Grey" (old characters have them); `colorName` (engine/shop.js) shows "Gray".
+- **My picks, not yet approved\*:**
+  - Tackling someone in a hold ends the hold. The Training Dummy gets back up in practice.
+  - Adrenaline and Repair Kit work once per fight, also for someone who joins in the middle.
+  - Reset Combat brings back fighters the GM took out.
+  - A check nobody rolled is forgotten after 12 hours. A message or card a phone missed is sent again (12 hours, 5 tries).
+  - If the GM's page was closed for more than a minute in a running fight, it comes back paused.
+- **Also fixed (not on the first list):** looted, disarmed and grabbed weapons and thrown grenades now change the party's own
+  record during the fight; a player who joins in the middle keeps their results; a Concussion Grenade whose thrower had left
+  crashed the fight; a grapple could finish on someone who had teleported away.

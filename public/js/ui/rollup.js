@@ -471,6 +471,7 @@ export function rollUp({ who = "", calm = false, audio = null, drop = () => fals
     const tick = () => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); if (dt < 0.004) return; last = now;
       if (drop()) return end("dropped");
+      if (innerWidth !== W) return end("over"); // the phone was turned: its picture of the page no longer fits
       try { for (let n = Math.max(1, Math.round(warp({ phase, t }) * dt * 60)), d = Math.min(1 / 30, dt * warp({ phase, t }) / n); n > 0 && !done; n--) step(d); draw(); } catch (e) { console.error("roll up", e); return end("over"); }
       if (done) end("over");
     };

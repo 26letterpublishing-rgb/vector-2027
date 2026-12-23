@@ -97,7 +97,17 @@ button:disabled { cursor: default; }
 
 /* ---------- view bar ---------- */
 .viewbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 12px 6px; }
-.pills { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; background: var(--panel); }
+/* Two rows (2026-12-23): who you're looking at and the room, then the two clocks. */
+.viewbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.viewbar .pills { justify-self: start; } .viewbar .clock { grid-column: 2; justify-self: end; white-space: nowrap; }
+.viewbar .play-clock { grid-column: 1; justify-self: start; }
+.viewbar .play-clock .game-date { display: inline; margin: 0 0 0 8px; }
+@media (max-width: 700px) { .viewbar .play-clock.play-clock small:first-child::after { content: ""; } } /* (it's dimmed while paused) */
+.viewbar .room-chip { grid-column: 2; justify-self: end; } body.guest .viewbar .pills:not(:has(#homeName, .practice-leave)) { visibility: hidden; }
+@media (max-width: 370px) { .viewbar .play-clock .game-date { display: block; margin: 0; } }
+@media (max-width: 700px) and (max-height: 620px) { .cabinet.cabinet:not(.open) .cabinet-tabs.cabinet-tabs { margin-top: 118px; } }
+.pills { display: inline-flex; flex-wrap: wrap; min-width: 0; max-width: 100%; border: 1px solid var(--border); border-radius: 16px; padding: 2px; background: var(--panel); }
+.pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill { border: 0; background: transparent; padding: 4px 10px; border-radius: 999px; color: var(--muted); font-size: 11.5px; text-transform: lowercase; }
 .pill.on { background: #10261a; color: var(--green); box-shadow: inset 0 0 0 1px rgba(74, 222, 128, .5); }
 .clock { color: var(--green); font-size: 12px; letter-spacing: .04em; }
@@ -1253,7 +1263,7 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 .play-clock { color: #ffb84d; }
 .play-clock.stopped { opacity: .55; }
 .play-clock .game-date { display: block; font-size: 10px; color: #ffd9a8; letter-spacing: .02em; }
-.play-clock.stopped small::after { content: " · paused"; }
+.play-clock.stopped small:first-child::after { content: " · paused"; }
 
 /* ---- Calm tier: early-game damage 1-20 (Jason, 2026-11-28: "much calmer,
    almost boring ... remove the rainbow effect"). --calm-k runs 0 (1 damage)

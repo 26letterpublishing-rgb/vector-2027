@@ -112,7 +112,7 @@ export function vitalsHTML(c) {
   const armorBlock = armor.length
     ? `<div class="vital"><div class="vital-head"><strong>Armor</strong><span>${armorIntact} of ${armor.length} intact</span></div>
       <div class="armor-track">${armorChipsHTML(armor, { broken: true })}</div>
-      ${viewerInt(c) >= SHEET_REVEAL.hpText ? calc("Hits meet your armor first: Chest, then Arms and Legs (Shields △ first, then Shells □), then Head. □ Shell: a hit below its number is absorbed; at or above, it breaks and the rest carries on. △ Shield: at or above, it breaks and stops the rest of the hit. Broken armor stays broken until repaired.") : ""}</div>`
+      ${viewerInt(c) >= SHEET_REVEAL.hpText ? calc("Hits meet your armor first: Chest, then Arms and Legs (Shields △ first, then Shells □), then Head, then Feet. □ Shell: a hit below its number is absorbed; at or above, it breaks and the rest carries on. △ Shield: at or above, it breaks and stops the rest of the hit. Broken armor stays broken until repaired.") : ""}</div>`
     : "";
   // INT reveals the sheet (SHEET_REVEAL; Jason, 2026-11-29): a low-INT player
   // sees the HP marks, Move and little else. The GM and Explore see it all.

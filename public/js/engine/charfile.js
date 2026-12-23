@@ -154,6 +154,7 @@ export function cleanCharacter(raw) {
   const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)
     .map((i) => {
       const item = { kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) };
+      if (Number.isFinite(i?.charges)) item.charges = int(i.charges, 0, 999, 0); // a Defibrillator's shocks left
       if (typeof i?.catalogId === "string" && /^[\w-]{1,40}$/.test(i.catalogId)) item.catalogId = i.catalogId;
       if (RENAMED_ITEMS[item.catalogId]) item.name = RENAMED_ITEMS[item.catalogId]; // e.g. Brass → Third-Eye Knuckles
       // Black Market items keep where they came from (and whether they are fake).

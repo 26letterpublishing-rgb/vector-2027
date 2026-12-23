@@ -564,7 +564,7 @@ function panel() {
       <p style="color:var(--g)" data-hint></p>
       ${groups}</section>
     <section class="box"><h2>GM Inbox</h2><p>A quiet line after each one, so the GM can play along.</p><div class="gmlog" data-gmlog></div></section>
-    <section class="box"><h2>Null Abilities (draft: Jason will adjust)</h2><div class="ab">${ABILITY_DRAFT.map(([n, b, t]) => `<b>${n}</b><small><i>${b}</i> · ${t}</small>`).join("")}</div></section>`;
+    <section class="box"><h2>Null Abilities (draft)</h2><div class="ab">${ABILITY_DRAFT.map(([n, b, t]) => `<b>${n}</b><small><i>${b}</i> · ${t}</small>`).join("")}</div></section>`;
   drawLog();
 }
 function endEverything() {

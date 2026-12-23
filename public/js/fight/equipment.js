@@ -17,7 +17,7 @@ import { useRule, usable, useTargets, useItem, COUPON_DISCOUNT } from "../engine
 import { MANDELA, mandelaPool, mandelaSwap } from "../engine/mandela.js";
 import { COURIER, canFence, canExchange, fenceValue, fenceItem, exchange } from "../engine/courier.js";
 import { checkTotal } from "../engine/dice.js";
-import { POCKET_SLOTS, pocketFits } from "../engine/shop.js";
+import { POCKET_SLOTS, pocketFits, colorName } from "../engine/shop.js";
 import { hasPockets } from "../engine/couriertricks.js"; // Smuggler's Pockets
 import { isCybernetic, installedCybernetics } from "../engine/cybernetics.js";
 import { skillForRolls, corePenalty } from "../engine/rules.js";
@@ -232,7 +232,7 @@ export function equipmentHTML(c) {
   const unlocked = mine && canChangeArmor();
   // Black Market items show their own green pixel picture.
   const art = (i) => { if (i.blackMarket) return `<img class="bm-equip-art" src="${bmArtURL(i.name, 3)}" alt="">`; const cat = i.catalogId && catalogItem(i.catalogId); return cat ? cartMartArt(cat, i.color) : '<span><img class="generic-item-art" src="assets/cartmart/generic-item.png" alt=""></span>'; };
-  const label = (i) => `${i.color && catalogItem(i.catalogId)?.colors?.length > 1 ? `${escapeHtml(i.color)} ` : ""}${escapeHtml(i.name)}`;
+  const label = (i) => `${i.color && catalogItem(i.catalogId)?.colors?.length > 1 ? `${escapeHtml(colorName(i.color))} ` : ""}${escapeHtml(i.name)}`;
   const worn = wornItems(view);
   const wornUids = new Set(Object.values(worn).map((i) => i.uid));
   // Wearing: the four slots. Bought armor has to be put on here.
@@ -333,7 +333,7 @@ export function equipmentHTML(c) {
   // Karma, big and green at the top (Jason, 2026-11-29).
   return `<div class="karma-hero" aria-label="Karma ${view.karma || 0}"><span class="karma-label">Karma</span><b class="karma-value">${(view.karma || 0).toLocaleString()}</b>${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div>
     ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
-    ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
+    ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(colorName(l.color))} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
     ${hasArmor ? `<div class="equip-head">Wearing</div>
     ${lockNote}
     <div class="equip-slots">${ARMOR_SLOTS.map(slotRow).join("")}</div>` : ""}

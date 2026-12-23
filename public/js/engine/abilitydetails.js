@@ -101,7 +101,7 @@ export const GAME_WORDS = [
   ["To-Hit", /\bTo-Hit\b/, "The roll you make to land an attack. The target rolls Dodge against it."],
   ["Critical", /\b[Cc]ritical(ly)?\b/, "One side rolled at least twice what it needed. A critical hit does double damage."],
   ["Stagger", /\bStagger(s|ed)?\b/, "Their clock stops, so everything they're doing takes longer."],
-  ["Interrupt", /\binterrupt(s|ed)?\b/, "The action is cancelled before it happens."],
+  ["Interrupt", /\binterrupt(s|ed)?\b/, "The action is canceled before it happens."],
   ["Poise", /\bPoise\b/, "Points you spend to shrug off things that would stop you. Full again every fight."],
   ["Amp", /\bAmp\b/, "Makes every damage bonus on the hit stronger."],
   ["Vector Score", /\bVector Score\b/, "How often the Network fails to predict what you'll do."],

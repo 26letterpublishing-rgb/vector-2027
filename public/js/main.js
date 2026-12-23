@@ -1596,11 +1596,11 @@ function decisionHTML(unit) {
   const unseen = actions.find((a) => a.id === "fire")?.unseen || [];
   if (unseen.length) hint += ` <span class="los-note">🚫 No line of sight to ${unseen.map((u) => `<b>${escapeHtml(combat.unit(u.id).character.name)}</b> (${u.reason === "height" ? "high ground in the way" : "wall in the way"})`).join(", ")}.</span>`;
   if (["punch", "fire", "slash", "tackle"].includes(app.sel.actionId)) hint = "Choose in the window.";
-  if (wrestleOpen) hint = "Wrestle: grapple someone on your hex. New moves appear here as you unlock them. <b>Back</b> returns to all actions.";
+  if (wrestleOpen) hint = "Wrestle: grapple someone on your hex. <b>Back</b> returns to all actions.";
   if (unit.prone && !app.sel.actionId) hint = `You're <b>prone</b>: −${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee, harder to shoot from ${PRONE_RULES.gunMinDistance}+ hexes. Stand Up (${TACKLE_RULES.standSeconds}s) before Melee or moving.`;
-  if (app.sel.actionId === "carry") hint = `<b>Tap Confirm</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at half speed, or Put Down.`;
+  if (app.sel.actionId === "carry") hint = `<b>Tap Confirm</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at ${ownsAbility(unit.character, "pack-mule") ? "75%" : "half"} speed, or Put Down.`;
   if (app.sel.actionId === "put-down") hint = `<b>Tap Confirm</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
-  if (app.sel.actionId === "loot") hint = `<b>Tap Confirm</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(LOOT_RULES.seconds, 1)}s, counts as Recovery). They go into your inventory.`;
+  if (app.sel.actionId === "loot") hint = `<b>Tap Confirm</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(combat.lootSeconds(unit), 1)}s, counts as Recovery). They go into your inventory.`;
   if (app.sel.actionId === "first-aid") {
     const who = combat.unit(actions.find((a) => a.id === "first-aid")?.targets?.[0]);
     if (who) hint = `<b>Tap Confirm</b> to help <b>${escapeHtml(who.character.name)}</b>: roll INT + Medical against ${combat.deathDifficulty(who)}. Success makes their death save 1 easier (a critical success, 2). A critical failure makes it 1 harder. One try each.`;
@@ -1625,7 +1625,7 @@ function decisionHTML(unit) {
   }
   if (app.sel.actionId === "mech-rockets") hint = app.sel.destHex
     ? "<b>Tap the green Confirm hex</b> (or Triple Rockets again) to fire. Each of the 3 rockets lands up to 3 hexes from it."
-    : "<b>Tap a hex on the map</b> to fire 3 rockets at (one you can see). Each lands up to 3 hexes from it: 2d12 × PER ÷ 3, centre 100%, 1 hex 50%.";
+    : "<b>Tap a hex on the map</b> to fire 3 rockets at (one you can see). Each lands up to 3 hexes from it: 2d12 × PER ÷ 3, center 100%, 1 hex 50%.";
   if (app.sel.actionId === "laser-dash") hint = "<b>Tap where to land</b> (up to 5 hexes, a hex you can see). Then pick someone within 2 hexes of it.";
   if (app.sel.actionId === "mech-enter") hint = `<b>Tap Confirm</b> to climb in (${fmt(combat.previewTiming(unit.id, "mech-enter").total, 1)}s).`;
   if (app.sel.actionId === "mech-exit") hint = `<b>Tap Confirm</b> to climb out onto a free hex next to it (${fmt(combat.previewTiming(unit.id, "mech-exit").total, 1)}s).`;
@@ -1633,10 +1633,10 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "draw") hint = `<b>Tap Confirm</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
   if (isMoveId(app.sel.actionId)) {
     const plan = app.sel.plan;
-    const doorHexes = plan?.doors ? plan.doors * 1.5 * combat.moveSpeedOf(unit, app.sel.actionId === "rocket-feet") / CONFIG.secondsPerMoveSpeed : 0;
+    const doorHexes = plan?.doors ? plan.doors * combat.doorSeconds(unit) * combat.moveSpeedOf(unit, app.sel.actionId === "rocket-feet") / CONFIG.secondsPerMoveSpeed : 0;
     const climbing = plan ? Math.max(0, plan.extra - doorHexes) : 0;
     const climb = (climbing > 0.05 ? ` Includes <b>+${fmt(climbing, 0)} climbing</b> (2 levels up +4, 3 up +8).` : "")
-      + (plan?.doors ? ` Opens <b>${plan.doors} door${plan.doors === 1 ? "" : "s"}</b>: +${fmt(plan.doors * 1.5, 1)}s.` : "");
+      + (plan?.doors ? ` Opens <b>${plan.doors} door${plan.doors === 1 ? "" : "s"}</b>: +${fmt(plan.doors * combat.doorSeconds(unit), 2)}s.` : "");
     const around = plan?.routed ? " The route goes around walls or steep ground." : "";
     const spd = combat.moveSpeedOf(unit, app.sel.actionId === "rocket-feet");
     hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or ${actionName(app.sel.actionId)} again) to go. Move Speed ${spd} = ${CONFIG.secondsPerMoveSpeed}s per ${spd} hex.${climb}${around}` : `Tap a hex on the map for the destination.${app.sel.actionId === "rocket-feet" ? " Rocket Feet: Move Speed 10, +3 s Preparation, +3 s Recovery." : ""}`;
@@ -1644,7 +1644,7 @@ function decisionHTML(unit) {
   hint = droneHint(unit, actions) || hint; // Drone Shepherd (fight/drones.js)
   // Detain (Jason): "neither character can do anything else".
   if (unit.detainedBy) hint = `You're held by <b>${escapeHtml(combat.unit(unit.detainedBy)?.character.name || "")}</b>. <b>Break Free</b> is your only move: STR + Break Free vs their STR + Brawn.`;
-  if (unit.carrying && !app.sel.actionId) hint = `You're carrying <b>${escapeHtml(combat.unit(unit.carrying)?.character.name || "")}</b>: Move at half speed, or Put Down.`;
+  if (unit.carrying && !app.sel.actionId) hint = `You're carrying <b>${escapeHtml(combat.unit(unit.carrying)?.character.name || "")}</b>: Move at ${ownsAbility(unit.character, "pack-mule") ? "75%" : "half"} speed, or Put Down.`;
   if (unit.detaining) hint = `You're holding <b>${escapeHtml(combat.unit(unit.detaining)?.character.name || "")}</b>. <b>Keep Holding</b>, or <b>Release</b> them and choose another action.`;
   return `
     <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? (combat.state.practice ? "∞" : "no limit") : ""}</span></div>
@@ -1987,7 +1987,7 @@ function updateLive() {
   const p = combat.state.pending;
   commandCues(p);
   if (r.cmd && p?.type === "decision" && p.commandTotal != null) {
-    r.cmd.textContent = p.expired ? "window expired · others at 0.2×" : `${p.commandRemaining.toFixed(1)}s`;
+    r.cmd.textContent = p.expired ? `window expired · others at ${combat.expiredSpeed(p.unitId)}×` : `${p.commandRemaining.toFixed(1)}s`;
     r.cmdline.classList.toggle("expired", p.expired);
     r.cmdline.firstElementChild.style.transform = `scaleX(${p.expired ? 1 : (p.commandRemaining / p.commandTotal).toFixed(4)})`;
   } else if (r.cmdline) {

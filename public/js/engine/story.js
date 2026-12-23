@@ -73,6 +73,9 @@ export function freshStory() {
   return { chapters: [{ id, name: "Chapter 1", text: "" }], active: id, keywords: [], quick: defaultQuick(), sent: {} };
 }
 
+// A Keyword's name: no "::" inside and no ":" at either end (the chip's own colons would swallow it).
+export const keywordName = (raw) => text(raw, STORY_LIMITS.name).replace(/::+/g, ":").replace(/^[\s:]+|[\s:]+$/g, "");
+
 function cleanCheck(raw) {
   const attr = attrOf(raw?.attr);
   if (!attr) return null;
@@ -80,7 +83,7 @@ function cleanCheck(raw) {
   return { attr, skill, dc: int(raw?.dc, 0, 9999, 0) };
 }
 function cleanKeyword(raw) {
-  const keyword = text(raw?.keyword, STORY_LIMITS.name).trim().replace(/::/g, "");
+  const keyword = keywordName(raw?.keyword);
   if (raw?.does === "file") {
     if (!keyword || !FILE_KEYWORD_TYPES.includes(raw.type)) return null;
     const onIf = switchName(raw.onIf);
@@ -163,12 +166,32 @@ export function cleanStory(raw) {
 }
 
 // ---- chips ----
-const CHIP = /::([\s\S]*?)::/g;
+// The script cut at its "::" pairs: [{ text }] and [{ body, raw }]. One stray "::" is just text: it doesn't swallow
+// the chip after it.
+function cutChips(src) {
+  const out = [];
+  let last = 0, at = src.indexOf("::");
+  while (at >= 0) {
+    const end = src.indexOf("::", at + 2);
+    if (end < 0) break;
+    const body = src.slice(at + 2, end), chip = parseChip(body);
+    if (!chip) {
+      const next = src.indexOf("::", end + 2);
+      if (/\n/.test(body) || !body.trim() || (next >= 0 && parseChip(src.slice(end + 2, next)))) { at = end; continue; }
+    }
+    if (at > last) out.push({ text: src.slice(last, at) });
+    out.push({ body, chip, raw: src.slice(at, end + 2) });
+    last = end + 2;
+    at = src.indexOf("::", last);
+  }
+  if (last < src.length) out.push({ text: src.slice(last) });
+  return out;
+}
 // What a chip says: { type: "check", attr, skill, dc } or { type: "keyword", keyword } or null.
 export function parseChip(body) {
   const s = String(body || "").trim();
   const kw = s.match(/^keyword\s*:\s*(.+)$/i);
-  if (kw) return { type: "keyword", keyword: kw[1].trim() };
+  if (kw) return keywordName(kw[1]) ? { type: "keyword", keyword: keywordName(kw[1]) } : null;
   const sw = s.match(/^switch\s*:\s*(.+)$/i);
   if (sw) return switchName(sw[1]) ? { type: "switch", name: switchName(sw[1]) } : null;
   const m = s.match(/^([A-Za-z]+)\s*(?:\+\s*([A-Za-z -]+?))?\s*(?:\/\s*(\d+))?$/);
@@ -195,19 +218,42 @@ export const switchChip = (name) => `::Switch:${switchName(name)}::`;
 // The chapter's text split into pieces: { text } and { chip, raw, key, index }.
 // key: what marks a chip as sent (chapter id + its place among the chips).
 export function scriptPieces(chapter) {
-  const out = [];
-  const src = String(chapter?.text || "");
-  let last = 0;
   let index = 0;
-  for (const m of src.matchAll(CHIP)) {
-    if (m.index > last) out.push({ text: src.slice(last, m.index) });
-    const chip = parseChip(m[1]);
-    out.push(chip ? { chip, raw: m[0], key: `${chapter.id}#${index}`, index } : { text: m[0], bad: true });
-    if (chip) index += 1;
-    last = m.index + m[0].length;
-  }
-  if (last < src.length) out.push({ text: src.slice(last) });
-  return out;
+  return cutChips(String(chapter?.text || "")).map((p) => {
+    if (p.raw == null) return p;
+    if (!p.chip) return { text: p.raw, bad: true };
+    const piece = { chip: p.chip, raw: p.raw, key: `${chapter.id}#${index}`, index };
+    index += 1;
+    return piece;
+  });
+}
+// The chapter's text changed from (before): each ✓ stays with its own chip (chips added or removed around it).
+export function moveSentMarks(story, chapter, before) {
+  const sent = story?.sent;
+  if (!sent || !Object.keys(sent).some((k) => k.startsWith(`${chapter.id}#`))) return;
+  const list = (t) => scriptPieces({ id: chapter.id, text: t }).filter((p) => p.chip);
+  const was = list(before), now = list(chapter.text);
+  const marked = was.map((p) => Boolean(sent[p.key]));
+  let head = 0, tail = 0;
+  while (head < was.length && head < now.length && was[head].raw === now[head].raw) head += 1;
+  while (tail < was.length - head && tail < now.length - head && was[was.length - 1 - tail].raw === now[now.length - 1 - tail].raw) tail += 1;
+  // In between: one chip changed on the spot loses its ✓; moved ones are found by what they say.
+  const left = was.slice(head, was.length - tail).map((p, i) => ({ raw: p.raw, on: marked[head + i] }));
+  for (const p of was) delete sent[p.key];
+  now.forEach((p, i) => {
+    let on;
+    if (i < head) on = marked[i];
+    else if (i >= now.length - tail) on = marked[was.length - (now.length - i)];
+    else { const j = left.findIndex((l) => l.raw === p.raw); on = j >= 0 && left.splice(j, 1)[0].on; }
+    if (on) sent[p.key] = true;
+  });
+}
+// A renamed Keyword: every chip that calls it, however it was typed.
+export function renameKeywordChips(src, renames) {
+  return cutChips(String(src || "")).map((p) => {
+    const to = p.chip?.type === "keyword" ? renames[p.chip.keyword.toLowerCase()] : null;
+    return to ? keywordChip(to) : p.raw ?? p.text;
+  }).join("");
 }
 
 export const isFileKeyword = (k) => k?.does === "file";
@@ -226,7 +272,7 @@ export function markLoaded(story, key, now = new Date()) {
   for (const k of keys.slice(0, Math.max(0, keys.length - LOADS_KEPT))) delete story.loads[k];
 }
 
-export const findKeyword = (story, name) => (story?.keywords || []).find((k) => k.keyword.toLowerCase() === String(name || "").trim().toLowerCase()) || null;
+export const findKeyword = (story, name) => (story?.keywords || []).find((k) => k.keyword.toLowerCase() === keywordName(name).toLowerCase()) || null;
 
 // ---- story files ----
 export function storyFile(story, now = new Date()) {
@@ -252,18 +298,13 @@ export function mergeStory(story, loaded) {
   const renames = {};
   for (const k of loaded.keywords || []) {
     let name = k.keyword;
-    for (let n = 2; findKeyword(out, name); n += 1) name = `${k.keyword} ${n}`;
+    for (let n = 2; findKeyword(out, name); n += 1) name = `${k.keyword.slice(0, STORY_LIMITS.name - String(n).length - 1).trim()} ${n}`;
     if (name !== k.keyword) renames[k.keyword.toLowerCase()] = name;
     if (out.keywords.length < STORY_LIMITS.keywords) out.keywords.push({ ...k, id: uid("kw"), keyword: name });
   }
   for (const c of loaded.chapters || []) {
     if (out.chapters.length >= STORY_LIMITS.chapters) break;
-    const fixed = String(c.text).replace(CHIP, (whole, body) => {
-      const chip = parseChip(body);
-      const to = chip?.type === "keyword" ? renames[chip.keyword.toLowerCase()] : null;
-      return to ? keywordChip(to) : whole;
-    });
-    out.chapters.push({ id: uid("ch"), name: c.name, text: fixed });
+    out.chapters.push({ id: uid("ch"), name: c.name, text: renameKeywordChips(c.text, renames) });
   }
   return { story: out, renamed: Object.keys(renames).length };
 }

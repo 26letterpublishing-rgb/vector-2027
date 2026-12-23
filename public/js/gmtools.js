@@ -378,7 +378,7 @@ function encounterHTML(ui) {
     <div class="enc-list">${pcs}</div>
     <h2>Saved encounter <span class="count">${loaded ? "loaded" : "none"}</span></h2>
     ${saved}
-    <h2>${loaded ? "More NPCs" : "NPCs"} <span class="count">${loaded ? `${npcCount - loaded.npcs.length} added · ${npcCount} NPCs in this fight` : `${npcCount} in this fight`} · build more in the NPCs tab</span></h2>
+    <h2>${loaded ? "More NPCs" : "NPCs"} <span class="count">${loaded ? `${npcCount - loaded.npcs.length} added · ${npcCount} NPC${npcCount === 1 ? "" : "s"} in this fight` : `${npcCount} in this fight`} · build more in the NPCs tab</span></h2>
     <div class="enc-list">${npcs || `<div class="empty">No NPCs saved yet. Add a Quick NPC, or make some in the NPCs tab.</div>`}${quick}</div>
     ${g.qcard ? `<div data-qn-host></div>` : `<button type="button" class="qn-btn ghost" data-enc-quick-new>＋ Quick NPC</button>`}
     <h2>Rules</h2>
@@ -678,7 +678,7 @@ function promptHTML(ui) {
     <section class="tool-card"><h2>Give</h2>
       <div class="form-grid">
         <label class="field">Who<select data-g="to">${recipientOptions(ui)}</select></label>
-        <label class="field">Reward<select data-g="kind">${GIFT_KINDS.map((k) => `<option value="${k}">${k === "Restore" ? "Restore HP & Exertion (until resting exists)" : k}</option>`).join("")}</select></label>
+        <label class="field">Reward<select data-g="kind">${GIFT_KINDS.map((k) => `<option value="${k}">${k === "Restore" ? "Restore HP & Exertion" : k}</option>`).join("")}</select></label>
         <label class="field">Amount<input data-g="amount" type="number" min="1" max="999999" value="1"></label>
         <label class="field">Item name or note<input data-g="text" maxlength="80" placeholder="e.g. Burner phone, Key to the City"></label>
       </div>
@@ -689,7 +689,7 @@ function promptHTML(ui) {
       const pool = h.bmPool;
       if (noParty) return "";
       return `<section class="tool-card"><h2>Black Market <span class="count">${h.bmUnlocked ? "open for every player" : `${pool.points} / ${pool.target} points`}</span></h2>
-        <p class="fine">${h.bmUnlocked ? "Players shop it from their Equipment tab with Yomi (give Yomi above)." : `Opens for everyone at ${pool.target} points (${Object.keys(h.characters).length} PCs × ${BM_RULES.pointsPerPc}). Each PC is worth Computers × Milestones completed (${pool.milestones}).`}</p>
+        <p class="fine">${h.bmUnlocked ? "Players shop it from their Equipment tab with Yomi (give Yomi above)." : `Opens for everyone at ${pool.target} points (${Object.keys(h.characters).length} PC${Object.keys(h.characters).length === 1 ? "" : "s"} × ${BM_RULES.pointsPerPc}). Each PC is worth Computers × Milestones completed (${pool.milestones}).`}</p>
         ${h.bmUnlocked ? "" : `<div class="check-list">${pool.perPc.map((p) => `<div class="check-row"><span><b>${escapeHtml(p.name)}</b> · Computers ${p.computers}</span><span>${p.points}</span></div>`).join("")}</div>`}
       </section>`;
     })()}
@@ -761,7 +761,7 @@ export async function loadCampaignFromFile(ui, say) {
   const now = Object.values(h.characters).map((x) => x.name);
   const when = c.savedAt ? new Date(c.savedAt).toLocaleString() : "an unknown date";
   const replaces = now.length || h.setup ? `\n\nThis REPLACES this room's party${now.length ? ` (${now.join(", ")})` : ""}, play clock and Milestones. Save the current campaign first if you want to keep it.` : "";
-  if (!confirm(`Load the campaign saved ${when}?\n\nParty: ${names.join(", ") || "nobody"}\nSession ${c.clock.session} · ${c.milestones} Milestones${c.npcs ? ` · ${c.npcs.length} NPCs` : ""}${replaces}`)) return false;
+  if (!confirm(`Load the campaign saved ${when}?\n\nParty: ${names.join(", ") || "nobody"}\nSession ${c.clock.session} · ${c.milestones} Milestone${c.milestones === 1 ? "" : "s"}${c.npcs ? ` · ${c.npcs.length} NPC${c.npcs.length === 1 ? "" : "s"}` : ""}${replaces}`)) return false;
   h.loadCampaign(c);
   if (c.npcs) { g.npcs = c.npcs; saveNpcs(g.npcs); }
   try { localStorage.setItem(CW_BONUS_KEY, String(c.commandWindowBonus)); } catch { /* storage may be blocked */ }
@@ -829,7 +829,7 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     const s = g.snaps?.find((x) => x.id === b.dataset.snapRestore);
     if (!s || !confirm(`Restore the snapshot from ${new Date(s.at).toLocaleString()}?
 
-Session ${s.session} · ${s.milestones} Milestones · ${s.party} characters
+Session ${s.session} · ${s.milestones} Milestone${s.milestones === 1 ? "" : "s"} · ${s.party} character${s.party === 1 ? "" : "s"}
 
 The campaign goes back to how it was then. Anything since is lost (a snapshot of right now is taken first, so you can undo this).`)) return;
     await takeSnapshot(h, "timed");
@@ -848,7 +848,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   // Settings: the campaign file
   root.querySelector("[data-campaign-save]")?.addEventListener("click", async () => {
     const file = await saveCampaignNow(ui);
-    if (file) say(`Campaign saved: ${Object.keys(file.party).length} character${Object.keys(file.party).length === 1 ? "" : "s"}, Session ${file.clock.session}, ${file.milestones} Milestones.`);
+    if (file) say(`Campaign saved: ${Object.keys(file.party).length} character${Object.keys(file.party).length === 1 ? "" : "s"}, Session ${file.clock.session}, ${file.milestones} Milestone${file.milestones === 1 ? "" : "s"}.`);
   });
   root.querySelector("[data-campaign-load]")?.addEventListener("click", () => loadCampaignFromFile(ui, say));
 
@@ -1069,7 +1069,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   // Milestone Complete!
   root.querySelector("[data-milestone]")?.addEventListener("click", () => {
     const n = h.milestones + 1;
-    if (!confirm(`Milestone ${n} complete? Every player chooses one of three abilities or ${milestoneXp(n)} XP.`)) return;
+    if (!confirm(`Milestone ${n} complete? Every player chooses one of up to three Abilities or ${milestoneXp(n)} XP.`)) return;
     h.milestoneComplete();
     const fresh = (h.newWeapons || []).map((p) => `${p.name}${p.forced ? " (gap filler)" : ""}`);
     say(`Milestone ${n} complete! Every player is choosing a reward.${fresh.length ? ` New at Cart Mart: ${fresh.join(", ")}.` : ""}`);
@@ -1253,6 +1253,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   // Network
   root.querySelectorAll("[data-net]").forEach((input) => input.addEventListener("change", () => {
     const { net: pid, key } = input.dataset;
+    if (!input.value.trim()) return keepScroll(); // an emptied box keeps the old number
     if (key === "vectorScore" || key === "elimination" || key === "creditScore") h.setNetwork(pid, { [key]: Number(input.value) });
     else h.setNetwork(pid, { ratings: { [key]: Number(input.value) } });
     keepScroll();

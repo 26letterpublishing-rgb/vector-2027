@@ -13,7 +13,7 @@
 //                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
 import { COUPON_DISCOUNT } from "../engine/itemuse.js";
-import { BIRTHDAY_DISCOUNT, discountedTotal, hasGameUse, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, CART_MAX_LINES, CART_MAX_QTY, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs, withLoyalty, hasLoyalty, expressSeconds, linesPrice, couponPick } from "../engine/shop.js";
+import { colorName, BIRTHDAY_DISCOUNT, discountedTotal, hasGameUse, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, CART_MAX_LINES, CART_MAX_QTY, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs, withLoyalty, hasLoyalty, expressSeconds, linesPrice, couponPick } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -266,7 +266,7 @@ function storeHTML() {
       <p class="cm-blurb">${escapeHtml(i.blurb)}</p>
       ${i.ammo ? fitLine(i.ammo) : ""}
       ${i.stats ? `<dl class="cm-stats">${i.stats.map(([k, v]) => `<div class="${k === "Special" ? "wide" : ""}"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>` : ""}
-      ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} colour">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${swatchPaint(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(col)}" aria-label="${escapeHtml(col)}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(pick)}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(pick)}</span></div>`}
+      ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} color">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${swatchPaint(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(colorName(col))}" aria-label="${escapeHtml(colorName(col))}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(colorName(pick))}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(colorName(pick))}</span></div>`}
       <button type="button" class="cm-add" data-cm="add" data-id="${i.id}">${inCart ? `Add another (${inCart} in cart)` : "Add to Cart"}</button>
     </article>`;
   }).join("");
@@ -322,7 +322,7 @@ function ordersHTML() {
   const orders = [...(app.adapter.character()?.orders || [])].sort((a, b) => a.arriveAt - b.arriveAt);
   if (!orders.length) return `${primeStatusHTML()}<div class="cm-empty-cart">${droneSVG("cm-idle-drone")}<h2>No orders on the way</h2><p>Our drones are bored. Give them something to do!</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Shop now</button></div>`;
   return `${primeStatusHTML()}<h2 class="cm-title">Your Orders</h2>${orders.map((o) => `<article class="cm-order">
-      <div class="cm-order-head"><b>${o.prime ? `<span class="cm-prime-mini">prime</span> ` : ""}${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</b><span class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">…</span></div>
+      <div class="cm-order-head"><b>${o.prime ? `<span class="cm-prime-mini">prime</span> ` : ""}${o.lines.map((l) => `${l.color ? `${escapeHtml(colorName(l.color))} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</b><span class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">…</span></div>
       <div class="cm-track"><i data-progress="${o.id}"></i><span class="cm-track-dot"></span><span class="cm-track-drone"><span class="cm-heli">${cmIcon("delivery-drone")}</span></span></div>
       <div class="cm-steps"><span data-step="0">Ordered</span><span data-step="1">Packed with joy</span><span data-step="2">In the air</span><span data-step="3">Delivered</span></div>
     </article>`).join("")}`;
@@ -396,7 +396,7 @@ function goodbyeHTML() {
   const [q1, q2, q3] = PRIME_QUESTIONS;
   const lead = g.reason === "karma"
     ? `We tried to collect your weekly <b>${PRIME.fee} Karma</b>, but your Karma balance was, regrettably, <i>insufficient</i>. Our billing drone has been informed. It took it hard.`
-    : `Your Cart Mart Prime membership has been cancelled, effective immediately. "Effective immediately" are the two saddest words in our entire corporate vocabulary.`;
+    : `Your Cart Mart Prime membership has been canceled, effective immediately. "Effective immediately" are the two saddest words in our entire corporate vocabulary.`;
   const tears = Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 7.3) % 100}%;--d:${((i * 0.37) % 1.6).toFixed(2)}s;--s:${(1.1 + ((i * 0.29) % 0.9)).toFixed(2)}s"></i>`).join("");
   return `<section class="cm-bye">
     <div class="cm-bye-sky"><div class="cm-rain">${tears}</div>${droneSVG("cm-sad-drone")}<span class="cm-bye-heart">💔</span></div>
@@ -405,7 +405,7 @@ function goodbyeHTML() {
     <article class="cm-letter">
       <p>Dear Valued Former Prime Member,</p>
       <p>On behalf of everyone here at Cart Mart: the executives, the warehouse associates, the cheerful robots who pack your boxes and all 40,000 of our delivery drones, we want you to know that <b>this hurts</b>.</p>
-      <p>Since the news broke, our drones have been flying at half speed in your honour. Our CEO was seen staring out of a rainy window for an unusually long time. The cake in the break room has gone uneaten. Someone in Accounting wrote a poem. It isn't very good, but it came from the heart.</p>
+      <p>Since the news broke, our drones have been flying at half speed in your honor. Our CEO was seen staring out of a rainy window for an unusually long time. The cake in the break room has gone uneaten. Someone in Accounting wrote a poem. It isn't very good, but it came from the heart.</p>
       <p>We know we're not perfect. But we were perfect <i>together</i>.</p>
       <p>Before you go, please complete this short, <b>mandatory</b> Exit Experience Survey™. Your feedback helps us understand exactly what we did wrong, so we can cry about it more efficiently.</p>
       <p class="cm-sign">With heavy hearts and slightly slower drones,<br><b>The Cart Mart Family</b> 💔</p>

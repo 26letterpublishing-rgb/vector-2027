@@ -7,7 +7,7 @@
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { escapeHtml } from "./ui/history.js";
 import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
-import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, STORY_LIMITS, EFFECT_KINDS, EFFECT_NAMES, EFFECT_SLOTS, AMOUNT_KINDS, NO_EFFECT, cleanEffects, activeEffects, effectText, storyFile, storyFileName, readStoryFile, mergeStory, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
+import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, STORY_LIMITS, EFFECT_KINDS, EFFECT_NAMES, EFFECT_SLOTS, AMOUNT_KINDS, NO_EFFECT, cleanEffects, activeEffects, effectText, storyFile, storyFileName, readStoryFile, mergeStory, moveSentMarks, renameKeywordChips, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
 import { isSwitchOn, switchName } from "./engine/switches.js";
 import { switchDatalist, switchLine, bindSwitchLines, switchBarHTML, switchOffPopup, SWITCH_LIST_ID } from "./ui/switchui.js";
 import { openFileKeyword } from "./gmkeywordfiles.js";
@@ -159,8 +159,9 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
   // Typing saves as you go (without redrawing, so the cursor stays put).
   const area = root.querySelector("[data-story-text]");
   let timer = null;
+  const setText = () => { const c = ch(), before = c.text; c.text = area.value; moveSentMarks(story(), c, before); };
   area?.addEventListener("input", () => {
-    ch().text = area.value;
+    setText();
     clearTimeout(timer);
     timer = setTimeout(save, 400);
   });
@@ -171,7 +172,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     const end = area.selectionEnd ?? at;
     const pad = at > 0 && !/\s$/.test(area.value.slice(0, at)) ? " " : "";
     area.value = `${area.value.slice(0, at)}${pad}${chip} ${area.value.slice(end)}`;
-    ch().text = area.value;
+    setText();
     save();
     const pos = at + pad.length + chip.length + 1;
     area.focus();
@@ -285,7 +286,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
       const entry = { id: st.kwEdit || `kw-${Date.now().toString(36)}`, keyword: name.slice(0, STORY_LIMITS.name), does: "file", type, file: String(val('[data-kw="file"]') || "").trim().slice(0, 180), note: String(val('[data-kw="note"]') || "").trim().slice(0, 200), ...(onIf ? { onIf } : {}) };
       const old = st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit);
       if (old) {
-        if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
+        if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = renameKeywordChips(c.text, { [old.keyword.toLowerCase()]: entry.keyword });
         for (const f of ["attr", "skill", "dc", "reward", "effects", "onIf", "turns"]) delete old[f];
         Object.assign(old, entry);
       } else s.keywords.push(entry);
@@ -312,7 +313,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     const old = st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit);
     if (old) {
       // Renaming a Keyword renames the chips in the script that call it.
-      if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
+      if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = renameKeywordChips(c.text, { [old.keyword.toLowerCase()]: entry.keyword });
       for (const f of ["does", "type", "file", "note", "onIf", "turns", "reward"]) delete old[f];
       Object.assign(old, entry);
     } else s.keywords.push(entry);

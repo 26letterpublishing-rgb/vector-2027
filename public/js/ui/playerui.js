@@ -274,7 +274,7 @@ export function showExertionCard(character, { showSource = false } = {}, onDone 
         <p class="tagline">Your reserve for the moments that matter.</p>
         <p class="attr-text">${escapeHtml(text)}</p>
         <div class="affects">
-          <div><span>Each point spent</span><b>+1d12 to To-Hit or Dodge</b></div>
+          <div><span>Each point spent</span><b>+1d12 to any check</b></div>
           <div><span>Or</span><b>Ignore the lost-✕ penalty</b></div>
           <div><span>Maximum</span><b>${max}${showSource ? " (from Willpower)" : ""}</b></div>
         </div>
@@ -357,7 +357,7 @@ export function showAimingCard(character, onDone = () => {}) {
         <p class="attr-text">${escapeHtml(text)}</p>
         <div class="affects">
           <div><span>Each Aim</span><b>+1.5s Preparation · +Aim bonus · +1 PER die</b></div>
-          <div><span>UltraLight Pistol</span><b>+2 To-Hit per Aim</b></div>
+          <div><span>UltraLight Pistol</span><b>+1 To-Hit per Aim</b></div>
           <div><span>Maximum</span><b>4 Aims (4 extra dice)</b></div>
         </div>
         <button class="menu-btn primary" data-ok type="button">Lock on!</button>

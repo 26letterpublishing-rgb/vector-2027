@@ -676,7 +676,7 @@ export const WEAPONS = {
   "heavy-top-sniper": gun("heavy-top-sniper", "Heavy Top Sniper", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -20, range: 30, minRange: 5, aimBonus: 4, damageDice: [10, 10, 10, 10, 10, 10, 10], magazine: 6,
     proneToHit: 5, leavesProne: true, phases: PISTOL_PHASES(6, 0.5, 5),
-    special: "Jason's extreme sniper. Prone +5. −5 To-Hit against anyone closer than 5 hexes. Firing leaves you prone. With 4 Aims, prone and a Tripod: +6 To-Hit for 7d10 a shot.",
+    special: "The extreme sniper. Prone +5. −5 To-Hit against anyone closer than 5 hexes. Firing leaves you prone. With 4 Aims, prone and a Tripod: +6 To-Hit for 7d10 a shot.",
   }),
   "sovereign-auto-mag": pistol("sovereign-auto-mag", "Sovereign Auto-Mag", {
     type: "Pistol", toHit: 1, range: 7, aimBonus: 2, damageDice: [8, 8, 8], magazine: 8, twoHandBonus: 2,

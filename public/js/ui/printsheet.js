@@ -12,7 +12,7 @@ import { ATTRIBUTES, ATTRIBUTE_NAMES, CONFIG } from "../engine/config.js";
 import { attributeDice, attributeRating, hpThreshold, decisionFillSeconds, commandWindowSeconds, moveSpeed, travelSeconds, corePenalty, strengthMultiplier } from "../engine/rules.js";
 import { ID_FIELDS, NETWORK_STATS, playerNetworkView, silhouetteFor } from "../engine/network.js";
 import { characterFile, characterFileName, readCharacterFile } from "../engine/charfile.js";
-import { wornItems, catalogItem } from "../engine/shop.js";
+import { wornItems, catalogItem, colorName } from "../engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES } from "../engine/armor.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { portraitHTML } from "./networkprofile.js";
@@ -298,7 +298,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
     <section class="panel"><h2>Armor <small>hits meet Chest, then Arms &amp; Legs (△ first, then □), then Head</small></h2><div class="body armor-grid">
       ${ARMOR_SLOTS.map((slot) => {
         const it = worn[slot];
-        return `<div class="armor-slot"><span>${SLOT_NAMES[slot]}</span><b>${it ? `${it.color && catalogItem(it.catalogId)?.colors?.length > 1 ? `${escapeHtml(it.color)} ` : ""}${escapeHtml(it.name)}` : "&nbsp;"}</b>
+        return `<div class="armor-slot"><span>${SLOT_NAMES[slot]}</span><b>${it ? `${it.color && catalogItem(it.catalogId)?.colors?.length > 1 ? `${escapeHtml(colorName(it.color))} ` : ""}${escapeHtml(it.name)}` : "&nbsp;"}</b>
           <div class="pts">${it ? (it.points?.length ? it.points.map((pt) => `<i class="${pt.shape}${pt.broken ? " broken" : ""}">${pt.shape === "shell" ? "□" : "△"}${pt.threshold}</i>`).join("") : "<em>no armor</em>") : ""}</div></div>`;
       }).join("")}
     </div></section>

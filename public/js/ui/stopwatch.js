@@ -5,6 +5,7 @@
 // 40.5, so the step marks the moment the action resolves. Colours wipe away
 // clockwise as time passes.
 
+import { escapeHtml } from "./history.js";
 const COLORS = { preparation: "#f2c94c", execution: "#ff3fa4", recovery: "#8b5cf6" };
 const CX = 50;
 const CY = 50;
@@ -102,7 +103,8 @@ export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null, wi
   }
   const remaining = Math.max(0, seconds - elapsed);
   const shown = elapsed > 0 ? remaining : seconds;
-  const name = label.length > 7 ? `<tspan font-size="9.5">${label}</tspan>` : label;
+  const text = escapeHtml(label); // (a Custom Strike's name is typed by a player)
+  const name = label.length > 7 ? `<tspan font-size="9.5">${text}</tspan>` : text;
   if (!wipeBand) {
     // Demo dial: whole band, running time in the middle, hand on top.
     return `
@@ -111,7 +113,7 @@ export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null, wi
     <circle cx="50" cy="50" r="48.5" fill="#1a120a" stroke="#a8825a" stroke-width="3"/>
     ${band}${ticks}
     <circle cx="50" cy="50" r="${INNER}" fill="#1a120a"/>
-    <text x="50" y="40" text-anchor="middle" font-size="8.5" font-weight="700" fill="#a8825a">${label}</text>
+    <text x="50" y="40" text-anchor="middle" font-size="8.5" font-weight="700" fill="#a8825a">${escapeHtml(label)}</text>
     <text x="50" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#f5a742">${clock ? mss(Math.min(elapsed, seconds)) : `${Math.min(elapsed, seconds).toFixed(2)}s`}</text>
     ${hand}`;
   }

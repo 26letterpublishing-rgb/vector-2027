@@ -17,7 +17,7 @@
 // In a fight every change to a character goes through courierChange(): it changes the fighter and emits
 // { type: "courier", unitId, change } so the GM's computer can make the same change to the party roster
 // (fight/courier.js, with applyCourierChange). Drops in the air: combat.state.courierDrops.
-import { CATALOG, addCatalogLine, cartMartSells, discountedTotal, isLotteryItem, withLoyalty, POCKET_SLOTS } from "./shop.js";
+import { CATALOG, addCatalogLine, cartMartSells, discountedTotal, isLotteryItem, withLoyalty, POCKET_SLOTS, colorName } from "./shop.js";
 import { ownsAbility } from "./abilities.js";
 import { droneRecord } from "./drones.js";
 
@@ -47,7 +47,7 @@ export function hotItems(c, stock = null, maxKarma = Infinity) {
 export function careChoices(c, stock = null) {
   const out = [];
   for (const o of c?.orders || []) {
-    (o.lines || []).forEach((l, i) => { if (l.qty > 0) out.push({ key: `order:${o.id}:${i}`, name: `${l.color && l.color !== "Default" ? `${l.color} ` : ""}${l.name} (on its way)`, order: o.id, index: i, line: { id: l.id, name: l.name, qty: 1, color: l.color || null } }); });
+    (o.lines || []).forEach((l, i) => { if (l.qty > 0) out.push({ key: `order:${o.id}:${i}`, name: `${l.color && l.color !== "Default" ? `${colorName(l.color)} ` : ""}${l.name} (on its way)`, order: o.id, index: i, line: { id: l.id, name: l.name, qty: 1, color: l.color || null } }); });
   }
   for (const i of hotItems(c, stock, COURIER_RULES.careKarma)) out.push({ key: `buy:${i.id}`, name: `${i.name} · ${i.price} Karma`, price: i.price, line: { id: i.id, name: i.name, qty: 1, color: i.color } });
   return out;

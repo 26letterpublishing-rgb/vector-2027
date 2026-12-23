@@ -201,6 +201,11 @@ export class Combat {
     return true;
   }
 
+  // How fast everyone else moves while this fighter's Command Window has run out.
+  expiredSpeed(unitId) {
+    return ownsAbility(this.unit(unitId)?.character, "slow-panic") ? MINI_RULES.slowPanic : CONFIG.expiredCommandSlowdown;
+  }
+
   // A closed door's extra time (Door Knocker, mini Ability: half).
   doorSeconds(unit) {
     return DOOR_SECONDS * (ownsAbility(unit?.character, "door-knocker") ? MINI_RULES.doorShare : 1);
@@ -1314,7 +1319,7 @@ export class Combat {
 
     const skipId = pending?.expired ? pending.unitId : null;
     // Slow Panic (mini Ability): 0.1× instead of 0.2× while their window is expired.
-    let dt = realSeconds * clockScale * (skipId ? (ownsAbility(this.unit(skipId)?.character, "slow-panic") ? MINI_RULES.slowPanic : CONFIG.expiredCommandSlowdown) : 1);
+    let dt = realSeconds * clockScale * (skipId ? this.expiredSpeed(skipId) : 1);
     for (let guard = 0; guard < 64 && dt > 0; guard += 1) {
       const next = this.nextEventDelay(skipId);
       if (next > dt) { this.progress(dt, skipId); this.syncCarried(); s.time += dt; FT.tickTricks(this); break; }
@@ -3648,9 +3653,10 @@ export class Combat {
     const who = this.unit(spec.roller)?.character;
     // The dice, grouped: "1d4 DEX + 1d12 Exertion".
     const groups = [];
+    const extra = (i) => i >= (spec.sides || []).length - (spec.exertion || 0); // Exertion's dice come last
     (spec.sides || []).forEach((s, i) => {
       const owner = spec.owners?.[i];
-      const label = spec.damage ? (spec.attribute ? `${spec.attribute} damage` : "damage") : owner || (s === CONFIG.exertion.dieSides ? "Exertion" : "");
+      const label = spec.damage ? (spec.attribute ? `${spec.attribute} damage` : "damage") : extra(i) ? "Exertion" : owner || (s === CONFIG.exertion.dieSides ? "Exertion" : "");
       const g = groups.find((x) => x.label === label && x.sides === s);
       if (g) g.n += 1; else groups.push({ label, sides: s, n: 1 });
     });
@@ -4690,6 +4696,11 @@ export class Combat {
       this.emit({ type: "pending", pending: p });
       return true;
     }
+    if (!attacker.pos || !target.pos || !sameHex(this.hexOf(attacker), this.hexOf(target))) { // teleported away while the dice rolled
+      this.log(`${T.name} is gone before ${A.name} can hold on.`, { kind: "miss", unitId: A.id });
+      this.afterAttack(attacker);
+      return true;
+    }
     this.log(`${A.name} has ${T.name} in a Detain!`, { kind: "crit", unitId: A.id, detail: [vs] });
     this.startDetain(attacker, target);
     this.afterAttack(attacker);
@@ -4800,7 +4811,7 @@ export class Combat {
     if (p.step === "poise-tackle") {
       if (spend && this.poiseLeft(target) >= TACKLE_RULES.poiseCost) {
         target.poiseUsed = (target.poiseUsed || 0) + TACKLE_RULES.poiseCost;
-        this.log(`${T.name} spends ${TACKLE_RULES.poiseCost} Poise and keeps their footing: the Tackle is cancelled.`, { kind: "action", unitId: target.id });
+        this.log(`${T.name} spends ${TACKLE_RULES.poiseCost} Poise and keeps their footing: the Tackle is canceled.`, { kind: "action", unitId: target.id });
         this.emit({ type: "poise", unitId: target.id, left: this.poiseLeft(target), what: "tackle" });
         this.afterAttack(attacker);
       } else this.landTackle(attacker, target, p.outcome?.critical);

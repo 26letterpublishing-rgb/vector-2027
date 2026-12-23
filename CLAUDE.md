@@ -90,6 +90,11 @@ the working build; `../Vector 2027/` is Codex's old build.
 - Effects aimed at a token use `ui/tokenbox.js` (`tokenBox`), never `getBoundingClientRect` (it counts the hidden pictures of the sheet); turn or squash `tokenBody(el)`, never the token itself.
 - Death saves: `engine/deathsave.js` (rules), `fight/deathsave.js` (`playScene`/`syncScene` run the scene on the dying player's screen), `ui/deathscene.js` (glitch, melt, slow grey dice, tone, heartbeat), `ui/screenpicture.js` (the melt's one canvas picture; page copies crashed iPhones), `ui/dicerun.js` (Die Fusion / Dice Explosions! for these rolls).
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list (`spriteLabel` = shown names). `ui/iconstrip.js`: the creation icon strip (preview `icon-carousel-preview.html`).
+- The fight and the party's record (2026-12-23): `fight/partysync.js` writes HP, Exertion, Reverence and moved gear into the roster during a fight, and `fightHp` lets the GM Menu heal or kill a fighter. Every write-back goes through `rosterFor` (a new character made mid-fight never gets the old one's results). `engine/fightgear.js`: any new way for an item to leave or change hands in a fight calls `noteGear`.
+- A GM refresh keeps the fight (2026-12-23): `engine/fightsave.js` (sessionStorage `vector.fightSave`). Anything a fight needs must live in `combat.state` as plain data, not on the Combat object.
+- Checks the game rolls by itself in a fight use `engine/autocheck.js`. Every roll that isn't damage is a check (Lucky 7's, Luck Snowball).
+- `net/outbox.js` resends messages and cards a phone missed; the GM's open checks are saved per room (`vector.checks.CODE`).
+- Script chips: change a chapter's text through `setText` in gmstory.js (it calls `moveSentMarks`, so each ✓ stays with its chip).
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").
 - `public/js/net/room.js`: `HostRoom` (GM: authoritative, sends ~30 Hz `sync` snapshots + events)

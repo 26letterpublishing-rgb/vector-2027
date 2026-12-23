@@ -353,7 +353,7 @@ export function howIntro(setup, rawKid) {
   switch (setup?.meetup) {
     case "debt": return `Your road to this meeting runs through Debt Prison. ${R || "Someone"} from ${O || "a jailbreak crew"} is the one who breaks you out. But how did you end up there? ${{
       adventuresome: "It all started with an injury, and a hospital bill.",
-      oddball: "It all started the day your Vector Score dropped, for no reason anyone would explain.",
+      oddball: "It all started the day your Vector Score jumped, for no reason anyone would explain.",
       popular: "It all started with a friend's sure thing.",
       quiet: "It all started with a loan you never took out.",
     }[kid] || ""}`;
@@ -621,9 +621,9 @@ const HOBBIES = {
   Resilience: "you ran ultra-marathons, just to see if you could finish",
   "Self-Control": "you fasted, meditated and kept routines nobody else could stick to",
   Stealth: "you snuck onto rooftops and into closed buildings just for the view",
-  Teaching: "you coached kids at the rec centre for free",
+  Teaching: "you coached kids at the rec center for free",
   Technology: "you fixed old phones and gave them away",
-  Thievery: "you practised pickpocketing on yourself in the mirror",
+  Thievery: "you practiced pickpocketing on yourself in the mirror",
   Vehicles: "you tuned an old car and raced it out past the city limits",
 };
 function friendsText(a) {
@@ -657,7 +657,7 @@ function youngText(a) {
   const age = firstJobAge(a.age);
   const start = a.age > AGE_MAX ? `At ${age}, after a long life of odd work under borrowed names, you got your first real job` : `At ${age} you got your first real job`;
   const ended = {
-    score: "Then your Vector Score dipped below the company's line, and HR walked you out before lunch.",
+    score: "Then your Vector Score climbed past the company's limit, and HR walked you out before lunch.",
     automation: "Then they brought in a machine that did your job for less than your coffee budget. You trained it yourself.",
     boss: "Then one day you told your boss exactly what you thought of them. It felt great for about four minutes.",
     blame: "Then something went missing, and the blame landed on you. You never found out who really took it.",
@@ -711,15 +711,15 @@ function howText(a, setup) {
         `On ${at(3, 0, 3)} you happened to check your spam folder. Thinking it was a scam email, you almost deleted it. That would've been the smart move, if it had been a scam. It wasn't. Your payment had been "rerouted" by a banking error, and the interest had never stopped. You owed 61,953 Karma, due Friday.`];
     } else if (k === "oddball") {
       const why = { post: "Maybe it was that joke you posted.", neighbour: "Maybe it was your neighbor, the one who reports everyone.", name: `Maybe it was the other ${a.name} across town, the one with the warrants.`, unknown: "You never did find out why." }[a.f1] || "";
-      start = [`On ${at(9, 0, 1)}, your Vector Score dropped 140 points overnight. Nobody could tell you why. ${why}`,
-        `The job offers dried up first. Then your employer "restructured" you out. On ${at(6, 0, 2)} rent came due on an empty account, and the bank charged you 35 Karma for having no money. Then 35 more for being overdrawn. Then 35 more for the letter telling you about it. Every fee pushed your Vector Score lower, and every drop made the next job harder to get. Soon you owed more than you'd earned in your life.`];
+      start = [`On ${at(9, 0, 1)}, your Vector Score climbed 140 points overnight. Nobody could tell you why. ${why}`,
+        `The job offers dried up first. Then your employer "restructured" you out. On ${at(6, 0, 2)} rent came due on an empty account, and the bank charged you 35 Karma for having no money. Then 35 more for being overdrawn. Then 35 more for the letter telling you about it. Every fee pushed your Vector Score higher, and every point made the next job harder to get. Soon you owed more than you'd earned in your life.`];
     } else if (k === "popular") {
       const thing = { investment: "a Karma investment", startup: "a startup", bet: "a \"guaranteed\" bet" }[a.f2] || "a sure thing";
       const friend = a.f1 || "A friend";
       start = [`On ${at(8, 0, 1)}, ${friend} showed up with a sure thing: ${thing} that couldn't lose. You believed in it so much that you got six friends in too, and co-signed the loans to make it happen. That's what friends do.`,
         `On ${at(6, 0, 2)}, the app went dark. So did ${friend}'s number. The loans were in your name, all of them, and the people you'd brought in stopped answering your calls. You'd never been alone before. You were about to find out how expensive it was.`];
     } else {
-      const found = { declined: "your card was declined at the store, with a line of people behind you", collector: "a collector knocked on your door and said your name like it was a debt", score: "your Vector Score crashed overnight and your landlord asked if everything was all right", spam: "you found the notice in your spam folder" }[a.f1] || "the notice finally reached you";
+      const found = { declined: "your card was declined at the store, with a line of people behind you", collector: "a collector knocked on your door and said your name like it was a debt", score: "your Vector Score shot up overnight and your landlord asked if everything was all right", spam: "you found the notice in your spam folder" }[a.f1] || "the notice finally reached you";
       start = [`You never took out a loan. On ${at(7, 0, 1)}, the bank's system decided you had: 30,000 Karma, flagged "unauthorized," with a 100 Karma charge for every day it stayed unpaid. The notices went to an address you'd left years ago.`,
         `You found out on ${at(3, 0, 2)}, when ${found}. By then the balance read −60,762 Karma. The woman at the branch was very sympathetic. She was also paid on commission, and there's no commission on helping someone with negative income.`];
     }
@@ -818,7 +818,7 @@ const VARIANTS = [
   ["You told yourself you'd call once things settled down. They never did.", "You meant to call once things settled down. They never did.", "You told yourself you'd call soon. You never did."],
   ["a caseworker with a tablet and a tired smile took you away. You never went back.", "a caseworker with a clipboard and a tired voice took you away. You never went back.", "a tired caseworker drove you away. You never saw that place again."],
   ["At first you called every Sunday. Then every other one. Then you just didn't.", "At first you called every week. Then every month. Then you just didn't.", "At first you called on Sundays. Then on birthdays. Then not at all."],
-  ["Neither of you took it back, and neither of you called first.", "Neither of you apologised, and neither of you called first.", "Neither of you took it back, and the silence stuck."],
+  ["Neither of you took it back, and neither of you called first.", "Neither of you apologized, and neither of you called first.", "Neither of you took it back, and the silence stuck."],
   ["and it stuck.", "and it never wore off.", "and it followed you everywhere."],
   ["HR walked you out before lunch.", "security walked you out before lunch.", "HR had your desk cleared by noon."],
   ["You trained it yourself.", "You had to train it yourself.", "They made you teach it everything first."],
@@ -870,7 +870,7 @@ const VARIANTS = [
   ["You were a winter baby, born in the middle of a blackout.", "You were a winter baby, born during the worst cold snap in years.", "You were a winter baby, born the night the heating failed."],
   ["You were a spring baby, born the week the rain finally stopped.", "You were a spring baby, born on the first warm day of the year.", "You were a spring baby, born in the middle of a thunderstorm."],
   ["You were a summer baby, born in a heatwave that broke three city records.", "You were a summer baby, born the day the city's air conditioning gave out.", "You were a summer baby, born in a heatwave nobody could sleep through."],
-  ["You were an autumn baby, born the same week the rent went up.", "You were an autumn baby, born while the leaves were coming down.", "You were an autumn baby, born on a grey, rainy morning."],
+  ["You were an autumn baby, born the same week the rent went up.", "You were an autumn baby, born while the leaves were coming down.", "You were an autumn baby, born on a gray, rainy morning."],
   ["It started as a joke on your first day", "It began as a joke on your very first shift", "Someone called you that as a joke on day one"],
   ["Your supervisor said it once over the radio", "Your supervisor called you that once over the radio", "Your boss used it once on the intercom"],
   ["A coworker yelled it across the floor in your first week", "A coworker shouted it across the room in your first week", "Someone yelled it across the floor during your first week"],
@@ -881,7 +881,7 @@ const VARIANTS = [
   ["you ran the city at night, the same loop, until your head was quiet", "you ran through the city at night until your head went quiet", "you ran the same loop every night until the noise in your head stopped"],
   ["you sat in cafés and people-watched, guessing their stories", "you people-watched from café windows, guessing everyone's stories", "you sat on benches watching strangers, working out their lives"],
   ["you lifted at a rusty basement gym that charged by the week", "you lifted weights in a basement gym that smelled of rust", "you lifted at a cheap basement gym with half the lights out"],
-  ["you collected old locks and handcuffs and timed yourself getting out", "you collected old locks and cuffs, and timed your escapes", "you practised getting out of cuffs and locks against a stopwatch"],
+  ["you collected old locks and handcuffs and timed yourself getting out", "you collected old locks and cuffs, and timed your escapes", "you practiced getting out of cuffs and locks against a stopwatch"],
   ["you meditated on the roof, ignoring the drones", "you meditated on the rooftop while the drones buzzed past", "you sat on the roof and breathed, ignoring the drones"],
   ["you built rigs out of junk and wrote code until sunrise", "you built computers from scrap and coded until dawn", "you wrote code on junk machines until the sun came up"],
   ["you painted, sketched and wrote, anything to make something that was yours", "you painted and wrote, anything to make something of your own", "you drew and wrote and painted, anything that was just yours"],
@@ -908,9 +908,9 @@ const VARIANTS = [
   ["you ran ultra-marathons, just to see if you could finish", "you ran ultra-marathons just to prove you could finish", "you ran races far longer than anyone should, just to finish"],
   ["you fasted, meditated and kept routines nobody else could stick to", "you fasted and meditated, and kept routines nobody else could manage", "you kept strict routines of fasting and meditation that nobody else could last a week on"],
   ["you snuck onto rooftops and into closed buildings just for the view", "you snuck into closed buildings and up onto rooftops for the view", "you climbed onto rooftops you had no business being on, just for the view"],
-  ["you coached kids at the rec centre for free", "you coached kids at the rec centre without pay", "you taught kids at the community centre for free"],
+  ["you coached kids at the rec center for free", "you coached kids at the rec center without pay", "you taught kids at the community center for free"],
   ["you fixed old phones and gave them away", "you repaired broken phones and handed them out", "you fixed up old phones and gave them to people who needed them"],
-  ["you practised pickpocketing on yourself in the mirror", "you practised picking pockets on yourself in the mirror", "you practised lifting wallets in front of a mirror"],
+  ["you practiced pickpocketing on yourself in the mirror", "you practiced picking pockets on yourself in the mirror", "you practiced lifting wallets in front of a mirror"],
   ["you tuned an old car and raced it out past the city limits", "you tuned up an old car and raced it beyond the city limits", "you souped up an old car and raced it on the empty roads outside town"],
 ];
 // Pick for phrase i: 0 (the original), 1 or 2, from the seed

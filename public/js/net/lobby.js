@@ -1311,7 +1311,7 @@ export class LobbyHost {
       const skill = String(message.skill || "");
       if (!c || !ALL_SKILLS.includes(skill) || !(c.skills?.[skill] > 0)) return;
       const attr = skillFamily(skill);
-      if (!c.attributes[attr]?.visible) return this.send({ type: "error", text: `${skill} rolls with an Attribute you haven't found yet. Ask the GM for this check.` }, playerId);
+      if (!c.attributes[attr]?.visible) return this.send({ type: "error", text: `You can't roll ${skill} on your own. Ask the GM for this check.` }, playerId);
       // A new self-check replaces one still waiting (its window may have been closed).
       this.checks = (this.checks || []).filter((k) => !(k.self && k.playerId === playerId && k.status === "waiting"));
       return this.sendCheck(playerId, { attr, skill, text: String(message.text || "Self-check").slice(0, 120), self: true });

@@ -103,7 +103,7 @@ export const ALL_CLASS_NAMES = [...new Set([...OLD_CLASSES, ...CLASSES])];
 // One-line themes from the same handoff, shown when choosing a Class.
 export const CLASS_TEXT = {
   "Drone Shepherd": "Tends a flock of small drones.",
-  Ghostwalker: "Sees the world through Ghost Eyes: grey irises with a pale blue glow. Leaves no trace behind.",
+  Ghostwalker: "Sees the world through Ghost Eyes: gray irises with a pale blue glow. Leaves no trace behind.",
   "Signal Hunter": "Watches people, places and the Network, and connects what they find.",
   "Cyborg Ninja": "Part machine, all blade: speed, steel and strikes nobody sees coming.",
   "Chaos Engineer": "Answers a culture of prediction with deliberate unpredictability.",

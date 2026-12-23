@@ -88,7 +88,7 @@ test("a campaign's Cart Mart only sells weapons in stock", () => {
   const stock = stockIds(freshStock());
   const no = placeOrder(c, [{ id: "bearkiller", qty: 1 }], 0, () => "x", { stock });
   assert.equal(no.ok, false);
-  assert.match(no.error, /doesn't sell the Bearkiller yet/);
+  assert.match(no.error, /doesn't sell the Bearkiller\./);
   assert.equal(c.karma, 10000);
   assert.equal(placeOrder(c, [{ id: "m2911", qty: 1 }, { id: "ammo-pst", qty: 1 }], 0, () => "y", { stock }).ok, true);
   // Explore Features (no stock): everything.

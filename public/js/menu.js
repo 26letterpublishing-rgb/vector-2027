@@ -1033,7 +1033,12 @@ function bind() {
 
   // GM tabs (Encounter, NPCs, Prompt & Give).
   if (ui.screen === "gm" && ui.inSetup) bindSetup(root, ui, { render });
-  else if (ui.screen === "gm" && ui.host?.status !== "replaced" && ui.host?.status !== "closed") bindGmTools(root, ui, { render, startEncounter });
+  else if (ui.screen === "gm" && ui.host?.status !== "replaced" && ui.host?.status !== "closed") {
+    bindGmTools(root, ui, { render, startEncounter });
+    // Small screens: the tab you're on is always in sight.
+    const nav = root.querySelector(".gm-tabs"), on = nav?.querySelector(".gm-tab.on");
+    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2;
+  }
 
   // GM roster tools.
   root.querySelectorAll("[data-sheet]").forEach((b) => b.addEventListener("click", () => { ui.open[b.dataset.sheet] = !ui.open[b.dataset.sheet]; render(); }));
