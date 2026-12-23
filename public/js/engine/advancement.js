@@ -13,7 +13,7 @@
 // Learning a Skill whose family Attribute is hidden reveals that Attribute
 // at Rating 1 ("reveal ... when the character acquires a Skill governed by it").
 import { ALL_SKILLS, ATTRIBUTES, attributeKeys } from "./config.js";
-import { attributeRating, skillLevel } from "./rules.js";
+import { attributeRating, exertionMax, growExertion, skillLevel } from "./rules.js";
 import { ratingForDice } from "./dice.js";
 import { skillFamily } from "./creation.js";
 
@@ -127,6 +127,7 @@ export function buy(character, purchase) {
   if (cost == null) return { ok: false, error: "That can't be bought right now." };
   const growing = purchase.type === "die-up" ? character.attributes[purchase.attr].dice[purchase.index] + 2 : 0;
   if (isBigDie(growing) && !bigDiceLeft(character, purchase.attr, growing)) return { ok: false, error: bigDiceFull(growing) };
+  const exertion = exertionMax(character);
   const xp = character.xp || 0;
   if (xp < cost) return { ok: false, error: `Needs ${cost} XP (you have ${xp}).` };
   character.xp = xp - cost;
@@ -141,6 +142,7 @@ export function buy(character, purchase) {
       character.attributes[family].visible = true;
       revealed = family;
     }
+    growExertion(character, exertion); // Self-Control can reveal Willpower
     return { ok: true, cost, revealed, text: `${purchase.skill} ${from} → ${from + 1}` };
   }
   const a = character.attributes[purchase.attr];
@@ -148,5 +150,6 @@ export function buy(character, purchase) {
   if (purchase.type === "die-add") a.dice = [...a.dice, 4];
   else a.dice = a.dice.map((d, i) => (i === purchase.index ? d + 2 : d));
   a.dice.sort((x, y) => y - x);
+  growExertion(character, exertion);
   return { ok: true, cost, text: `${purchase.attr} ${before} → ${ratingForDice(a.dice)}` };
 }

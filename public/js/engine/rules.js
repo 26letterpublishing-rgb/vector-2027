@@ -87,6 +87,15 @@ export function exertionMax(character) {
   return CONFIG.exertion.base + Math.floor(ratingForDice(wil.dice) / CONFIG.exertion.perWillpower) + energy + lungsExertion(character);
 }
 
+// New Exertion is there to use straight away (Jason, 2026-12-23): call it after something raised the maximum, with
+// what exertionMax was before. Points already spent stay spent.
+export function growExertion(character, before) {
+  const max = exertionMax(character);
+  if (!character.exertion || max <= before) return;
+  character.exertion.current = Math.min(max, (character.exertion.current || 0) + max - before);
+  character.exertion.max = max;
+}
+
 // Seconds for the Decision meter to fill from 0% to 100%.
 export function decisionFillSeconds(character) {
   const { scale, offset, power, minimumSeconds = 0 } = CONFIG.decisionFill;

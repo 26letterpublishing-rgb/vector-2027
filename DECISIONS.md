@@ -7975,3 +7975,8 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - What an Ability needs is unchanged: Joker still needs Gambling 6 or Null 12, Vector waits for Milestone 10. One
   exception: Unpredictable opens at Reaction 8 or a 60% score.
 - Not Pointless Errand: it raises the score, so it would feed itself.
+
+## New Exertion shows at once (Jason, 2026-12-23: "Yes, fix it")
+- Buying Willpower raises the maximum on the sheet straight away, and the new point comes filled (it used to wait for the
+  next fight or rest). Points already spent stay spent. Same rule as Energy and Synthetic Lungs (`growExertion`, rules.js).
+- Maximum Exertion is still WIL ÷ 2, rounded down: four d12s (Rating 20) give 10.
