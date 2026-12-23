@@ -455,7 +455,11 @@ function armCrying() {
 const statsInView = () => showing() && document.body.classList.contains("stats-view") && !$("cabinet").classList.contains("open") && !document.querySelector(`${POPUPS}, .practice-layer`) && !app.cardOpen;
 function playWeb() {
   const demo = explore();
-  if (demo) { app.statsPreview = me(); app.showStats(); }
+  if (demo) { // Explore's untrained fighters have nothing to drag: a copy with some dice stands in
+    const c = me(), low = Object.values(c.attributes).every((a) => a.dice.reduce((s, d) => s + d, 0) < 8);
+    app.statsPreview = low ? { ...c, attributes: Object.fromEntries(Object.entries(c.attributes).map(([k, a], i) => [k, k === "NUL" ? a : { ...a, dice: [10, [6, 10, 4, 8][i % 4]], visible: true }])) } : c;
+    app.showStats();
+  }
   const chart = holdChart($("statsZone")), out = bus();
   const back = () => { if (demo) { app.statsPreview = null; app.showStats(); } };
   if (!chart) { back(); return false; }
