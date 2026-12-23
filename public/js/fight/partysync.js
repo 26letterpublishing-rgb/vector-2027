@@ -4,6 +4,7 @@
 import { CONFIG } from "../engine/config.js";
 import { applyGear, undoGear } from "../engine/fightgear.js";
 import { mergeTricks } from "../engine/dicetricks.js";
+import { recordFight, tallyKey } from "../engine/record.js";
 import { mergeMassUses } from "../engine/chaostricks.js";
 import { ENCOUNTER, combat, guest, host, playerViewOf, readRoster, writeRoster } from "../main.js";
 
@@ -25,6 +26,8 @@ export function copyVitals(rc, c) {
   if (c.hp) rc.hp = { ...c.hp }; // HP and Exertion carry over to the next fight
   if (rc.exertion && c.exertion) rc.exertion.current = c.exertion.current;
 }
+// Takedowns, hits and criticals of this fight (safe to call again and again).
+export const syncRecord = (rc, c) => recordFight(rc, combat.state.tally?.[tallyKey(c)], ENCOUNTER.fight || 0);
 let timer = null;
 export function syncVitals({ reset = false } = {}) {
   clearTimeout(timer);
@@ -36,6 +39,7 @@ export function syncVitals({ reset = false } = {}) {
     if (!rc) continue;
     const c = combat.unit(unitId).character;
     copyVitals(rc, c);
+    syncRecord(rc, c);
     if (reset) { if (c.deceased) rc.deceased = true; else delete rc.deceased; } // Reset Combat undoes a death, the GM's too
   }
   if (JSON.stringify(roster) !== before) writeRoster(roster);

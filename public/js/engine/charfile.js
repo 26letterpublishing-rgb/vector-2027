@@ -8,6 +8,7 @@
 import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
+import { cleanRecord } from "./record.js";
 import { CYBERNETICS, GHOST_PENALTY, revealNull, giveGhostwalkerEyes } from "./cybernetics.js";
 import { cleanBackstory } from "./backstory.js";
 import { raceName, splitBrutal, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
@@ -114,6 +115,8 @@ export function cleanCharacter(raw) {
     created: typeof raw.created === "string" && !Number.isNaN(Date.parse(raw.created)) ? raw.created : new Date().toISOString(),
   };
   if (raw.xpSpent) c.xpSpent = int(raw.xpSpent, 0, 1e9, 0);
+  const record = cleanRecord(raw.record); // engine/record.js
+  if (record) c.record = record;
   if (Array.isArray(raw.attrAwards)) c.attrAwards = [6, 8].filter((n) => raw.attrAwards.includes(n)); // had the 6 / 8 Attribute XP (engine/attrawards.js)
   // D8/D10 upgrades left from the last Milestone XP (engine/advancement.js)
   if (raw.bigDice && typeof raw.bigDice === "object") {

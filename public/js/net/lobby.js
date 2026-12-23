@@ -95,6 +95,7 @@ export const REQUEST_ACTIONS = {
   },
 };
 import { runFetch, listNames } from "../engine/couriertricks.js"; // Drone Shepherd: Fetch
+import { addRecord } from "../engine/record.js";
 import { topDamageKey, cleanTopDamage } from "../engine/topdamage.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionRise, upgradeNetwork, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
@@ -1865,6 +1866,7 @@ export class LobbyHost {
       return;
     }
     if (entry.self) this.toInbox({ kind: "self-check", from: playerId, fromName: character.name, to: "gm", toName: "GM", text: entry.text, check: entry });
+    if (entry.critical === "success") { addRecord(character, "crits"); this.save(); this.broadcast(); }
     // Luck Snowball (Chaos Engineer): a Critical Success gives +1 Reverence.
     if (entry.critical === "success" && luckSnowball(character)) { this.send({ type: "message", text: "🍀 Luck Snowball: +1 Reverence." }, playerId); this.save(); this.broadcast(); }
     // A Keyword check that succeeded: its reward goes to that player only.
@@ -2077,7 +2079,7 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
 }
 
 // The parts of a character only the GM's computer ever changes (playerView).
-const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "net", "network", "ghost", "superiorUsed"];
+const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "net", "network", "ghost", "superiorUsed", "record"];
 // What a player sees when something has to wait for the GM's computer (Jason, 2026-12-15).
 const WAITS = (what) => `${what} goes through as soon as the GM's computer is back.`;
 

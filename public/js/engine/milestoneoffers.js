@@ -22,7 +22,9 @@ export function seeded(seed) {
 }
 
 // A new award waits on the character. seen: the Milestones behind it (Guard Up's balls go down with them).
+import { addRecord } from "./record.js";
 export function addAward(c, entry, rng = Math.random, seen = c.milestonesSeen || 0) {
+  if (entry.superior || entry.personal) addRecord(c, "own"); // their own Milestone: the party's count doesn't have it
   const award = { ...entry, seed: Math.floor(rng() * 4294967295), seen };
   (c.pendingMilestones ||= []).push(award);
   return award;

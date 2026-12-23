@@ -22,6 +22,7 @@ import {
   fightSide,
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
+import { tallyDown, tallyCrit, tallyHit } from "./record.js";
 import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
@@ -797,7 +798,8 @@ export class Combat {
         type: "damage", attackerId: f.sourceId || unit.id, targetId: unit.id, amount, critical: false, before, after: { ...T.hp }, raw: amount, multipliers: [], kind: "fire",
         armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.through } : null,
       });
-      if (applied.defeated) { this.defeat(unit); unit.fire = null; continue; }
+      if (f.sourceId && f.sourceId !== unit.id) tallyHit(this.state, this.unit(f.sourceId)?.character, amount);
+      if (applied.defeated) { this.defeat(unit, f.sourceId); unit.fire = null; continue; }
       f.intensity -= unit.prone ? FIRE_RULES.dropProne : FIRE_RULES.drop;
       if (f.intensity <= 0) {
         unit.fire = null;
@@ -1044,6 +1046,7 @@ export class Combat {
     s.smoke = [];
     s.loose = [];
     s.mines = []; // Black Market weapons: Widowmaker Mines
+    s.tally = {}; // engine/record.js
     s.freeze = null; // Counterattack's time freeze
     this.gearLog = []; // engine/fightgear.js
     for (const unit of s.units) delete unit.left;
@@ -1283,6 +1286,7 @@ export class Combat {
     s.smoke = [];
     s.loose = [];
     s.mines = []; // Black Market weapons: Widowmaker Mines
+    s.tally = {}; // engine/record.js
     s.freeze = null;
     // Cyborg Ninja: Blade Deflect starts at +8, Natural Square Armor is whole again.
     for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); refillExtra(unit.character); }
@@ -3569,6 +3573,7 @@ export class Combat {
   // Luck Snowball: every Critical Success on a check gives +1 Reverence (Jason, 2026-12-23: "Yes, all of them": rockets,
   // grenades, shots at Drones and objects, First Aid, Mark, Call Out... too).
   snowball(unit, critical) {
+    if (critical) tallyCrit(this.state, unit?.character); // the Record's Critical successes
     if (!critical || !unit?.character || !luckSnowball(unit.character)) return;
     this.log(`${unit.character.name}: Luck Snowball, +1 Reverence.`, { kind: "action", unitId: unit.id });
     this.emit({ type: "reverence", unitId: unit.id, left: unit.character.reverence });
@@ -4492,7 +4497,7 @@ export class Combat {
       if ((target.sedatedUntil || 0) > this.state.time) {
         this.log(`${target.character.name} falls asleep!`, { kind: "crit", unitId: target.id });
         target.asleep = true;
-        this.defeat(target);
+        this.defeat(target, attacker.id);
       } else {
         target.sedatedUntil = this.state.time + pf.sedate.seconds;
         this.log(`${target.character.name} is sedated: their Decision meter fills at half speed for ${pf.sedate.seconds}s.`, { kind: "warn", unitId: target.id });
@@ -5019,7 +5024,8 @@ export class Combat {
       // What the armor did (for the damage show).
       armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.through } : null,
     });
-    if (applied.defeated) this.defeat(target);
+    if (A.id !== T.id) tallyHit(this.state, A, damage.applied);
+    if (applied.defeated) this.defeat(target, A.id);
     return { applied, armor, reachedHp: armor.through > 0, dealt: damage.applied };
   }
 
@@ -5459,12 +5465,15 @@ export class Combat {
     return t < REDLINE.boostSeconds ? REDLINE.boost : t < REDLINE.boostSeconds + REDLINE.crashSeconds ? REDLINE.crash : 1;
   }
 
-  defeat(unit) {
+  // by: who did it (their Takedown, engine/record.js).
+  defeat(unit, by = null) {
     if (isDummy(unit)) { refillDummy(unit.character); return; } // the Training Dummy can't go down (fire, sleep...)
     if (this.lazarusRevive(unit)) return;
     if (unit.carrying) this.dropBody(unit, `${unit.character.name} goes down`);
     if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is down`);
     this.dropGrenade(unit);
+    const taker = by && !unit.defeated ? this.unit(by) : null;
+    if (taker && this.isEnemy(taker, unit)) tallyDown(this.state, taker.character);
     unit.defeated = true;
     unit.fire = null; // (or every burn they missed would land at once when they're back up)
     unit.phase = "defeated";

@@ -310,6 +310,7 @@ function checkBurger() {
   if (!armed.burger || burgerOn() || inFight() || !showing() || deathSceneShowing() || slotTaken()) return;
   if (Date.now() - sheetOpenAt < 600) return;
   armed.burger = false;
+  app.showMap?.(); // (the Stats view has no puck)
   hold(burgerPuck($("ring")?.closest(".ring-wrap"), { drop: inFight }).catch((e) => console.warn("hallucination 37", e)));
 }
 // #31: Settings opened, then closed with nothing else up: the fake "delete your character". In a fight it keeps waiting.
@@ -481,8 +482,9 @@ async function playGary() {
   } finally { runCardQueue(); }
 }
 // #83: the black cat, on a bare screen with the map in view. A fight ends it; a GM's check or anything that opens scares him off.
-const catCan = () => showing() && !$("scrim")?.classList.contains("on") && !document.querySelector(POPUPS) && !app.cardOpen && !app.cardQueue?.length && performance.now() > 10000 && findThings().length > 2;
+const catCan = () => showing() && !$("scrim")?.classList.contains("on") && !document.querySelector(POPUPS) && !app.cardOpen && !app.cardQueue?.length && performance.now() > 10000 && (document.body.classList.contains("stats-view") || findThings().length > 2);
 async function playCat() {
+  app.showMap?.();
   const out = bus(), from = Date.now() - 2000;
   await blackCat({ calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, drop: inFight, hush: () => app.gmCallAt > from });
 }
@@ -996,6 +998,7 @@ const H = [
   // #78 (Jason, 2026-12-21; approved on droneraid-preview.html): one drone, 3 minutes later three, 2 minutes later a swarm
   // that carries the player's character off (ui/droneraid.js). One hallucination from the first drone to the last.
   { n: 78, name: "Drones: one, then three, then a swarm that carries their character off (about 5 minutes)", fight: "out", ok: () => Boolean(me()?.sprite) && !dronesHere, run() {
+    app.showMap?.(); // the drones come for the character on the map, not the Stats view
     if (dronesHere) return false; // a second visit and the first would wait for each other
     dronesHere = true;
     const h = hold(droneVisit({ token: myTokenInView, sprite: mySheet, drop: inFight, clear: () => !slotTaken(h) })

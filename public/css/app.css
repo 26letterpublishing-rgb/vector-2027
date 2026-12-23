@@ -297,6 +297,22 @@ body.reduced .aim-arrow, body.reduced .map-zone.aiming .map { animation: none; }
 .banner.draw { border-color: var(--amber); color: var(--amber); box-shadow: 0 0 24px rgba(245, 167, 66, .3); }
 .banner.npc { border-color: var(--magenta); color: #ffc2e3; box-shadow: 0 0 24px rgba(255, 63, 164, .3); }
 
+/* ---------- the Stats view (a player's home screen) ---------- */
+body.stats-view .rings, body.stats-view .map-zone, body.stats-view .telemetry { display: none; }
+.stats-zone { width: 100%; max-width: 460px; margin: 8px auto 12px; padding: 0 12px; }
+.stat-chart svg { display: block; width: 100%; height: auto; }
+.stat-chart text { font-family: var(--mono); }
+.stat-legend { display: flex; justify-content: center; gap: 18px; margin: 2px 0 10px; font-size: 11px; color: var(--muted); }
+.stat-legend i { display: inline-block; width: 18px; margin-right: 6px; border-top: 3px solid var(--green); vertical-align: middle; }
+.stat-legend i.s { border-top: 3px dashed var(--amber); }
+.stat-head { margin: 8px 0 5px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.stat-tiles.now { grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); }
+.stat-tiles div { min-width: 0; padding: 6px 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); text-align: center; }
+.stat-tiles b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 15px; color: var(--green-3); }
+.stat-tiles b.blue { color: #45b8ff; } .stat-tiles b.pink { color: #ff6f8f; } .stat-tiles.rec b { color: #ffd98a; }
+.stat-tiles small { display: block; font-size: 9.5px; line-height: 1.25; color: var(--muted); }
+
 /* ---------- telemetry (real background data) ---------- */
 .telemetry {
   margin: 2px 12px 6px; height: 14px; overflow: hidden; white-space: nowrap;
@@ -1514,7 +1530,7 @@ body.reduced .telemetry { display: none; }
 .practice-warn { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 207, 66, .55); background: rgba(70, 54, 10, .55); color: #ffcf42; font-weight: 700; font-size: .9em; }
 /* Practice (Jason, 2026-12-15): no sheet tabs while practising. */
 body.practice .cabinet { display: none !important; }
-#homeName, #practiceOpen, body.practice .pills .pill { white-space: nowrap; }
+#homeName, #practiceOpen, #statsOpen, body.practice .pills .pill { white-space: nowrap; }
 /* Pinch-zoom off (Jason, 2026-12-15: it crashed iPhones): one finger scrolls, two fingers open the magnifier. */
 html { touch-action: pan-x pan-y; }
 /* No pull-down-to-reload (Jason, 2026-12-15: "dragging down activates a reload of the app"). */

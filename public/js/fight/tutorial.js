@@ -69,7 +69,7 @@ function steps(replay) {
     { id: "to-equipment", target: tab("equipment"), text: "Next, tap Equipment.", go: "tap" },
     { id: "equipment", target: tab("equipment"), text: "Buy new gear here.\nTap the tab you're on to close this panel.", go: "tap", spot: panel },
     // "the decision puck", with the colour circle the player picked in creation (Jason, 2026-12-02)
-    { id: "puck", target: () => document.querySelector(".ring-wrap"), text: "This is the Turn Puck. In a fight, your color fills it. When it reaches the edge, it's your turn.", go: "next", color: true },
+    { id: "puck", target: () => { app.showMap?.(); return document.querySelector(".ring-wrap"); }, text: "This is the Turn Puck. In a fight, your color fills it. When it reaches the edge, it's your turn.", go: "next", color: true },
     { id: "settings", target: () => $("settingsBtn"), text: "Preferences and settings live here.", go: "next" },
     { id: "inbox", target: () => $("inboxBtn"), text: "Your inbox. Reread any tutorial or send a message here.", go: "next" },
   );

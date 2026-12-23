@@ -10,7 +10,7 @@
 //
 //   tier 0  INT hidden, 1, 2  values, prices, plain-language effects
 //   tier 1  INT 3             action times, what drives each phase, each Skill's Attribute
-//   tier 2  INT 4             To-Hit/Damage/Reach, Move Speed and Exertion with their formulas, Skill colours
+//   tier 2  INT 4             To-Hit/Damage/Reach, Move Speed and Exertion with their formulas, Skill colours, the Stats view
 //   tier 3  INT 5             Decision speed, Command Window, "one more point →", Skill deals, what each action's numbers mean
 //   tier 4  INT 6             HP, Threshold (and what growing it does), the Core penalty, how armor works
 //   tier 5  INT 7             the timing engine: 235-point phase math, damage-multiplier formula, the Decision curve, the exact
@@ -29,7 +29,7 @@ import { attributeRating } from "./rules.js";
 
 export const INSIGHT_LEVELS = [
   { tier: 1, int: 3, name: "Connections", text: "You can now see how long each action takes, which Attribute and Skill drive each part of it, and which Attribute each Skill belongs to." },
-  { tier: 2, int: 4, name: "Formulas", text: "You can now see your To-Hit, Damage and Reach, how your Move Speed and Exertion are worked out, and every Skill in its Attribute's colour." },
+  { tier: 2, int: 4, name: "Formulas", text: "You can now see your To-Hit, Damage and Reach, how your Move Speed and Exertion are worked out, and every Skill in its Attribute's color. Your home screen has a new Stats view, too." },
   { tier: 3, int: 5, name: "Foresight", text: "You can now see your Decision speed and Command Window, what one more point would do, how good a deal each Skill price is, and what each action's numbers mean." },
   { tier: 4, int: 6, name: "Anatomy", text: "You can now see how your body holds up: how your Threshold is worked out and what would raise it, what lost Core marks cost you, and how armor takes a hit." },
   { tier: 5, int: 7, name: "The timing engine", text: "You can now see the point math behind every Preparation, Execution and Recovery, and the exact formulas behind your damage multiplier, your Decision speed and every Skill price." },

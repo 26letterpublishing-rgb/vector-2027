@@ -8021,3 +8021,13 @@ Jason: "each header has a small triangle to the left of the titles. Clicking it 
 - **Also fixed (not on the first list):** looted, disarmed and grabbed weapons and thrown grenades now change the party's own
   record during the fight; a player who joins in the middle keeps their results; a Concussion Grenade whose thrower had left
   crashed the fight; a grapple could finish on someone who had teleported away.
+
+## The Stats view (Jason, 2026-12-23)
+Approved on `03 Other Resources/Stats Spider Chart Preview.html` ("I like all of this"). Between fights only.
+- At INT 4 (the Insight that brings Skill colors) a "stats" pill appears right of "practice", and the Stats view is the home screen's new default. It replaces the Turn Puck and the map; the messages (XP, Milestones) stay below. The pill switches back; a fight always has the map.
+- One chart, two shapes. Attributes: the rim is Rating 16. Skills: the rim is all of that Attribute's Skills at level 6. Both can go past the rim.
+- "Firearms is PER and Melee is STR" on the chart. Their XP prices stay with DEX ("XP prices are accurate").
+- Hidden Attributes show only "?". Null gets a corner once it's unlocked; the Skill shape skips it.
+- Right now: Stability, Core, Exertion, Reverence (once unlocked). Record: Milestones, XP spent ("total milestones and total xp spent need to be somewhere"), Takedowns, Biggest hit, Critical successes, Deaths cheated.
+- My picks, not yet approved*: Takedowns count enemies only (sleep darts too); Biggest hit leaves out hits on yourself; Critical successes are the ones Luck Snowball counts, in fights and on the GM's checks; Reset Combat takes the fight's numbers back; Milestones = the party's plus the character's own (own ones count from today); INT 4's Insight card has one more sentence about it; the tour, the cheeseburger puck, the drones and the black cat bring the map back, because they need it.
+- The Network thinks a high Vector Score is bad; players want a high one (Jason, 2026-12-23).

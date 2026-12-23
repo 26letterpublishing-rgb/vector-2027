@@ -89,7 +89,7 @@ import { renderSheet, sheetUnit } from "./fight/sheet.js";
 import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment, itemUsed, killAgentAlarm } from "./fight/equipment.js";
 import { syncAnimTab } from "./fight/animtab.js";
 import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useitem.js";
-import { copyVitals, fightHp, partyEvent, rosterFor, sameCharacter, syncVitals } from "./fight/partysync.js"; // the party roster during a fight
+import { copyVitals, fightHp, partyEvent, rosterFor, sameCharacter, syncRecord, syncVitals } from "./fight/partysync.js"; // the party roster during a fight
 import { packFight, readFight, restoreFight } from "./engine/fightsave.js"; // a refresh of the GM's page keeps the fight
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
@@ -102,6 +102,8 @@ import { playPathetic } from "./ui/pathetic.js"; // Ghost Eyes #25 on the damage
 import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, droneAimText, isDroneHexPick, DRONE_ACTION_NAMES } from "./fight/drones.js"; // Drone Shepherd (fight/drones.js)
 import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
 import { topDamageKey, withHit } from "./engine/topdamage.js";
+import { hasStatsView } from "./engine/statsview.js";
+import { drawStats, clearStats } from "./ui/statsview.js";
 import { syncDeathSaves, deathEvent } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
 import { checkAttributeAwards, checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 keepAwake(); // the screen stays on, everywhere in Vector
@@ -462,6 +464,7 @@ function returnToLobby() {
       const c = combat.unit(unitId)?.character;
       if (!c || !rosterFor(roster, unitId)) continue; // (a new character made mid-fight keeps its own sheet)
       copyVitals(roster[playerId], c);
+      syncRecord(roster[playerId], c); // Takedowns, Biggest hit, Critical successes
       returnRevGlitch(c, roster[playerId]); // #68 used in the fight: not armed in the room any more
       // Attributes unlocked by a roll in the fight stay unlocked (Jason, 2026-12-02).
       for (const [k, a] of Object.entries(c.attributes || {})) {
@@ -2467,7 +2470,7 @@ segmented("diceColors", (v) => setDiceColors(v === "1"));
   pick.value = colorblindMode();
   const dots = () => { $("cbDots").innerHTML = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"].map((k) => `<i style="--c:${ATTRIBUTE_COLORS[k]}"></i>`).join(""); };
   dots();
-  pick.addEventListener("change", () => { setColorblind(pick.value); dots(); if ($("cabinet").classList.contains("open")) renderSheet(); });
+  pick.addEventListener("change", () => { setColorblind(pick.value); dots(); statsPill(); if ($("cabinet").classList.contains("open")) renderSheet(); });
 }
 $("autoRoll").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (autoRollOn() ? "1" : "0")));
 segmented("autoRoll", (v) => { setAutoRoll(v === "1"); app.autoRolledKey = null; });
@@ -3246,7 +3249,7 @@ function showPartyAtHome() {
   combat.state = { ...home.state, log: combat.state.log };
   guest.seat = me.id;
   afterRemoteState();
-  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.karma, c.items, c.orders, c.worn, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice]), (c.pendingMilestones || []).map((m) => m.n), (c.abilities || []).length]));
+  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.karma, c.items, c.orders, c.worn, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice]), (c.pendingMilestones || []).map((m) => m.n), (c.abilities || []).length, c.insightUnlocked, c.record, c.hp, c.exertion, c.deathSaves, c.milestonesSeen, c.xpSpent]));
   app.sig = "";
   if ($("cabinet").classList.contains("open")) renderSheet();
   hideJoinOverlay();
@@ -3266,6 +3269,7 @@ function practicePill() {
   let pill = document.getElementById("practiceOpen");
   let name = document.getElementById("homeName");
   if (roomCode) $("exitSetting").classList.toggle("hidden", atHome()); // between fights there is none to leave
+  statsPill();
   if (!atHome()) { pill?.remove(); name?.remove(); return; }
   if (!name) {
     name = document.createElement("span");
@@ -3282,7 +3286,32 @@ function practicePill() {
   pill.textContent = "🎯 practice";
   pill.addEventListener("click", openPractice);
   $("viewGm").parentElement.appendChild(pill);
+  statsPill();
 }
+// The Stats view (Jason, 2026-12-23): INT 4's Insight gives the home screen a chart of their Attributes and Skills instead of
+// the Turn Puck and the map. The pill beside Practice switches between them; a fight always has the map.
+function statsPill() {
+  const me = atHome() ? lobbyClient.character : null, open = hasStatsView(me);
+  let pill = document.getElementById("statsOpen");
+  if (!open) pill?.remove();
+  else if (!pill && document.getElementById("practiceOpen")) {
+    pill = document.createElement("button");
+    pill.className = "pill practice-leave";
+    pill.id = "statsOpen";
+    pill.type = "button";
+    pill.textContent = "📊 stats";
+    pill.addEventListener("click", () => { app.statsOff = !app.statsOff; statsPill(); });
+    $("viewGm").parentElement.appendChild(pill);
+  }
+  const on = open && !app.statsOff, zone = $("statsZone");
+  pill?.classList.toggle("on", on);
+  pill?.setAttribute("aria-pressed", String(on));
+  document.body.classList.toggle("stats-view", on);
+  zone.classList.toggle("hidden", !on);
+  if (on) drawStats(zone, me, { calm: document.body.classList.contains("reduced") }); else clearStats(zone);
+}
+// For what needs the puck or the map on screen: the tour, some hallucinations.
+app.showMap = () => { if (document.body.classList.contains("stats-view")) { app.statsOff = true; statsPill(); } };
 function homeHTML() {
   const me = lobbyClient.character;
   const others = Object.values(lobbyClient.characters).filter((c) => c.id !== me.id);
