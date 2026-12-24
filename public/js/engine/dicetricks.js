@@ -18,7 +18,7 @@
 // a new session starts them over). Second Guess is per fight (unit.used, like engine/fightabilities.js).
 import { ownsAbility, luckSnowball } from "./abilities.js";
 import { addRecord } from "./record.js";
-import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
+import { spendReverence as spendRev, lastAuto } from "./revglitch.js"; // #68 the Reverence glitch
 import { checkVerdict } from "./dice.js";
 import { fameOn } from "./poolballs.js";
 import { applyKeywordEffects } from "./story.js";
@@ -120,7 +120,7 @@ export function hostCheckTricks(c, entry, msg, total, session = null) {
     const flipped = invertTotal(total, entry.dc, fameOn(c));
     if (flipped != null && canInvert(c, session)) {
       markTrick(c, INVERTED_OUTCOME, session);
-      const spent = spendRev(c, INVERT_COST);
+      const spent = spendRev(c, INVERT_COST, session);
       if (spent.glitch) glitch = spent;
       total = flipped;
       notes.push("Inverted Outcome");
@@ -251,7 +251,7 @@ export function answerInvert(combat, unitId, accept) {
   if (accept) {
     if (!canInvert(c, s)) return { ok: false, error: "1 Reverence needed." };
     markTrick(c, INVERTED_OUTCOME, s);
-    const spent = spendRev(c, INVERT_COST);
+    const spent = spendRev(c, INVERT_COST, s);
     combat.emit({ type: "reverence", unitId, left: c.reverence, ...(spent.glitch ? { glitch: true, before: spent.before } : {}) });
     const wasHit = p.outcome.critical;
     p.outcome = wasHit
@@ -299,13 +299,13 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
   const flipped = invertTotal(entry.total, entry.dc, entry.critical === "success");
   if (flipped == null) return error("That roll isn't a critical.");
   markTrick(c, INVERTED_OUTCOME, session);
-  const spent = spendRev(c, INVERT_COST);
+  const spent = spendRev(c, INVERT_COST, session);
   if (spent.glitch) h.send({ type: "rev-glitch", before: spent.before, after: spent.after }, pid);
   Object.assign(entry, { total: flipped, ...checkVerdict(flipped, entry.dc), inverted: c.name });
   entry.text = `${entry.text ? `${entry.text} ` : ""}(Inverted Outcome: ${c.name})`;
   // Luck Snowball counts a critical success someone else turned your check into (Jason, 2026-12-23).
   const owner = h.characters?.[entry.playerId];
-  if (entry.critical === "success" && owner) { addRecord(owner, "crits"); if (luckSnowball(owner)) h.send({ type: "message", text: "🍀 Luck Snowball: +1 Reverence." }, entry.playerId); }
+  if (entry.critical === "success" && owner) { addRecord(owner, "crits"); if (luckSnowball(owner, session)) h.send({ type: "message", text: `🍀 Luck Snowball: +1 Reverence.${lastAuto(owner, session)}` }, entry.playerId); }
   const word = entry.critical === "success" ? "Critical Success" : "Critical Failure";
   const title = `${entry.attr}${entry.skill ? ` + ${entry.skill}` : ""}`;
   // A Keyword check that now succeeds earns its reward (one already given stays given)*.

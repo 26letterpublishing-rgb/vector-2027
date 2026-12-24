@@ -4,6 +4,7 @@
 import { CONFIG } from "../engine/config.js";
 import { applyGear, undoGear } from "../engine/fightgear.js";
 import { mergeTricks } from "../engine/dicetricks.js";
+import { mergeAuto } from "../engine/revglitch.js";
 import { recordFight, tallyKey } from "../engine/record.js";
 import { mergeMassUses } from "../engine/chaostricks.js";
 import { markDeath } from "../engine/graves.js";
@@ -24,6 +25,7 @@ export function copyVitals(rc, c) {
   if (c.reverenceUnlocked) { rc.reverence = c.reverence || 0; rc.reverenceUnlocked = true; }
   if (c.practiceRollSpent) rc.practiceRollSpent = true; // Practice Roll used this session
   if (c.diceTricks) rc.diceTricks = mergeTricks(rc.diceTricks, c.diceTricks); // Dice tricks used this session
+  if (c.revAuto) rc.revAuto = mergeAuto(rc.revAuto, c.revAuto); // automatic Reverence this session
   if (c.criticalMassUses) rc.criticalMassUses = mergeMassUses(rc.criticalMassUses, c.criticalMassUses); // Critical Mass: uses this session
   if (c.hp) rc.hp = { ...c.hp }; // HP and Exertion carry over to the next fight
   if (rc.exertion && c.exertion) rc.exertion.current = c.exertion.current;
@@ -48,7 +50,7 @@ export function syncVitals({ reset = false } = {}) {
     if (reset) {
       rc.reverence = c.reverence || 0;
       if (!c.reverenceUnlocked) delete rc.reverenceUnlocked;
-      for (const k of ["practiceRollSpent", "diceTricks", "criticalMassUses"]) if (c[k]) rc[k] = JSON.parse(JSON.stringify(c[k])); else delete rc[k];
+      for (const k of ["practiceRollSpent", "diceTricks", "criticalMassUses", "revAuto"]) if (c[k]) rc[k] = JSON.parse(JSON.stringify(c[k])); else delete rc[k];
     }
     if (reset) { if (c.deceased) rc.deceased = true; else { delete rc.deceased; delete rc.diedHow; delete rc.diedOn; } } // Reset Combat undoes a death, the GM's too
   }

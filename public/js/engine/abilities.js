@@ -11,6 +11,7 @@ import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
 import { BALL_2, BALL_3, BALL_4, BALL_5, BALL_7, BALL_9, BALL_10, BALL_11, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16, CUE, POOL, isPoolBall, partyMastery, poolBallsOut } from "./poolballs.js";
 import { SIX, SIX_BALL } from "./sixball.js";
 import { EIGHT, MAGIC_8, eightOn, eightRoll, revCost, revGain } from "./magic8.js";
+import { autoReverence } from "./revglitch.js";
 import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
 import { REAL_CLASS_ABILITIES, GHOST_EYES, CLASS_BONUS, GHOST_HIGH_BALLS } from "./classabilities.js";
@@ -715,21 +716,15 @@ export function checkBonus(character, results = [], { inFight = false, sevens = 
   if (!inFight && ownsAbility(character, "ce:agent-of-chaos")) bonus += Math.min(8, Math.floor((Number(character?.network?.vectorScore) || 0) / 20));
   return bonus;
 }
-// Luck Snowball (Chaos Engineer): every Critical Success gives +1 Reverence (capped like any Reverence). Returns true if it did.
-export const REVERENCE_CAP = 10;
-export function luckSnowball(character) {
+// Luck Snowball (Chaos Engineer): every Critical Success gives +1 Reverence (up to 10 held, and 10 automatic a session:
+// engine/revglitch.js). Returns true if it did.
+export function luckSnowball(character, session = null) {
   if (!ownsAbility(character, "ce:luck-snowball") || character.team === "npc") return false;
-  const before = character.reverence || 0;
-  character.reverence = Math.min(REVERENCE_CAP, before + revGain(character, 1));
-  character.reverenceUnlocked = true;
-  return character.reverence > before;
+  return autoReverence(character, revGain(character, 1), session) > 0;
 }
 // Coin Flip (Jason, 2026-12-13): winning the toss gives +1 Reverence too (*Coin Flip II's flips as well). True if it did.
-export function coinReverence(character) {
-  const before = character.reverence || 0;
-  character.reverence = Math.min(REVERENCE_CAP, before + revGain(character, 1));
-  character.reverenceUnlocked = true;
-  return character.reverence > before;
+export function coinReverence(character, session = null) {
+  return autoReverence(character, revGain(character, 1), session) > 0;
 }
 // Superior Reverence (Ghost Eyes, Null 10): spend 3 Reverence for a Milestone of their own (Jason, 2026-12-06); once per session (Jason, 2026-12-07).
 // The entry's n is unique (the party's Milestone + .01, .02 …); xp is what it's worth (the party's Milestone count)*.

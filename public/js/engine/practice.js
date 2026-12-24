@@ -20,7 +20,7 @@ export function refillDummy(c) {
 }
 // Nothing is spent in practice: what the character had when practice began. Practice starts with the character's
 // current HP and Exertion, not a refill (Jason, 2026-12-15: "it will remind the players they need to rest/heal").
-export const practiceSnapshot = (c) => JSON.parse(JSON.stringify({ hp: c.hp, drones: c.drones || null, lazarus: Boolean(c.lazarus), items: c.items || [], exertion: c.exertion?.current ?? 0, ammoSpent: c.ammoSpent || null, karma: c.karma, reverence: c.reverence, reverenceUnlocked: c.reverenceUnlocked, xp: c.xp }));
+export const practiceSnapshot = (c) => JSON.parse(JSON.stringify({ hp: c.hp, drones: c.drones || null, lazarus: Boolean(c.lazarus), items: c.items || [], exertion: c.exertion?.current ?? 0, ammoSpent: c.ammoSpent || null, karma: c.karma, reverence: c.reverence, reverenceUnlocked: c.reverenceUnlocked, revAuto: c.revAuto || null, xp: c.xp }));
 export function practiceRefill(c, snap) {
   if (!snap) return;
   if (snap.hp) c.hp = { ...snap.hp }; // a grenade too close to yourself
@@ -32,6 +32,7 @@ export function practiceRefill(c, snap) {
   c.karma = snap.karma;
   c.reverence = snap.reverence;
   c.reverenceUnlocked = snap.reverenceUnlocked;
+  if (snap.revAuto) c.revAuto = { ...snap.revAuto }; else delete c.revAuto;
   c.xp = snap.xp;
   delete c.stimThreshold; delete c.sixBall;
 }

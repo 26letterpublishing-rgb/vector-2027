@@ -29,7 +29,7 @@ import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js"
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
-import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
+import { spendReverence as spendRev, lastAuto } from "./revglitch.js"; // #68 the Reverence glitch
 import { SIX_BALL, spendSix, turnsSix, withSix } from "./sixball.js"; // the Existential 6 Ball
 import { eightRoll, withEightAmp } from "./magic8.js"; // the Magic 8 Ball's awards
 import { BALL_3, BALL_4, POOL, fameOn, ownsBall } from "./poolballs.js"; // the other pool balls
@@ -3730,8 +3730,8 @@ export class Combat {
   // grenades, shots at Drones and objects, First Aid, Mark, Call Out... too).
   snowball(unit, critical) {
     if (critical) tallyCrit(this.state, unit?.character); // the Record's Critical successes
-    if (!critical || !unit?.character || !luckSnowball(unit.character)) return;
-    this.log(`${unit.character.name}: Luck Snowball, +1 Reverence.`, { kind: "action", unitId: unit.id });
+    if (!critical || !unit?.character || !luckSnowball(unit.character, this.session ?? null)) return;
+    this.log(`${unit.character.name}: Luck Snowball, +1 Reverence.${lastAuto(unit.character, this.session ?? null)}`, { kind: "action", unitId: unit.id });
     this.emit({ type: "reverence", unitId: unit.id, left: unit.character.reverence });
   }
 
@@ -4266,7 +4266,7 @@ export class Combat {
     // Practice Roll (Ability): the first check reroll each session costs 1.
     const cost = rerollCost(c, { check: !spec.damage });
     if ((c.reverence || 0) < cost) return { ok: false, error: `${cost} Reverence needed.` };
-    const spent = spendRev(c, cost);
+    const spent = spendRev(c, cost, this.session ?? null);
     const kismet = ownsAbility(c, "ce:kismet"), practice = usesPracticeRoll(c, { check: !spec.damage });
     if (spent.glitch) {
       // #68: the reroll is free and Reverence goes up by 1 (*Practice Roll isn't used up).
@@ -5933,7 +5933,7 @@ function signed(value) {
 // Explosions: grenades, rockets, Special Delivery, the Kamikaze Drone, map objects going up.
 const isBlast = (pf) => Boolean(pf && (pf.rocket || ["grenade", "blast", "object-blast"].includes(pf.kind) || pf.drone === "kamikaze"));
 // Reset Combat puts these back. Reverence and once-a-session uses too (Jason, 2026-12-23).
-const SESSION_USES = ["practiceRollSpent", "diceTricks", "criticalMassUses"];
+const SESSION_USES = ["practiceRollSpent", "diceTricks", "criticalMassUses", "revAuto"];
 const startVitalsOf = (c) => ({
   hp: { ...c.hp }, exertion: c.exertion.current, deathSaves: c.deathSaves || 0, ...(c.deceased ? { deceased: true } : {}),
   reverence: c.reverence || 0, reverenceUnlocked: Boolean(c.reverenceUnlocked),

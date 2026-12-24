@@ -62,7 +62,7 @@ import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks
 import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
 import { EIGHT, MAGIC_8, cleanEightRoom, eightAward, eightOn, revCost, revGain, spreadEight } from "../engine/magic8.js"; // the Magic 8 Ball
 import { BALL_12, BALL_15, POOL, cleanPoolRoom, fameOn, lockNetwork, ownsBall, spreadPool, checkLuck } from "../engine/poolballs.js"; // the other pool balls
-import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
+import { spendReverence as spendRev, armRevGlitch, lastAuto } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
 import { applyMazePrize } from "../engine/maze096.js"; // #89 the 096 maze (2026-12-22)
 import { applyEscapePrize } from "../engine/escape.js"; // #87 Escape the Network (2026-12-22)
@@ -1262,7 +1262,7 @@ export class LobbyHost {
     LobbyHost.prototype.buyMilestone.call(this, playerId, c, revCost(c, REVERED_COST), "Revered Advancement", rng);
   }
   buyMilestone(playerId, c, cost, name, rng) {
-    const spent = spendRev(c, cost); // #68: a glitch gives +1 and the Milestone still comes
+    const spent = spendRev(c, cost, this.bmRoom.session); // #68: a glitch gives +1 and the Milestone still comes
     if (spent.glitch) this.send({ type: "rev-glitch", before: spent.before, after: spent.after }, playerId);
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
@@ -1580,7 +1580,7 @@ export class LobbyHost {
     if (message.type === "wheel-prize") {
       const c = this.characters[playerId];
       if (!c || !hasGhostEyes(c)) return;
-      const what = applyWheelPrize(c, message.prize);
+      const what = applyWheelPrize(c, message.prize, this.bmRoom.session);
       if (!what) return;
       this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name}'s wheel landed on ${what}.`, unread: false });
       this.save(); this.broadcast(); this.onChange();
@@ -1679,7 +1679,7 @@ export class LobbyHost {
         if (!ownsAbility(c, "practice-roll") || c.practiceRollSpent) n = 0;
       }
       if (c?.reverenceUnlocked && n > 0 && (c.reverence || 0) >= n) {
-        const spent = spendRev(c, n); // #68: a glitch gives +1 (the reroll already happened on the phone)
+        const spent = spendRev(c, n, this.bmRoom.session); // #68: a glitch gives +1 (the reroll already happened on the phone)
         if (spent.glitch) this.send({ type: "rev-glitch", before: spent.before, after: spent.after }, playerId);
         else if (message.practice && n === 1) c.practiceRollSpent = true;
         this.save();
@@ -1950,7 +1950,7 @@ export class LobbyHost {
       Object.assign(entry, { status: "done", results: [], coin, total: t, ...checkVerdict(t, entry.dc, fameOn(character)), doneAt: Date.now() });
       entry.text = `${entry.text ? `${entry.text} ` : ""}(Coin Flip: ${coin})`;
       // Winning the toss: +1 Reverence (Jason, 2026-12-13)
-      if (coin === "heads" && coinReverence(character)) this.send({ type: "message", text: "🪙 Heads: +1 Reverence." }, playerId);
+      if (coin === "heads" && coinReverence(character, this.bmRoom.session)) this.send({ type: "message", text: `🪙 Heads: +1 Reverence.${lastAuto(character, this.bmRoom.session)}` }, playerId);
       this.save();
       this.streamCheck(playerId, entry);
       this.afterCheck(playerId, entry, character);
@@ -2058,7 +2058,7 @@ export class LobbyHost {
     if (entry.self) this.toInbox({ kind: "self-check", from: playerId, fromName: character.name, to: "gm", toName: "GM", text: entry.text, check: entry });
     if (entry.critical === "success") { addRecord(character, "crits"); this.save(); this.broadcast(); }
     // Luck Snowball (Chaos Engineer): a Critical Success gives +1 Reverence.
-    if (entry.critical === "success" && luckSnowball(character)) { this.send({ type: "message", text: "🍀 Luck Snowball: +1 Reverence." }, playerId); this.save(); this.broadcast(); }
+    if (entry.critical === "success" && luckSnowball(character, this.bmRoom.session)) { this.send({ type: "message", text: `🍀 Luck Snowball: +1 Reverence.${lastAuto(character, this.bmRoom.session)}` }, playerId); this.save(); this.broadcast(); }
     // A Keyword check that succeeded: its reward goes to that player only.
     // Both ON SUCCESS effects (Jason, 2026-12-14). A Keyword since changed to a file Keyword has none.
     const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId && k.does !== "file");
@@ -2704,7 +2704,7 @@ export class LobbyGuest {
   armExtraDie() { return this.sendLater({ type: "extra-die-arm" }, { fail: () => {} }); }
   armRevGlitch() { return this.sendLater({ type: "rev-glitch-arm" }, { fail: () => {} }); }
   // #75: the wheel stopped here. With the GM away it shows on this phone now and counts once they're back.
-  wheelPrize(prize) { return this.sendLater({ type: "wheel-prize", prize }, { apply: (c) => { applyWheelPrize(c, prize); return { ok: true }; }, fail: () => {} }); }
+  wheelPrize(prize) { return this.sendLater({ type: "wheel-prize", prize }, { apply: (c) => { applyWheelPrize(c, prize, c.bmRoom?.session ?? null); return { ok: true }; }, fail: () => {} }); }
   // #87: a prize from Escape the Network. (A Milestone's choices are drawn by the GM's computer, once it's there.)
   escapePrize(prize) { return this.sendLater({ type: "escape-prize", ...prize }, { apply: (c) => { applyEscapePrize(c, prize); return { ok: true }; }, fail: () => {} }); }
   // #89: a coin from the 096 maze, or how it ended.

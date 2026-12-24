@@ -100,7 +100,7 @@ import { startHallucinations, patheticNow, queueAllHallucinations } from "./ui/h
 import { showReverenceGlitch } from "./ui/reverenceglitch.js"; // #68 (2026-12-16)
 import { skullFlyBy, delayFor, pitchFor } from "./ui/skullflyby.js"; // #69 (2026-12-16)
 import { hold, slotTaken } from "./ui/ghostslot.js"; // one hallucination at a time
-import { syncRevGlitch, returnRevGlitch } from "./engine/revglitch.js";
+import { syncRevGlitch, returnRevGlitch, carryAuto } from "./engine/revglitch.js";
 import { playPathetic } from "./ui/pathetic.js"; // Ghost Eyes #25 on the damage dice (2026-12-15)
 import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, droneAimText, isDroneHexPick, DRONE_ACTION_NAMES } from "./fight/drones.js"; // Drone Shepherd (fight/drones.js)
 import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
@@ -412,7 +412,9 @@ function setUpGmMenu() {
       // (Reverence given during the fight stays theirs after Reset Combat.)
       const vitals = combat.unit(unitId).startVitals;
       if (vitals && rc.reverence !== undefined) { vitals.reverence = Math.max(0, (vitals.reverence || 0) + (rc.reverence || 0) - (c.reverence || 0)); if (rc.reverenceUnlocked && !c.reverenceUnlocked) vitals.reverenceUnlocked = true; }
-      for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder", "eight", "poolParty"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
+      // (Automatic Reverence earned outside the fight meanwhile, on a phone: it still counts after a reset too.)
+      if (vitals?.uses && rc.revAuto) { const kept = carryAuto(vitals.uses.revAuto, c, rc); if (kept) vitals.uses.revAuto = kept; }
+      for (const key of ["xp", "reverence", "revAuto", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder", "eight", "poolParty"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
       // Before the fight starts, or taken out of it: the GM Menu's Heal, Restore and Permanently Kill change the roster, so they come from there.
       if (combat.state.status === "setup" || combat.unit(unitId).left) {
         if (rc.hp) c.hp = { ...rc.hp };

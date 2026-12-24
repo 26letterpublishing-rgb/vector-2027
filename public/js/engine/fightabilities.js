@@ -138,7 +138,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     unit.planSwitch = true; // the next action has no Preparation (combat.js choose)
     combat.log(`${name}: Change of Plans! The new action has no Preparation time.`, { kind: "action", unitId });
   } else if (id === "ge:overwrite") {
-    const spent = spendRev(unit.character, 1);
+    const spent = spendRev(unit.character, 1, combat.session ?? null);
     combat.emit({ type: "reverence", unitId, left: unit.character.reverence, ...(spent.glitch ? { glitch: true, before: spent.before } : {}) });
     const r = rollOverwrite(combat, unit);
     combat.log(`${name}: Overwrite. 1 Reverence, Null rolled ${r.total}: the next hit gets Amp ×${r.amp}.`, { kind: "action", unitId, detail: [r.results.join(" + ")] });
@@ -226,7 +226,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
       combat.emit({ type: "fight-ability", unitId, id });
       return { ok: true };
     } else if (id === "sh:talk-them-through:refill") {
-      const spent = spendRev(unit.character, 1);
+      const spent = spendRev(unit.character, 1, combat.session ?? null);
       combat.emit({ type: "reverence", unitId, left: unit.character.reverence, ...(spent.glitch ? { glitch: true, before: spent.before } : {}) });
       picked.poiseUsed = Math.min(picked.poiseUsed || 0, 0);
       combat.log(`${name}: Talk Them Through. 1 Reverence: ${them.name}'s Poise is full (${combat.poiseLeft(picked)}).`, { kind: "action", unitId });

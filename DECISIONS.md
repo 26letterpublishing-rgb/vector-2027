@@ -8225,3 +8225,10 @@ Jason: "After an NPC is downed, does their pie piece stay in the Turn Puck? I do
 
 ## The drift after a Sprint has no walking animation (Jason, 2026-12-24)
 "Sprint causes a drift on their next action. Don't animate the character moving during the drift." They still slide the same distance, but hold their standing picture.
+
+## Failsafe: 10 automatic Reverence per session (Jason, 2026-12-24)
+Jason: "Automated Reverence awards cap at 10 per session. GM giving reverence doesn't count towards this limit". Each character has their own count, and a new session starts it over (engine/revglitch.js, `autoReverence`).
+- Automatic: Luck Snowball, Coin Flip's heads, the Misfortune wheel's heart, and \*the Reverence glitch's +1 (it waits, still armed, for a later spend).
+- Not counted: the GM's gifts, \*a Keyword's Reverence reward (the GM set it), and \*starting Reverence.
+- \*Only Reverence they actually got counts: nothing is used up while they already hold 10. \*With the Magic 8 Ball's double Reverence, each award counts as 2.
+- Reset Combat and practice put the count back. \*The message for the last one adds "That's the last automatic Reverence this session." \*Luck Snowball's card now says "up to 10 per session".
