@@ -2,7 +2,7 @@
 // Similar balls (like I through IV) could all look the same"). Approved from 03 Other Resources/Jidohanbaiki Balls Preview.html.
 // A new Ability needs a line in DESIGNS (a test checks). DESIGNS: id -> [pattern, color 1, color 2, color 3, option].
 // "@" is the Ability's own color (its Attribute's). The rare ones' moving look: ui/ballfx.js.
-const COLORS = { K: "#14161c", W: "#f7f9fc", R: "#e5383b", O: "#ff8a1e", Y: "#ffd93b", G: "#2fbf5b", L: "#b6f03c", T: "#14b8a6", B: "#2f7bff",
+const COLORS = { 0: "#000000", K: "#14161c", W: "#f7f9fc", R: "#e5383b", O: "#ff8a1e", Y: "#ffd93b", G: "#2fbf5b", L: "#b6f03c", T: "#14b8a6", B: "#2f7bff",
   N: "#16265c", C: "#45e0ff", P: "#8b45ff", M: "#ff3fa4", I: "#ffb3d4", D: "#d9a520", S: "#b9c4d0", E: "#7a4a25", A: "#5b6573", V: "#c9a4ff",
   U: "#fff0cf", X: "#6e1423", F: "#14532d" };
 const TAU = Math.PI * 2;
@@ -34,7 +34,15 @@ function scatter(n, r) {
   return out;
 }
 
+// The pool balls (Jason, 2026-12-24): a number in a white circle. The 8 also goes on the big one (ui/magic8.js).
+function poolNumber(g, x, y, r, n) {
+  g.fillStyle = "#fff"; disc(g, x, y, r);
+  g.fillStyle = "#000"; g.font = `900 ${r * 1.52}px Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(n, n === "1" ? x - r * 0.04 : x, y + r * 0.085);
+}
+export const drawEight = (g, x, y, r) => poolNumber(g, x, y, r, "8");
+
 export const PATTERNS = {
+  pool: (g, W, H, [a], n) => { fill(g, W, H, a); for (const x of [128, 384]) poolNumber(g, x, 128, 52, n); },
   solid: (g, W, H, [a]) => fill(g, W, H, a),
   fade: (g, W, H, [a, b, c]) => { const l = g.createLinearGradient(0, 0, 0, H); l.addColorStop(0.1, a); if (c) l.addColorStop(0.5, c); l.addColorStop(0.9, b); fill(g, W, H, l); },
   stripes: (g, W, H, [a, b, c], n = 10) => { fill(g, W, H, a); tiles(g, W, H, n, 1, (x, y, w, h, i) => { g.fillStyle = c && i % 2 ? c : b; g.fillRect(x, 0, w / 2, H); }); },
@@ -103,6 +111,7 @@ export const DESIGNS = {
   anticipation: ["target", "@", "W", "E"], "quick-aim": ["cross", "@", "K"], "killing-edge": ["diag", "K", "@", "W", 6], "custom-strikes": ["confetti", "@", "W", "M", 60],
   jidohanbaiki: ["beach", "@", "W", "M"], "lock-on": ["target", "@", "K", "M"], "ban-hammer": ["hazard", "@", "K", "Y"], "rarity-detector": ["sky", "@", "W", "Y"],
   "one-free-reroll": ["cards", "@", "W", "K", "⚀⚂⚃⚄"], "well-rounded": ["beach", "@", "R", "B"], "revered-advancement": ["up", "Y", "W"],
+  "the-one": ["pool", "Y", "", "", "1"], "magic-8-ball": ["pool", "0", "", "", "8"],
   // --- Drone Shepherd: sky blues and warning colors ---
   "ds:lay-of-the-land": ["camo", "G", "E", "F"], "ds:tiny-guns": ["dots", "S", "K", "", 16], "ds:distractions": ["confetti", "W", "M", "C", 90], "ds:hush-rotors": ["swirl", "N", "A"],
   "ds:doorstep-delivery": ["squares", "U", "E", "", 8], "ds:eye-in-the-sky": ["eyes", "C", "W", "N"], "ds:chameleon-shell": ["scales", "L", "T", "O"], "ds:messenger": ["diag", "W", "R", "B", 10],
@@ -156,6 +165,7 @@ export function paintBall(g, W, H, kind, own, icon = null) {
   g.save(); g.setTransform(W / 512, 0, 0, H / 256, 0, 0);
   g.filter = "none";
   PATTERNS[pattern](g, 512, 256, cols, option, seeded(id));
+  if (pattern === "pool") { g.restore(); return; } // its number is its icon
   // The Ability's icon on both sides, on a dark disc so every color reads.
   const ring = cols[0] === COLORS.K || cols[0] === COLORS.N ? cols[1] || own : cols[0];
   for (const x of [128, 384]) { g.fillStyle = ring; disc(g, x, 128, 54); g.fillStyle = "#0b0e14"; disc(g, x, 128, 49); if (icon) g.drawImage(icon, x - 37, 91, 74, 74); }

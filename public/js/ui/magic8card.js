@@ -1,0 +1,5 @@
+// The Magic 8 Ball on the Abilities tab (Jason, 2026-12-24): tap it to shake it, once per session.
+import { escapeHtml } from "./history.js";
+export function eightCardHTML(c, info, milestone) {
+  return `<button type="button" class="ability-row ability-card ability-machine eight-card" data-eight style="--ab:#e8ecff" ${c.eightUsed ? "disabled" : ""}><span><b>${escapeHtml(info.name)} · ${c.eightUsed ? "used this session" : "tap to shake"}</b><small>${escapeHtml(info.text)}</small><small class="ability-meta">Milestone ${milestone} · ${info.pool}</small></span><i class="eight-ball" aria-hidden="true"></i></button>`;
+}

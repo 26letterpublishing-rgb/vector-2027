@@ -8156,3 +8156,19 @@ Jason: at INT 18 "show the player the rough % chance to hit, fail, crit success,
 - \*GM checks with a Difficulty show them too; Secret Difficulty hides them. \*Tackle, Detain, and Disarm say Success and Fail; checks say Pass and Fail.
 - \*A hit that lands after their action is over shows a green dial instead: a full circle is their next turn.
 - \*Not counted: Exertion on the Dodge, rerolls, and a Signal Hunter's Predictive Model (it would give the surprise away). \*NPCs never show either, on the GM's screen.
+
+## The One and the Magic 8 Ball (Jason, 2026-12-24)
+Two extremely rare Abilities, 1 ball each. Look and sounds approved on a preview ("Looks good").
+- **The One**: needs Dice Explosions! on 4 Attributes and a Vector Score over 90%. "Exploding dice explode when the number 1 is rolled as well." Brutal Explosions' damage dice too (Jason: yes). \*Null's Dice Explosions! counts as one of the four. \*"Over 90%" is 91 and up.
+- **Magic 8 Ball**: needs Null 20 and a Vector Score over 100% (\*101 and up). Once per session, tapped on the Abilities tab; the GM's computer rolls 1 of 8, for the whole party:
+  1. every hallucination also gives +10 XP (\*to the player who has it)
+  2. Reverence costs halved, rounded up (a 1 stays 1), and Reverence awards doubled. \*A reroll at half price doesn't use up Practice Roll.
+  3. a true Milestone every 30 minutes, the first one after 30 minutes (\*on the play clock)
+  4. +25 XP each
+  5. a ×2 Amp each, multiplied with a hit's other Amps
+  6. +100 Karma and +20 Yomi each
+  7. +5 to checks, To-Hit, and Dodge, never damage (\*and not to a Drone's own To-Hit)
+  8. the Black Market lists every item it can, and no dealer cheats
+- \*Awards are random and can repeat; the same lasting one twice doesn't add up. \*NPCs and dead characters get nothing. \*Whoever joins late gets it too. Begin Session ends them.
+- The award comes when the ball shows it, not before. What it gives says "From the Magic 8 Ball", not the GM (Jason).
+- Attribute cards with 3 or 4 dice show all of them (Jason: 4d12 was cropped).

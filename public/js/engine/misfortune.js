@@ -3,6 +3,7 @@
 // dagger does nothing real. The show is ui/misfortune.js; in a room the GM's computer gives the prize.
 // On the character: c.deathSaveHarder (added to every death save's difficulty, for good; engine/deathsave.js).
 import { REVERENCE_ROOM } from "./revglitch.js";
+import { revGain } from "./magic8.js";
 
 export const WHEEL = { karma: 50, reverence: 3, deathSave: 1 };
 export const WHEEL_PRIZES = ["goblet", "heart", "skull", "dagger"];
@@ -13,7 +14,7 @@ export function applyWheelPrize(c, prize) {
   if (prize === "goblet") { c.karma = (c.karma || 0) + WHEEL.karma; return `the goblet. +${WHEEL.karma} Karma (now ${c.karma})`; }
   if (prize === "heart") {
     const before = Math.min(REVERENCE_ROOM, c.reverence || 0);
-    c.reverence = Math.min(REVERENCE_ROOM, before + WHEEL.reverence);
+    c.reverence = Math.min(REVERENCE_ROOM, before + revGain(c, WHEEL.reverence));
     c.reverenceUnlocked = true;
     return `the heart. +${c.reverence - before} Reverence (now ${c.reverence})`;
   }

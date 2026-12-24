@@ -343,6 +343,10 @@ export function renderSheet() {
     if (!lobbyClient) { b.remove(); return; }
     b.addEventListener("click", () => { b.disabled = true; lobbyClient.superiorReverence(); });
   });
+  $("sheetBody").querySelectorAll("[data-eight]").forEach((b) => { // the Magic 8 Ball: the GM's computer rolls the award
+    if (!lobbyClient) { b.disabled = true; return; }
+    b.addEventListener("click", () => { b.disabled = true; lobbyClient.shakeEight(); });
+  });
   $("sheetBody").querySelectorAll("[data-revered]").forEach((b) => { // Revered Advancement: the same way
     if (!lobbyClient) { b.remove(); return; }
     b.addEventListener("click", () => { b.disabled = true; lobbyClient.reveredAdvancement(); });

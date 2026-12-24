@@ -15,6 +15,8 @@ import { cartMartArt } from "../ui/cartmart.js";
 import { bmArtURL } from "../ui/blackmarket.js";
 import { escapeHtml } from "../ui/history.js";
 import { REROLL_COST } from "../ui/rollconfirm.js";
+import { MAGIC_8, eightActive, revCost } from "../engine/magic8.js";
+import { eightCardHTML } from "../ui/magic8card.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
 import { armorSeconds } from "./equipment.js";
 import { calc, feeds, percent, viewerInt, viewerTier } from "./vitals.js";
@@ -72,9 +74,9 @@ export function reverenceCardHTML(c) {
   return `<div class="reverence-card" aria-label="Reverence ${r}">
     <div class="reverence-heading"><span>Reverence</span><strong>${r}</strong></div>
     <div class="reverence-meter" aria-hidden="true">${slots}</div>
-    <small class="reverence-note">Spend ${REROLL_COST} to reroll all the dice of a roll (Exertion dice too). ${r >= REROLL_COST ? "You can reroll." : `You need ${REROLL_COST} to reroll.`} Only the GM awards it.</small>
-    ${ownsAbility(c, "ge:superior-reverence") ? `<button type="button" class="chip-btn" data-superior ${r < SUPERIOR_COST || c.superiorUsed ? "disabled" : ""}>${c.superiorUsed ? "Superior Reverence: used this session" : `Superior Reverence: spend ${SUPERIOR_COST} for a Milestone`}</button>` : ""}
-    ${ownsAbility(c, "revered-advancement") ? `<button type="button" class="chip-btn" data-revered ${r < REVERED_COST ? "disabled" : ""}>Revered Advancement: spend ${REVERED_COST} for a Milestone</button>` : ""}
+    <small class="reverence-note">Spend ${revCost(c, REROLL_COST)} to reroll all the dice of a roll (Exertion dice too). ${r >= revCost(c, REROLL_COST) ? "You can reroll." : `You need ${revCost(c, REROLL_COST)} to reroll.`} Only the GM awards it.</small>
+    ${ownsAbility(c, "ge:superior-reverence") ? `<button type="button" class="chip-btn" data-superior ${r < revCost(c, SUPERIOR_COST) || c.superiorUsed ? "disabled" : ""}>${c.superiorUsed ? "Superior Reverence: used this session" : `Superior Reverence: spend ${revCost(c, SUPERIOR_COST)} for a Milestone`}</button>` : ""}
+    ${ownsAbility(c, "revered-advancement") ? `<button type="button" class="chip-btn" data-revered ${r < revCost(c, REVERED_COST) ? "disabled" : ""}>Revered Advancement: spend ${revCost(c, REVERED_COST)} for a Milestone</button>` : ""}
   </div>`;
 }
 
@@ -255,12 +257,15 @@ export function abilitiesHTML(c) {
   const { tier, times } = reveal(c);
   const watchOf = (a) => watchHTML(abilityWatch(c, a.id || a.name, combat.session ?? null), times);
   const unlearned = tier >= 14 ? lottery(c).length : null;
-  if (!list.length && !waiting && tier < 10) return "";
+  // The Magic 8 Ball's awards, on everyone's tab while they last.
+  const awards = eightActive(c).map((a) => `<div class="eight-now"><b>Magic 8 Ball</b><small>${escapeHtml(a.text)}</small></div>`).join("");
+  if (!list.length && !waiting && tier < 10) return awards ? `<div class="vital">${awards}</div>` : "";
   const card = (a) => {
     const info = abilityInfo(a.id || a.name);
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
     // Jidōhanbaiki: the card is a button that opens the machine.
     const machine = info.kind === "jidohanbaiki";
+    if (info.kind === MAGIC_8) return eightCardHTML(c, info, a.milestone); // tap to shake
     return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
   // 10 or more (Jason, 2026-12-01): dropdown sections. Inside each, names
@@ -272,7 +277,7 @@ export function abilitiesHTML(c) {
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
     const key = `ab:${a.id || a.name}`;
     const machine = info.kind === "jidohanbaiki";
-    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}</details>`;
+    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}${info.kind === MAGIC_8 ? `<button type="button" class="chip-btn" data-eight ${c.eightUsed ? "disabled" : ""}>${c.eightUsed ? "Used this session" : "Shake it"}</button>` : ""}</details>`;
   };
   const rank = (a) => { const i = ATTRIBUTES.indexOf(abilityInfo(a.id || a.name).attr); return i < 0 ? ATTRIBUTES.length : i; };
   const name = (a) => abilityInfo(a.id || a.name).name || a.name || "";
@@ -282,7 +287,7 @@ export function abilitiesHTML(c) {
     const key = `sec:${sec}`;
     return `<details class="ab-section" data-ab-open="${key}"${open[key] ? " open" : ""}><summary>${sec}<b>${mine.length}</b></summary><div class="ab-items">${mine.map(item).join("")}</div></details>`;
   }).join("") : "";
-  return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : ""}</span></div>
+  return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : ""}</span></div>${awards}
     ${!list.length ? "" : sectioned ? `<div class="ab-sections">${sections}</div>` : `<div class="ability-list">${list.map(card).join("")}</div>`}
     ${poolHTML(c, tier)}
     ${unlearned == null ? "" : `<div class="hp-sub"><b>Unlearned Ability number</b> <span>${unlearned}</span></div>`}

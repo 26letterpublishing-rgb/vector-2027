@@ -3,7 +3,7 @@
 //
 // Plain dice are worked out exactly. Dice Explosions!, Die Fusion and the Brutal Abilities are played out many times with a fixed
 // seed (the same character always reads the same), through the fight's own dice run.
-import { addThrow, brutalOf, hasAbility, luckySevens, newDiceRun } from "./abilities.js";
+import { THE_ONE, addThrow, brutalOf, hasAbility, luckySevens, newDiceRun, ownsAbility } from "./abilities.js";
 import { biggerDie, knucklesOn } from "./combat.js";
 import { DEATH_SAVE, deathSaveDice, deathSaveDifficulty, deathSaveWait } from "./deathsave.js";
 import { keepHighestTwo } from "./dice.js";
@@ -49,7 +49,7 @@ export function checkSpread(character, attr) {
   const sides = rollingDice(character, attr);
   const fuse = hasAbility(character, "fusion", attr), boom = hasAbility(character, "explode", attr);
   const score = (rolled) => sum(keepHighestTwo(rolled));
-  return remember(`check:${attr}:${sides}:${fuse}:${boom}`, () => (fuse || boom ? played(sides, character, attr, {}, score) : exact(sides, score)));
+  return remember(`check:${attr}:${sides}:${fuse}:${boom}:${ownsAbility(character, THE_ONE)}`, () => (fuse || boom ? played(sides, character, attr, {}, score) : exact(sides, score)));
 }
 // The same for any mix of dice (Aim's Perception dice, Exertion's d12s), each with the Attribute it belongs to; dropHighest: caught in
 // Recovery. Lucky 7's counts. No dice left: the total is null (a flat 0, whatever the modifiers).
@@ -58,7 +58,7 @@ export function poolSpread(character, sides, owners, { dropHighest = false } = {
   const has = (what, i) => Boolean(owners[i]) && hasAbility(character, what, owners[i]);
   const sevens = luckySevens(character, 1) > 0;
   const tricks = sides.map((_, i) => `${has("fusion", i) ? "f" : ""}${has("explode", i) ? "x" : ""}`);
-  return remember(`pool:${sides}:${owners}:${tricks}:${sevens}:${dropHighest}`, () => {
+  return remember(`pool:${sides}:${owners}:${tricks}:${sevens}:${dropHighest}:${ownsAbility(character, THE_ONE)}`, () => {
     if (!sevens && !tricks.some(Boolean)) return topTwo(sides, dropHighest);
     return played(sides, character, owners, {}, (rolled, count) => {
       const left = [...rolled].sort((a, b) => b - a).slice(dropHighest ? 1 : 0);

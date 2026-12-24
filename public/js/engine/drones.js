@@ -12,6 +12,7 @@
 //
 // Combat.prototype gets `droneMethods` (combat.js, at the bottom); combat.js calls them from
 // small hooks marked "Drone Shepherd (engine/drones.js)".
+import { withEightAmp } from "./magic8.js"; // the Magic 8 Ball's ×2 Amp
 import { attributeRating, skillLevel, corePenalty, rollingDice, resolveOpposed, computeDamage, phaseSeconds, travelSeconds, gunTiming } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { ownsAbility } from "./abilities.js";
@@ -336,7 +337,7 @@ export const droneMethods = {
       const results = [...roll(DRONE_RULES.damageDice), ...(computers ? [computers] : [])];
       const raw = damageSum(results);
       const gun = has(owner, "ds:gun-drone");
-      const damage = computeDamage({ raw, strRating: gun ? attributeRating(owner.character, "INT") : 1, attr: "INT", critical: outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(owner, T, phase), joker: has(owner, "joker") });
+      const damage = computeDamage({ raw, strRating: gun ? attributeRating(owner.character, "INT") : 1, attr: "INT", critical: outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(owner, T, phase), ...withEightAmp(owner.character), joker: has(owner, "joker") });
       this.log(`${name} shoots ${T.character.name}: To-Hit ${atk.total} vs ${defText} → ${outcome.critical ? "CRITICAL HIT" : "hit"}.`, { kind: "action", unitId: owner.id });
       const r = this.dealDamage(owner, T, damage, { results, raw, pf: { kind: "drone", damageAttr: "INT" }, critical: outcome.critical, targetPhase: phase, label: gun ? "Gun Drone" : "Drone", quiet: true });
       amount = r.applied ? damage.applied : 0;

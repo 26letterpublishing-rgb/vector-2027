@@ -70,6 +70,7 @@ function buildDie(sides, color) {
 
 // Mount spinning dice into `host`. pool: array of die sizes, e.g. [4] or [4, 4].
 export function spinDice(host, pool, color = "#4ade80") {
+  if (pool.length > 2) host.style.width = "100%"; // three or four need the room (Jason, 2026-12-24: 4d12 was cropped at both ends)
   const width = host.clientWidth || 220;
   const height = host.clientHeight || 200;
   let renderer;
@@ -102,6 +103,11 @@ export function spinDice(host, pool, color = "#4ade80") {
     scene.add(die);
     return die;
   });
+
+  // Far enough back that the whole row fits across, however the dice turn.
+  const reach = Math.max(...dice.map((die) => new THREE.Box3().setFromObject(die).getBoundingSphere(new THREE.Sphere()).radius));
+  const across = ((pool.length - 1) / 2) * spread + Math.min(reach, 1.35);
+  camera.position.z = Math.max(camera.position.z, across / (Math.tan((16 * Math.PI) / 180) * camera.aspect) + 0.9);
 
   const start = performance.now();
   let frame = 0;

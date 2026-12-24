@@ -12,6 +12,7 @@
 //   flow                      Hum Blade hits in a row
 //   erased                    taken out by the Erasure Beam: nothing left behind
 // The fight keeps its mines in state.mines: { id, ownerId, hex, armAt, profile }.
+import { withEightAmp } from "./magic8.js"; // the Magic 8 Ball's ×2 Amp
 import { WEAPONS, FIRE_RULES } from "./config.js";
 import { BM_AMP_ROUNDS, BM_AMP_PER_MILESTONE, BM_ARSENAL_AMP, BM_WEAPONS } from "./bmweapondefs.js";
 import { ownsAbility } from "./abilities.js";
@@ -485,7 +486,7 @@ export function bmTick(cb) {
     const die = n.pf.bm?.nanites?.die || 6;
     const results = Array.from({ length: n.n }, () => 1 + Math.floor(cb.rng() * die));
     const raw = results.reduce((a, b) => a + b, 0);
-    const damage = computeDamage({ raw, strRating: attributeRating(by.character, n.pf.damageAttr), attr: n.pf.damageAttr, critical: false, targetPhase: null, ...withBmAmp(n.pf), joker: ownsAbility(by.character, "joker") });
+    const damage = computeDamage({ raw, strRating: attributeRating(by.character, n.pf.damageAttr), attr: n.pf.damageAttr, critical: false, targetPhase: null, ...withEightAmp(by.character, withBmAmp(n.pf)), joker: ownsAbility(by.character, "joker") });
     cb.dealDamage(by, u, damage, { results, raw, pf: n.pf, critical: false, targetPhase: null, label: `nanites ${n.n}d${die}` });
     n.n = Math.min(n.pf.bm?.nanites?.max || 6, n.n + 1);
     n.at += n.pf.bm?.nanites?.every || 5;

@@ -59,12 +59,14 @@ import { ghostIntel, hasGhostEyes, fadePenalty } from "../engine/hallucinations.
 import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
 import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
+import { EIGHT, MAGIC_8, cleanEightRoom, eightAward, eightOn, revCost, revGain, spreadEight } from "../engine/magic8.js"; // the Magic 8 Ball
 import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
 import { applyMazePrize } from "../engine/maze096.js"; // #89 the 096 maze (2026-12-22)
 import { applyEscapePrize } from "../engine/escape.js"; // #87 Escape the Network (2026-12-22)
 import { giveThing, NPC } from "../engine/give.js"; // Give (Charm 5)
 import { applyClawPrize, gainAbility } from "../engine/clawprize.js"; // #80 the claw machine (2026-12-21)
+const eightKey = (code) => `vector.eight.${code}`; // the Magic 8 Ball's awards this session
 const SKULL_BITE = "The flaming skull bites you"; // the start of #47's GM Inbox line (ui/hallucinations.js)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
 import { teachAtMilestone } from "../engine/teaching.js"; // Mentor (Teaching)
@@ -205,7 +207,7 @@ export class LobbyHost {
     // Cart Mart deliveries arrive on the play clock: check every second.
     this.clock = newClock();
     setInterval(() => { if (this.code && this.clockOf === this.code) beatClock(this.code, this.clock); }, 1000);
-    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.noteBirthdays(); } }, 1000);
+    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.eightTick(); this.noteBirthdays(); } }, 1000);
   }
 
   // ---- Play clock (Begin Session, Pause / Resume, Pass time) ----
@@ -348,7 +350,7 @@ export class LobbyHost {
   // the ones the latest Milestone added (the "NEW" sticker).
   // The Network's tasks: what isn't live yet, and an unclaimed task's details, stay on the GM's computer.
   // Black Market: no outcomes, no fakes, and a dealer's honesty only once the player knows it.
-  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, shUses: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c), superiorUsed: c.superiorSession != null && c.superiorSession === this.bmRoom?.session }; }
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, shUses: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c), superiorUsed: c.superiorSession != null && c.superiorSession === this.bmRoom?.session, eightUsed: c.eightSession != null && c.eightSession === this.bmRoom?.session }; }
   // Ghost Eyes (2026-12-06): real hidden information for the true hallucinations, only on a Ghost-Eyed player's device.
   ghostView(c) { return ghostIntel(c, { honesty: (n) => bmDealer(n)?.honesty || "", story: this.story, chapterOn: this.ghostChapterOn }); }
   // The GM's switch in the Script tab: hallucination #40 (the next chapter's title on a Cart Mart banner). Default on.
@@ -1040,7 +1042,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey, gravesKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, eightKey, (c) => `vector.ghostChapter.${c}`, topDamageKey, gravesKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -1154,20 +1156,68 @@ export class LobbyHost {
     return n;
   }
 
+  // ---- The Magic 8 Ball (Jason, 2026-12-24; engine/magic8.js) ----
+  get eightRoom() { let raw = null; try { raw = JSON.parse(localStorage.getItem(eightKey(this.code)) || "null"); } catch { /* start over */ } return cleanEightRoom(raw); }
+  set eightRoom(room) { this.keep(eightKey(this.code), JSON.stringify(cleanEightRoom(room))); }
+  // A player shook theirs: 1 of 8, once per session. Only their phone hears which one now; the award itself comes once
+  // their ball has shown it (eightTick), so nobody else's screen gives it away.
+  shakeEight(playerId, rng = Math.random, now = Date.now()) {
+    const c = this.characters[playerId];
+    if (!c || c.deceased || !ownsAbility(c, MAGIC_8)) return;
+    if (c.eightSession === this.bmRoom.session) return this.send({ type: "shop-error", text: "The Magic 8 Ball is used up this session." }, playerId);
+    c.eightSession = this.bmRoom.session;
+    const n = 1 + Math.floor(rng() * EIGHT.sides), room = this.eightRoom;
+    room.due.push({ n, by: playerId, at: now + EIGHT.revealMs });
+    this.eightRoom = room;
+    this.send({ type: "eight-award", n }, playerId);
+    this.save();
+    this.broadcast();
+    this.onChange();
+    return n;
+  }
+  // Every second: awards whose reveal is over, the next Milestone (award 3, on the play clock), and anyone who joined late.
+  eightTick(now = Date.now(), rng = Math.random) {
+    const room = this.eightRoom, due = room.due.filter((d) => d.at <= now), clock = this.clockNow;
+    if (due.length) {
+      room.due = room.due.filter((d) => d.at > now);
+      for (const d of due) {
+        const award = eightAward(d.n);
+        if (award.key) room.on[award.key] = true;
+        if (award.key === "milestones" && room.nextMilestone == null) room.nextMilestone = clock + EIGHT.milestoneMs;
+      }
+      this.eightRoom = room; // before anything is given, so nothing is given twice
+    }
+    if (spreadEight(this.characters, room.on)) { this.save(); this.broadcast(); this.onChange(); }
+    for (const d of due) {
+      const award = eightAward(d.n), name = this.nameOf(d.by);
+      this.toInbox({ from: d.by, fromName: name, to: "gm", toName: "GM", text: `${name} shook the Magic 8 Ball: ${award.n}. ${award.text}` });
+      for (const pid of this.targets("all")) {
+        for (const [kind, amount] of award.gifts || []) this.give(pid, kind, amount, "", "the Magic 8 Ball");
+        if (pid !== d.by) this.send({ type: "item-used", name: "Magic 8 Ball", title: "Magic 8 Ball", text: `${name} shook it. ${award.text}`, counterfeit: false }, pid);
+      }
+    }
+    if (room.nextMilestone != null && clock >= room.nextMilestone) {
+      room.nextMilestone = clock + EIGHT.milestoneMs;
+      this.eightRoom = room;
+      const n = this.milestoneComplete(rng);
+      this.toInbox({ from: "network", fromName: "Vector", to: "gm", toName: "GM", text: `The Magic 8 Ball completed Milestone ${n}. The next one is 30 minutes away.` });
+    }
+  }
+
   // Superior Reverence: 3 Reverence buy a Milestone of their own (the usual three Abilities or XP).
   // Once per session (Jason, 2026-12-07: it was unlimited, and Luck Snowball fed it).
   superiorReverence(playerId, rng = Math.random) {
     const c = this.characters[playerId];
-    if (!c || !ownsAbility(c, "ge:superior-reverence") || (c.reverence || 0) < SUPERIOR_COST) return;
+    if (!c || !ownsAbility(c, "ge:superior-reverence") || (c.reverence || 0) < revCost(c, SUPERIOR_COST)) return;
     if (c.superiorSession === this.bmRoom.session) return this.send({ type: "shop-error", text: "Superior Reverence is used up this session." }, playerId);
     c.superiorSession = this.bmRoom.session;
-    LobbyHost.prototype.buyMilestone.call(this, playerId, c, SUPERIOR_COST, "Superior Reverence", rng);
+    LobbyHost.prototype.buyMilestone.call(this, playerId, c, revCost(c, SUPERIOR_COST), "Superior Reverence", rng);
   }
   // Revered Advancement (Jason, 2026-12-24): 8 Reverence buy one, as often as they can pay*.
   reveredAdvancement(playerId, rng = Math.random) {
     const c = this.characters[playerId];
-    if (!c || !ownsAbility(c, "revered-advancement") || (c.reverence || 0) < REVERED_COST) return;
-    LobbyHost.prototype.buyMilestone.call(this, playerId, c, REVERED_COST, "Revered Advancement", rng);
+    if (!c || !ownsAbility(c, "revered-advancement") || (c.reverence || 0) < revCost(c, REVERED_COST)) return;
+    LobbyHost.prototype.buyMilestone.call(this, playerId, c, revCost(c, REVERED_COST), "Revered Advancement", rng);
   }
   buyMilestone(playerId, c, cost, name, rng) {
     const spent = spendRev(c, cost); // #68: a glitch gives +1 and the Milestone still comes
@@ -1272,6 +1322,9 @@ export class LobbyHost {
       drops[c.name] = { drop: sessionRise(c.network), credit: creditTick(c.network, c.karma) };
       delete c.practiceRollSpent; // Practice Roll: a new session, a new cheap reroll
     }
+    // The Magic 8 Ball's awards end with the session.
+    this.eightRoom = null;
+    spreadEight(this.characters, {});
     // The Black Market: 10 new dealers online.
     bmNewSession(this.bmRoom);
     this.saveBmRoom();
@@ -1442,6 +1495,7 @@ export class LobbyHost {
     if (message.type === "net") return this.netFromPlayer(playerId, message);
     if (message.type === "superior-reverence") return this.superiorReverence(playerId);
     if (message.type === "revered-advancement") return this.reveredAdvancement(playerId);
+    if (message.type === "shake-eight") return this.shakeEight(playerId);
     if (message.type === "dt-invert") return invertCheck(this, playerId, { checkId: String(message.checkId || "") }); // Inverted Outcome on another player's check
     if (message.type === "sh-read-receipts") return this.readReceipts(playerId);
     if (message.type === "sh-leak") return this.leakScript(playerId);
@@ -1451,7 +1505,9 @@ export class LobbyHost {
       if (!c || !hasGhostEyes(c)) return;
       // #47 bit them: remembered for #69 (2026-12-16).
       if (String(message.name || "").startsWith(SKULL_BITE) && !c.skullBitten) { c.skullBitten = true; this.save(); this.broadcast(); }
-      return this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} just hallucinated: ${String(message.name || "").slice(0, 120)}${message.truth ? " (true)" : ""}`, unread: false });
+      const xp = eightOn(c, "visions") ? EIGHT.xp : 0; // the Magic 8 Ball's award 1
+      if (xp) { c.xp = (c.xp || 0) + xp; this.save(); this.broadcast(); }
+      return this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} just hallucinated: ${String(message.name || "").slice(0, 120)}${message.truth ? " (true)" : ""}${xp ? ` (+${xp} XP)` : ""}`, unread: false });
     }
     // #68 (2026-12-16): arm the Reverence glitch for this player's next spend (engine/revglitch.js).
     if (message.type === "rev-glitch-arm") {
@@ -1973,7 +2029,8 @@ export class LobbyHost {
   }
 
   // Give a reward: XP and Karma add up; an Item or Award is noted on the sheet.
-  give(to, kind, amount, text = "") {
+  // from: who the card says it's from, when it isn't the GM (the Magic 8 Ball; Jason, 2026-12-24).
+  give(to, kind, amount, text = "", from = "") {
     if (!GIFT_KINDS.includes(kind)) return 0;
     const n = Math.max(1, Math.min(999999, Math.floor(Number(amount) || 1)));
     const note = String(text).slice(0, 80);
@@ -1989,11 +2046,12 @@ export class LobbyHost {
       else if (kind === "Reverence") {
         // Capped at 10, like Spaceship Architect (Jason, 2026-11-28).
         const before = Math.min(REVERENCE_MAX, c.reverence || 0);
-        c.reverence = Math.min(REVERENCE_MAX, before + n);
+        const worth = revGain(c, n); // (doubled by the Magic 8 Ball's award 2)
+        c.reverence = Math.min(REVERENCE_MAX, before + worth);
         c.reverenceUnlocked = true;
         amount = c.reverence - before;
-        if (amount < n) text = `Reverence is capped at ${REVERENCE_MAX}; you now have ${c.reverence}.`;
-        extra = { total: c.reverence, capped: amount < n };
+        if (amount < worth) text = `Reverence is capped at ${REVERENCE_MAX}; you now have ${c.reverence}.`;
+        extra = { total: c.reverence, capped: amount < worth };
         if (!amount) continue; // already full: nothing to celebrate
         given += 1;
       } else if (kind === "Milestone") {
@@ -2005,9 +2063,9 @@ export class LobbyHost {
         restoreFighter(c);
         amount = 1;
       } else (c.items ||= []).push({ kind, name: note || kind, amount: n });
-      this.send({ type: "gift", kind, amount, text, ...extra }, pid);
+      this.send({ type: "gift", kind, amount, text, ...(from ? { from } : {}), ...extra }, pid);
       // The stream: no notes and no totals; Items and Yomi could be secrets, so they never go*. An Award's note is its name.
-      if (!["Item", "Yomi"].includes(kind)) this.streamEvent("cards", pid, { what: "gift", kind, amount, ...(kind === "Award" ? { text: note } : {}), ...(kind === "Reverence" ? { total: c.reverence } : {}), ...(extra.bars ? { bars: extra.bars } : {}) });
+      if (!["Item", "Yomi"].includes(kind)) this.streamEvent("cards", pid, { what: "gift", kind, amount, ...(from ? { from } : {}), ...(kind === "Award" ? { text: note } : {}), ...(kind === "Reverence" ? { total: c.reverence } : {}), ...(extra.bars ? { bars: extra.bars } : {}) });
     }
     this.save();
     this.broadcast();
@@ -2172,16 +2230,16 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
 }
 
 // The parts of a character only the GM's computer ever changes (playerView).
-const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "net", "network", "ghost", "superiorUsed", "record"];
+const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "record"];
 // What a player sees when something has to wait for the GM's computer (Jason, 2026-12-15).
 const WAITS = (what) => `${what} goes through as soon as the GM's computer is back.`;
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy, onGhostQueueAll }) {
+  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostQueueAll }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy, onGhostQueueAll };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostQueueAll };
     this.clock = null;        // play clock view from the GM, and when it arrived
     this.clockAt = 0;
     this.playerId = playerId;
@@ -2348,6 +2406,7 @@ export class LobbyGuest {
     if (msg.type === "shop-update") return this.handlers.onShopUpdate?.(msg);
     if (msg.type === "item-used") return this.handlers.onItemUsed?.(msg);
     if (msg.type === "rev-glitch") return this.handlers.onRevGlitch?.(msg); // #68
+    if (msg.type === "eight-award") return this.handlers.onEightAward?.(msg); // the Magic 8 Ball
     if (msg.type === "skull-flyby") return this.handlers.onSkullFlyBy?.(msg); // #69
     if (msg.type === "alarm") return this.handlers.onAlarm?.(msg);
     // Campaign Ends (Jason, 2026-12-16): the GM rolls the end credits on every player's screen too.
@@ -2472,6 +2531,10 @@ export class LobbyGuest {
   // Revered Advancement: spend 8 Reverence for a Milestone.
   reveredAdvancement() {
     return this.sendLater({ type: "revered-advancement" }, { waiting: "Revered Advancement", fail: (text) => this.handlers.onError?.(text) });
+  }
+  // The Magic 8 Ball: the GM's computer rolls the award ("eight-award" comes back and starts the show).
+  shakeEight() {
+    return this.sendLater({ type: "shake-eight" }, { waiting: "The Magic 8 Ball", fail: (text) => this.handlers.onError?.(text) });
   }
   // Superior Reverence: spend 3 Reverence for a Milestone.
   superiorReverence() {

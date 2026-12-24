@@ -11,8 +11,9 @@ import { audioPrefs } from "./audioprefs.js";
 import { showNetResult } from "./netachievement.js";
 import { showGmGift } from "./giftcards.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, coreInfo, exertionMax, rollingDice } from "../engine/rules.js";
-import { milestoneXp, coinFlipsLeft, useCoinFlip, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { milestoneXp, coinFlipsLeft, useCoinFlip, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, usesPracticeRoll, THE_ONE, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
+import { eightRoll } from "../engine/magic8.js";
 import { showAttributeAward } from "./attraward.js";
 import { unlockedAttributes } from "../engine/attrawards.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
@@ -846,7 +847,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const cost = () => rerollCost(getCharacter());
     // Kismet (Chaos Engineer): every reroll costs 1, and it isn't the Practice Roll.
     const kismet = () => ownsAbility(getCharacter(), "ce:kismet");
-    const spend = () => { const n = cost(); lobby.spendReverence(n, `reroll ${title}`, n === 1 && !kismet()); };
+    const spend = () => { const n = cost(); lobby.spendReverence(n, `reroll ${title}`, usesPracticeRoll(getCharacter())); };
     const canReroll = () => (reverenceOf(getCharacter()) ?? 0) >= cost();
     const throwTitle = () => `${c.name} · ${title}${run.throws.length ? " 💥" : ""}`;
     // Settings > Dice colors (Jason, 2026-12-02: checks were still all green): each die in its Attribute's colour
@@ -901,7 +902,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
             await playRollReveal({
               host: $("diceRollShell"), difficulty: check.dc || null, hideDifficulty: Boolean(check.secret), kept: ct.kept,
               skill: check.skill ? { name: check.skill, value: skillLv } : null,
-              mods: [["Core", -core()], ["Lucky 7's", luckySevens(c, after.sevens)], ["Agent of Chaos", bonus(after.values, 0)]].filter(([, v]) => v),
+              mods: [["Core", -core()], ["Lucky 7's", luckySevens(c, after.sevens)], ["Agent of Chaos", bonus([], 0) - eightRoll(c)], ["Magic 8 Ball", eightRoll(c)]].filter(([, v]) => v),
               total: ct.total, kind: resultKind(ct.total, check.dc),
             });
             revealed = true;
@@ -913,7 +914,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
           const tricks = checkTrickOptions(me, { first: !run.throws.length, final: !after.pending, kind: after.pending ? null : resultKind(runTotal(after), check.dc), session: tSession });
           if (!canReroll() && !tricks.length) { keep(); return; }
           const confirmRow = () => showRollConfirm({
-            host: $("diceRollActions"), total: runTotal(after), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(),
+            host: $("diceRollActions"), total: runTotal(after), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(), practice: usesPracticeRoll(getCharacter()),
             onConfirm: () => keep(),
             onReroll: () => { forgetRoll(keepKey, run.throws.length); spend(); rollForMe(); }, // (the extra die comes back after a reroll)
             tricks,
@@ -945,8 +946,8 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       // How to roll: dice, rules, modifiers and their sum (Jason, 2026-11-30).
       guide: {
         dice: `${poolText(own)} ${check.attr}${exertion ? ` + ${exertion}d12 Exertion` : ""}`,
-        rules: [many ? "Keep your two highest dice." : "Add your dice together.", ...(ownsAbility(c, "ce:lucky-sevens") ? ["Lucky 7's: add +2 for each 7 you roll (a 7 that fused counts too)."] : []), ...(hasAbility(c, "explode", check.attr) ? [`Dice Explosions! (${check.attr}): ${abilityInfo(`explode:${check.attr}`).text}`] : []), ...(fuses ? [`Die Fusion (${check.attr}): ${abilityInfo(`fusion:${check.attr}`).text}`] : [])],
-        mods: [...(check.skill ? [[check.skill, skillLv]] : []), ...(core() ? [["Core penalty", -core()]] : []), ...(bonus([], 0) ? [["Agent of Chaos", bonus([], 0)]] : [])],
+        rules: [many ? "Keep your two highest dice." : "Add your dice together.", ...(ownsAbility(c, "ce:lucky-sevens") ? ["Lucky 7's: add +2 for each 7 you roll (a 7 that fused counts too)."] : []), ...(hasAbility(c, "explode", check.attr) ? [`Dice Explosions! (${check.attr}): ${abilityInfo(`explode:${check.attr}`).text}`, ...(ownsAbility(c, THE_ONE) ? [`The One: ${abilityInfo(THE_ONE).text}`] : [])] : []), ...(fuses ? [`Die Fusion (${check.attr}): ${abilityInfo(`fusion:${check.attr}`).text}`] : [])],
+        mods: [...(check.skill ? [[check.skill, skillLv]] : []), ...(core() ? [["Core penalty", -core()]] : []), ...(bonus([], 0) - eightRoll(c) ? [["Agent of Chaos", bonus([], 0) - eightRoll(c)]] : []), ...(eightRoll(c) ? [["Magic 8 Ball", eightRoll(c)]] : [])],
         sum: skillLv - core() + bonus([], 0),
       },
       reverence: canReroll() ? reverenceOf(getCharacter()) : null, cost, onReroll: spend,
@@ -1015,7 +1016,8 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
 
   // Every GM gift (and the Party tab's Heal and Revive) has its own card and sound (ui/giftcards.js;
   // Jason, 2026-12-16), one at a time.
-  function showGift(msg) { showGmGift(msg); }
+  // (what the Magic 8 Ball gives waits until its award has been read and closed)
+  function showGift(msg) { if (document.querySelector(".eight-layer")) setTimeout(() => showGift(msg), 300); else showGmGift(msg); }
 
   // Inverted Outcome on another player's critical check (the GM's computer offers it; engine/dicetricks.js).
   if (lobby?.invertCheck) listenForTrickOffers({ confirmBox, showNotice, invertCheck: (id) => lobby.invertCheck(id) });

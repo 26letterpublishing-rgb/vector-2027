@@ -323,7 +323,7 @@ export function roll(roller, { makeRun, title = "Death save", subtitle = "", dif
         const again = result < difficulty ? reroll() : null;
         if (!again) { await wait(DEATH_SCENE.resultMs); if (mine === turn) finish(); return; }
         const row = document.createElement("div"); row.className = "ds-again";
-        row.innerHTML = `<button type="button" class="spend">Spend ${again.cost} Reverence to Reroll${again.cost < 2 ? (again.kismet ? " (Kismet)" : " (Practice Roll)") : ""}<small>You have ${again.have}</small></button><button type="button" class="keep">Confirm Result</button>`;
+        row.innerHTML = `<button type="button" class="spend">Spend ${again.cost} Reverence to Reroll${again.cost < 2 ? (again.kismet ? " (Kismet)" : again.practice === false ? "" : " (Practice Roll)") : ""}<small>You have ${again.have}</small></button><button type="button" class="keep">Confirm Result</button>`;
         row.querySelector(".keep").addEventListener("click", () => { row.remove(); finish(); });
         row.querySelector(".spend").addEventListener("click", () => {
           row.remove();

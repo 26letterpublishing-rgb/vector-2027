@@ -2,7 +2,7 @@
 // The drawn balls leave the machine, fly around the screen and land in the corner of their own Ability card, where
 // they keep spinning (Jason, 2026-12-22). One see-through canvas over the page; positions are screen pixels.
 import * as THREE from "../vendor/three.module.min.js";
-import { ballAuras, ballMaterial, ballSize } from "./ballfx.js";
+import { ballAuras, ballMaterial, ballOrder, ballSize } from "./ballfx.js";
 
 const FLY = 0.95, LAND = 0.72, GAP = 0.18; // seconds
 // skin(id): the ball's texture; kind(id): which design (the rare ones: ui/ballfx.js).
@@ -29,6 +29,7 @@ export function ballFlight({ balls, skin, kind = (id) => id, color, sound = {}, 
   const list = balls.map((b, i) => {
     const mesh = new THREE.Mesh(sphere, ballMaterial(kind(b.id), color(b.id), skin(b.id)));
     mesh.rotation.x = 0.25;
+    mesh.renderOrder = ballOrder(kind(b.id));
     scene.add(mesh);
     const trail = Array.from({ length: 14 }, (_, k) => {
       const m = new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: color(b.id), transparent: true, opacity: 0.5 * (1 - k / 14), depthWrite: false }));

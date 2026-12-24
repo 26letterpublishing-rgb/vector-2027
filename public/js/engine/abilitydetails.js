@@ -87,6 +87,8 @@ export const ABILITY_DETAILS = {
   "ban-hammer": { use: AT_MILESTONE, example: "Smash a card you'll never want, and it stops taking up one of your three slots." },
   "rarity-detector": { use: AT_MILESTONE, example: "A card marked Rare may not come up again for a long time. A Frequent one probably will." },
   "revered-advancement": { use: "Tap the button under your Reverence.", example: "You have 9 Reverence. Spend 8 and a Milestone reward is yours to choose, with 1 Reverence left." },
+  "the-one": { use: "Always on.", example: "You roll a 1 on a d8 that can explode. It adds a d10, just as an 8 would." },
+  "magic-8-ball": { use: "Tap it on your Abilities tab, once per session.", example: "You shake it and it shows a 5. Everyone in the party has a ×2 Amp for the rest of the session." },
   "one-free-reroll": { use: AT_MILESTONE, example: "You don't like any of the three cards. Tap Reroll for three new ones." },
   "well-rounded": { use: "Happens by itself at Milestones 5, 10, 15 and so on.", example: "At Milestone 5 you choose an Ability and also get 8 XP." },
 };

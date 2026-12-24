@@ -5,6 +5,7 @@
 //   *The 5 seconds are fight time, so they stop whenever the fight does.
 //   *It lands even if the sender goes down first, and a diving Drone can't be shot down.
 // combat.state.strikes = [{ id, kind: "package" | "kamikaze", unitId, hex, at, n? (which Drone) }]
+import { withEightAmp } from "./magic8.js"; // the Magic 8 Ball's ×2 Amp
 import { attributeRating, computeDamage } from "./rules.js";
 import { hexCenter, hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
@@ -45,11 +46,11 @@ function landPackage(cb, unit, { hex }) {
   cb.log(`BOOM! ${unit.character.name}'s Special Delivery lands on hex ${hex.col + 1},${hex.row + 1}: ${PACKAGE.dice}d${PACKAGE.sides} = ${raw}${caught.length ? `, catching ${caught.map(({ u }) => u.character.name).join(", ")}` : " (no one there)"}.`, { kind: "crit", unitId: unit.id, detail: [results.join(" + ")] });
   for (const { u, d } of caught) {
     const phase = cb.effectivePhase(u);
-    const damage = computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: phase, phaseMult: cb.phaseDamage(unit, u, phase), blast: d ? PACKAGE.nearShare : 1, ...cb.splashMults(unit, u), joker: ownsAbility(unit.character, "joker") });
+    const damage = computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: phase, phaseMult: cb.phaseDamage(unit, u, phase), blast: d ? PACKAGE.nearShare : 1, ...cb.splashMults(unit, u), ...withEightAmp(unit.character), joker: ownsAbility(unit.character, "joker") });
     const r = cb.dealDamage(unit, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: d ? "package, 1 hex away" : "package, same hex" });
     if (!u.defeated && r?.reachedHp && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) cb.interrupt(u);
   }
-  cb.blastObjects(objects, (v) => computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: "decision", blast: v.share, ...cb.redline(unit) }).applied, unit.id);
+  cb.blastObjects(objects, (v) => computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: "decision", blast: v.share, ...cb.redline(unit), ...withEightAmp(unit.character) }).applied, unit.id);
   if (objects.length) cb.objectsChanged();
   return false;
 }

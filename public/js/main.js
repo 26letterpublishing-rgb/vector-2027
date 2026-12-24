@@ -27,8 +27,9 @@ import {
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff, skillLevel, aimSecondsFor,
   fightSide,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners, tableDice, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery, clampStrike, savedStrikes, isPlainStrike, strikeEffects, STRIKE_RULES } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, tableDice, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, usesPracticeRoll, ownsAbility, QUICK_CHANGE_SECONDS, lottery, clampStrike, savedStrikes, isPlainStrike, strikeEffects, STRIKE_RULES } from "./engine/abilities.js";
 import { openVendingMachine } from "./ui/vending.js";
+import { showMagic8 } from "./ui/magic8.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint" || id === "rocket-feet";
 // Mech actions that pick a hex on the map first (Triple Rockets, a Laser Sword dash).
@@ -410,7 +411,7 @@ function setUpGmMenu() {
       // (Reverence given during the fight stays theirs after Reset Combat.)
       const vitals = combat.unit(unitId).startVitals;
       if (vitals && rc.reverence !== undefined) { vitals.reverence = Math.max(0, (vitals.reverence || 0) + (rc.reverence || 0) - (c.reverence || 0)); if (rc.reverenceUnlocked && !c.reverenceUnlocked) vitals.reverenceUnlocked = true; }
-      for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
+      for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder", "eight"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
       // Before the fight starts, or taken out of it: the GM Menu's Heal, Restore and Permanently Kill change the roster, so they come from there.
       if (combat.state.status === "setup" || combat.unit(unitId).left) {
         if (rc.hp) c.hp = { ...rc.hp };
@@ -923,14 +924,15 @@ export function maybeStartRoll() {
         reverence: canReroll() ? reverence() : null,
         cost: cost(),
         kismet: ownsAbility(roller_, "ce:kismet"),
+        practice: usesPracticeRoll(roller_, { check: !spec.damage }),
         lucky,
         onLucky: () => { const r = combat.useLucky(spec.roller); if (r?.ok !== false) throwAgain(); },
         onConfirm: () => { roller.stop(); finish(results); },
         onReroll: () => {
-          const n = cost();
+          const n = cost(), practice = usesPracticeRoll(roller_, { check: !spec.damage });
           const spent = combat.spendReverence(spec.roller);
           // A phone's spend goes to the GM; its own count updates with the next sync.
-          if (guest && roller_.reverence >= n) { roller_.reverence -= n; if (n === 1 && !ownsAbility(roller_, "ce:kismet")) roller_.practiceRollSpent = true; }
+          if (guest && roller_.reverence >= n) { roller_.reverence -= n; if (practice) roller_.practiceRollSpent = true; }
           if (spent?.ok !== false) throwAgain();
         },
         tricks,
@@ -3129,6 +3131,7 @@ async function startGuest(name) {
     onGhostQueueAll: () => queueAllHallucinations(),
     // Ghost Eyes (2026-12-16): #68 the Reverence glitch (out of a fight); #69 the skull flying past, after the Ghostwalker's.
     onRevGlitch: (msg) => showReverenceGlitch(msg),
+    onEightAward: (msg) => showMagic8(msg.n, { onClose: () => { app.sig = ""; runCardQueue(); } }), // the Magic 8 Ball
     onSkullFlyBy: (msg) => { const order = Math.max(1, Math.min(20, Math.floor(Number(msg.order) || 1))); setTimeout(() => { if (!slotTaken()) hold(skullFlyBy({ fromLeft: true, pitch: pitchFor(order) })); }, delayFor(order)); // (not over this player's own hallucination)
      },
     onDelivered: (msg) => droneArrived(msg.orders, msg.character?.name || lobbyClient?.character?.name || ""),

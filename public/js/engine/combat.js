@@ -23,13 +23,14 @@ import {
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
 import { tallyDown, tallyCrit, tallyHit } from "./record.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
+import { THE_ONE, usesPracticeRoll, newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
+import { eightRoll, withEightAmp } from "./magic8.js"; // the Magic 8 Ball's awards
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
 import { straightHexes } from "./terrain.js";
 import { segmentsCross } from "./walls.js";
@@ -3696,12 +3697,12 @@ export class Combat {
     const pf = this.profileOf(p);
     // Flashbang: −4 To-Hit for 5 s.
     const flashed = ((this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0) + (this.unit(p.attackerId)?.cursed || 0) + (this.unit(p.attackerId)?.action?.frozenToHit || 0);
-    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack) + this.eyeBonus(p) + (p.distract || 0) + this.hunterBonus(p) /* Drone Shepherd: Distractions, Hunter-Killer */ + this.heatBonus(A, pf) + luckySevens(A, sevens), corePenalty: this.rollPenalty(A, p.attack) });
+    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack) + this.eyeBonus(p) + (p.distract || 0) + this.hunterBonus(p) /* Drone Shepherd: Distractions, Hunter-Killer */ + this.heatBonus(A, pf) + luckySevens(A, sevens) + eightRoll(A), corePenalty: this.rollPenalty(A, p.attack) });
   }
   defenseCheck(p, results, sevens = 0) {
     const target = this.unit(p.targetId), T = target.character;
     return checkTotal({
-      results, skill: skillLevel(T, this.defenseOf(p).skill), modifier: this.dodgeModifier(p) + luckySevens(T, sevens),
+      results, skill: skillLevel(T, this.defenseOf(p).skill), modifier: this.dodgeModifier(p) + luckySevens(T, sevens) + eightRoll(T),
       corePenalty: this.rollPenalty(T, p.defense), discardHighest: this.dropsHighDie(target, p.targetPhase),
     });
   }
@@ -3721,7 +3722,7 @@ export class Combat {
   // doesn't shoot a bullet (Jason, 2026-12-06). Not a Mech's weapons*.
   armAmpFor(A, pf) {
     // Black Market weapons: × the weapon's Amp and Amp rounds. Aftermarket: × its Amp ×1.2.
-    return AF.aftermarketAmp(pf, BM.withBmAmp(pf, this.cyberArmAmp(A, pf)));
+    return withEightAmp(A, AF.aftermarketAmp(pf, BM.withBmAmp(pf, this.cyberArmAmp(A, pf))));
   }
   cyberArmAmp(A, pf) {
     if (pf.damageAttr !== "STR" || pf.noMult || pf.mech || pf.kind === "gun") return {};
@@ -3844,12 +3845,14 @@ export class Combat {
       if (ownsAbility(who, "ce:lucky-sevens")) rules.push("Lucky 7's: add +2 for each 7 you roll (a 7 that fused counts too).");
       for (const attr of owners) {
         if (ownsAbility(who, `explode:${attr}`)) rules.push(`Dice Explosions! (${attr}): ${abilityInfo(`explode:${attr}`).text}`);
+        if (ownsAbility(who, `explode:${attr}`) && ownsAbility(who, THE_ONE)) rules.push(`The One (${attr}): ${abilityInfo(THE_ONE).text}`);
         if (ownsAbility(who, `fusion:${attr}`)) rules.push(`Die Fusion (${attr}): ${abilityInfo(`fusion:${attr}`).text}`);
       }
     };
     if (p.step === "damage-roll") {
       rules.push("Add up every die.");
       if (this.brutalRoll(p)) for (const id of ["brutal-fusion", "brutal-explosions"]) if (ownsAbility(who, id)) rules.push(`${abilityInfo(id).name}: ${abilityInfo(id).text}`);
+      if (this.brutalRoll(p) && ownsAbility(who, "brutal-explosions") && ownsAbility(who, THE_ONE)) rules.push(`The One: ${abilityInfo(THE_ONE).text}`);
       const core = this.rollPenalty(A, p.attack);
       rules.push("The game applies the damage multipliers after you enter your total.");
       if (core) rules.push(core > 0 ? `Then it takes your Core penalty (−${core}) off the final damage.` : `Hurt Me More adds +${-core} to your total before the multipliers.`);
@@ -3860,6 +3863,7 @@ export class Combat {
       rules.push("Keep your two highest dice.");
       abilityRules();
       mods.push([pf.skill, skillLevel(A, pf.skill)]);
+      if (eightRoll(A)) mods.push(["Magic 8 Ball", eightRoll(A)]);
       let named = 0;
       for (const [k, v] of Object.entries(pf.mods || {})) { if (!v) continue; mods.push([LABEL[k] || k, v]); named += v; }
       if (pf.modifier - named) mods.push(["Other", pf.modifier - named]);
@@ -3881,6 +3885,7 @@ export class Combat {
       if (this.dropsHighDie(this.unit(p.targetId), p.targetPhase) && (spec.sides || []).length < 2) rules.push("With no die left, your total is 0.");
       abilityRules();
       mods.push([def.skill, skillLevel(T, def.skill)]);
+      if (eightRoll(T)) mods.push(["Magic 8 Ball", eightRoll(T)]);
       const target = this.unit(p.targetId);
       const phase = this.phaseDodge(p);
       const sprint = this.sprinting(target, p.targetPhase) ? SPRINT.dodge : 0;
@@ -4019,7 +4024,7 @@ export class Combat {
     if (p.step === "attack-roll") {
       const check = this.attackCheck(A, p, values, run.sevens);
       const LABEL = { GUN: pf.name, BLADE: pf.name, CLOSE: "Up close", AIM: "Aim", TWO: "Two hands", ONE: "One hand", RNG: "Range", HIGH: "High ground", BURST: "Burst", PRONE: "Prone target", BRACE: "Brace", POINT: "Point blank", SAME: "Same hex", BOTH: "Both barrels", TRIPOD: "Tripod", FAN: "Fan the hammer", SKILL: "Skill too low", WEAK: "Too weak", WALK: "Walking fire", DASH: "Dash" };
-      const mods = listMods([...Object.entries(pf.mods || {}).map(([k, v]) => [LABEL[k] || k, v]), ["Stims", this.stimRollMod(this.unit(p.attackerId), p.attack)], ["Targeting Eye", this.eyeBonus(p)], ["Lucky 7's", luckySevens(A, run.sevens)]], check.modifier || 0);
+      const mods = listMods([...Object.entries(pf.mods || {}).map(([k, v]) => [LABEL[k] || k, v]), ["Stims", this.stimRollMod(this.unit(p.attackerId), p.attack)], ["Targeting Eye", this.eyeBonus(p)], ["Lucky 7's", luckySevens(A, run.sevens)], ["Magic 8 Ball", eightRoll(A)]], check.modifier || 0);
       if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
       let difficulty = null;
       if (pf.targetNumber && (pf.kind === "grenade" || (pf.rocket && !pf.lockOn) || p.objectTarget) && !pf.stickTo) difficulty = pf.targetNumber;
@@ -4031,7 +4036,7 @@ export class Combat {
     const def = this.defenseOf(p);
     const check = this.defenseCheck(p, values, run.sevens);
     const guard = this.guardBonus(target), sprint = this.sprinting(target, p.targetPhase) ? SPRINT.dodge : 0, prone = this.proneModifier(p);
-    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone], ["Stims", this.stimRollMod(target, p.defense)], ["Habits", SH.habitsDodge(target, p.attackerId)], ["Unobserved", FT.unobservedDodge(this, target, p)], ["Lucky 7's", luckySevens(T, run.sevens)]], check.modifier || 0);
+    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone], ["Stims", this.stimRollMod(target, p.defense)], ["Habits", SH.habitsDodge(target, p.attackerId)], ["Unobserved", FT.unobservedDodge(this, target, p)], ["Lucky 7's", luckySevens(T, run.sevens)], ["Magic 8 Ball", eightRoll(T)]], check.modifier || 0);
     if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
     const need = p.attack?.check?.total ?? 0;
     let coin = false;
@@ -4208,15 +4213,15 @@ export class Combat {
     const cost = rerollCost(c, { check: !spec.damage });
     if ((c.reverence || 0) < cost) return { ok: false, error: `${cost} Reverence needed.` };
     const spent = spendRev(c, cost);
-    const kismet = ownsAbility(c, "ce:kismet");
+    const kismet = ownsAbility(c, "ce:kismet"), practice = usesPracticeRoll(c, { check: !spec.damage });
     if (spent.glitch) {
       // #68: the reroll is free and Reverence goes up by 1 (*Practice Roll isn't used up).
       this.log(`${c.name} rerolls ${spec.purpose}. A glitch: +1 Reverence instead of spending it.`, { kind: "action", unitId });
       this.emit({ type: "reverence", unitId, left: c.reverence, glitch: true, before: spent.before });
       return { ok: true };
     }
-    if (cost === 1 && !kismet) c.practiceRollSpent = true;
-    this.log(`${c.name} spends ${cost} Reverence to reroll ${spec.purpose}${kismet ? " (Kismet)" : cost === 1 ? " (Practice Roll)" : ""}.`, { kind: "action", unitId });
+    if (practice) c.practiceRollSpent = true;
+    this.log(`${c.name} spends ${cost} Reverence to reroll ${spec.purpose}${kismet ? " (Kismet)" : practice ? " (Practice Roll)" : ""}.`, { kind: "action", unitId });
     this.emit({ type: "reverence", unitId, left: c.reverence });
     return { ok: true };
   }
@@ -4248,7 +4253,7 @@ export class Combat {
     const def = this.defenseOf(p);
     const ones = rollingDice(T, def.attribute).map(() => 1);
     if (!ones.length) return false;
-    const least = checkTotal({ results: ones, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p), corePenalty: corePenalty(T), discardHighest: this.dropsHighDie(target, p.targetPhase) }).total;
+    const least = checkTotal({ results: ones, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p) + eightRoll(T), corePenalty: corePenalty(T), discardHighest: this.dropsHighDie(target, p.targetPhase) }).total;
     return least > total;
   }
   // *The Dodge is still rolled (in the background, by the GM's computer), so a big enough Dodge is still the

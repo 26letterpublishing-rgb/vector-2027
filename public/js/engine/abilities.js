@@ -8,6 +8,7 @@
 //
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
+import { EIGHT, MAGIC_8, eightOn, eightRoll, revCost, revGain } from "./magic8.js";
 import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
 import { REAL_CLASS_ABILITIES, GHOST_EYES, CLASS_BONUS, GHOST_HIGH_BALLS } from "./classabilities.js";
@@ -500,6 +501,22 @@ SKILL_ABILITIES["revered-advancement"] = {
   text: "You may spend 8 Reverence to gain 1 Milestone.",
 };
 
+// Two extremely rare ones (Jason, 2026-12-24), 1 ball each once their conditions are met.
+// The One: "Exploding dice explode when the number 1 is rolled as well" (Brutal Explosions' damage dice too).
+export const THE_ONE = "the-one";
+export const ONE_NEEDS = { explode: 4, score: 90 };
+export const explodingAttributes = (c) => attributeKeys(c).filter((a) => hasAbility(c, "explode", a)).length;
+SKILL_ABILITIES[THE_ONE] = {
+  title: "The One", attr: null, requires: {}, tagText: "Exploding dice",
+  needs: (c) => explodingAttributes(c) >= ONE_NEEDS.explode && vectorScoreOf(c) > ONE_NEEDS.score, ballsFor: () => 1,
+  text: "Your exploding dice also explode when they roll a 1.",
+};
+SKILL_ABILITIES[MAGIC_8] = {
+  title: "Magic 8 Ball", attr: null, requires: {}, tagText: "Once per session",
+  needs: (c) => nulRating(c) >= EIGHT.nul && vectorScoreOf(c) > EIGHT.score, ballsFor: () => 1,
+  text: "Once per session, shake it for 1 of 8 awards.",
+};
+
 // "Add a Ban Hammer ball each time one Ability is passed on three times" (Jason, 2026-12-22): character.passed counts,
 // per Ability, how often it was offered and left. Taking the XP passes on all of them; a card locked with Lock-On isn't
 // passed on; one swapped away with One Free Reroll is. One ball per Ability, whoever the character is.
@@ -665,7 +682,7 @@ export const ADRENALINE_EXERTION = 2;
 // run's `sevens`); Agent of Chaos, outside fights, +1 per 20% of Vector Score (up to +8).
 export const luckySevens = (character, sevens) => (ownsAbility(character, "ce:lucky-sevens") ? 2 * (sevens || 0) : 0);
 export function checkBonus(character, results = [], { inFight = false, sevens = results.filter((v) => v === 7).length } = {}) {
-  let bonus = luckySevens(character, sevens);
+  let bonus = luckySevens(character, sevens) + eightRoll(character);
   if (!inFight && ownsAbility(character, "ce:agent-of-chaos")) bonus += Math.min(8, Math.floor((Number(character?.network?.vectorScore) || 0) / 20));
   return bonus;
 }
@@ -674,14 +691,14 @@ export const REVERENCE_CAP = 10;
 export function luckSnowball(character) {
   if (!ownsAbility(character, "ce:luck-snowball") || character.team === "npc") return false;
   const before = character.reverence || 0;
-  character.reverence = Math.min(REVERENCE_CAP, before + 1);
+  character.reverence = Math.min(REVERENCE_CAP, before + revGain(character, 1));
   character.reverenceUnlocked = true;
   return character.reverence > before;
 }
 // Coin Flip (Jason, 2026-12-13): winning the toss gives +1 Reverence too (*Coin Flip II's flips as well). True if it did.
 export function coinReverence(character) {
   const before = character.reverence || 0;
-  character.reverence = Math.min(REVERENCE_CAP, before + 1);
+  character.reverence = Math.min(REVERENCE_CAP, before + revGain(character, 1));
   character.reverenceUnlocked = true;
   return character.reverence > before;
 }
@@ -703,7 +720,7 @@ export function coinFlipsLeft(character, session = 0) {
   return Math.max(0, per - used);
 }
 export const coinTotal = (character, dc, heads) => (heads ? (ownsAbility(character, "ce:coin-flip-2") ? dc * 2 : dc) : Math.max(0, dc - 1));
-export const coinReflipCost = (character) => (ownsAbility(character, "ce:kismet") ? 1 : 2);
+export const coinReflipCost = (character) => (ownsAbility(character, "ce:kismet") ? 1 : revCost(character, 2));
 export function useCoinFlip(character, session = 0) {
   if (!coinFlipsLeft(character, session)) return false;
   character.coinFlips = { session, used: (character.coinFlips?.session === session ? character.coinFlips.used || 0 : 0) + 1 };
@@ -712,8 +729,10 @@ export function useCoinFlip(character, session = 0) {
 // Kismet (Chaos Engineer): every reroll costs 1.
 export function rerollCost(character, { check = true } = {}) {
   if (ownsAbility(character, "ce:kismet")) return 1;
-  return check && ownsAbility(character, "practice-roll") && !character.practiceRollSpent ? 1 : 2;
+  return check && ownsAbility(character, "practice-roll") && !character.practiceRollSpent ? 1 : revCost(character, 2);
 }
+// Is it the Practice Roll that makes this reroll cost 1? (Not Kismet, and not the Magic 8 Ball's half price: it isn't used up then.)
+export const usesPracticeRoll = (character, { check = true } = {}) => check && ownsAbility(character, "practice-roll") && !character.practiceRollSpent && !ownsAbility(character, "ce:kismet") && !eightOn(character, "reverence");
 
 // Balls from an Ability's sources (each table capped at its last level).
 function sourceBalls(character, s) {
@@ -772,6 +791,8 @@ const CARD_RULES = {
   "ban-hammer": ["Smash offered Abilities (🔨)", "They leave your lottery until all others are chosen", "Up to 10 bans"],
   "revered-advancement": ["Spend 8 Reverence to gain 1 Milestone"],
   "lock-on": ["Lock an offered Ability (🔒) to keep it for your next Milestone", "It stays until you take it or unlock it"],
+  [THE_ONE]: ["Your exploding dice also explode when they roll a 1"],
+  [MAGIC_8]: ["Once per session, shake it for 1 of 8 awards", "Everyone in the party shares the award"],
   "rarity-detector": ["Milestone cards show how rare each Ability is for you"],
   "one-free-reroll": ["Once per Milestone, reroll the Abilities you're offered", "Locked cards stay"],
   "well-rounded": ["At every 5th Milestone, you get the XP and an Ability"],
@@ -861,7 +882,7 @@ export function abilityInfo(idOrName) {
 export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina", "Milestones", "Null", "Class", "Race", "Other"];
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
-  Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade"],
+  Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade", THE_ONE],
   Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5"],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
@@ -1176,7 +1197,7 @@ export function addThrow(run, character, results) {
     // A die at its max still explodes when it fused (Jason: 2d6 both on 6
     // fuse into a 12, and 2d8 are added to the pool).
     const attr = owners[i];
-    if (character && v === sides[i] && runExplodes(run, character, attr)) {
+    if (character && (v === sides[i] || (v === 1 && ownsAbility(character, THE_ONE))) && runExplodes(run, character, attr)) {
       next.sides.push(dieUp(sides[i]));
       next.owners.push(attr);
     }

@@ -195,6 +195,7 @@ function open({ color, html, extra = "", cls = "" }) {
 }
 const rainHTML = (n, chars, colors) => `<div class="gfx-rain" aria-hidden="true">${Array.from({ length: n }, (_, i) =>
   `<i style="--x:${(Math.random() * 96).toFixed(1)}%;--d:${(0.3 + Math.random() * 1.4).toFixed(2)}s;--t:${(1.2 + Math.random() * 1).toFixed(2)}s;--r:${Math.round(Math.random() * 540 - 270)}deg;--s:${10 + (Math.random() * 10 | 0)}px;--k:${colors[i % colors.length]}">${chars[i % chars.length]}</i>`).join("")}</div>`;
+let giver = "the GM"; // who the card says it's from: the GM, or the Magic 8 Ball
 const GEM_SVG = `<svg class="gfx-gem" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,4 58,24 32,60 6,24" fill="${GEM}"/><polygon points="32,4 44,24 32,60 20,24" fill="#7ff0b8"/><polygon points="6,24 58,24 44,24 32,4 20,24" fill="#c8ffe2" opacity=".65"/><polygon points="20,24 44,24 32,60" fill="#2fb070"/></svg>`;
 const TROPHY_SVG = `<svg class="gfx-trophy" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v14a14 14 0 0 1-28 0z" fill="${GOLD}"/><path d="M18 12H8a10 10 0 0 0 10 12M46 12h10a10 10 0 0 1-10 12" fill="none" stroke="${GOLD}" stroke-width="4"/><rect x="28" y="34" width="8" height="10" fill="#e0a92a"/><rect x="18" y="44" width="28" height="8" rx="2" fill="${GOLD}"/><rect x="14" y="52" width="36" height="6" rx="2" fill="#e0a92a"/><path d="M26 12v10" stroke="#fff6c8" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>`;
 
@@ -202,7 +203,7 @@ const TROPHY_SVG = `<svg class="gfx-trophy" viewBox="0 0 64 64" aria-hidden="tru
 export function showKarmaGift({ amount = 1, total = null, note = "", volume = 1 } = {}) {
   const { el, later, soft, ok, closed } = open({
     color: GOLD,
-    html: `<div class="gfx-kick">From the GM</div>${GEM_SVG}<div class="gfx-big">+0</div><div class="gfx-word">KARMA</div>
+    html: `<div class="gfx-kick">From ${esc(giver)}</div>${GEM_SVG}<div class="gfx-big">+0</div><div class="gfx-word">KARMA</div>
       ${note ? `<p class="gfx-note">${esc(note)}</p>` : ""}${total != null ? `<div class="gfx-total">You now have <b>${esc(total)}</b> Karma</div>` : ""}
       <button type="button" class="gfx-ok">Nice</button>`,
     extra: `<div class="gfx-rays" aria-hidden="true"></div>`,
@@ -226,7 +227,7 @@ export function showReverenceGift({ amount = 1, total = amount, capped = false, 
   const slots = Array.from({ length: 10 }, (_, i) => `<span class="gfx-slot ${i < had ? "had" : ""}" data-i="${i}"></span>`).join("");
   const { el, later, ok, closed } = open({
     color: CYAN,
-    html: `<div class="gfx-kick">From the GM</div><div class="gfx-halo" aria-hidden="true">✦</div><div class="gfx-big">+${esc(amount)}</div><div class="gfx-word">REVERENCE</div>
+    html: `<div class="gfx-kick">From ${esc(giver)}</div><div class="gfx-halo" aria-hidden="true">✦</div><div class="gfx-big">+${esc(amount)}</div><div class="gfx-word">REVERENCE</div>
       <div class="gfx-slots" aria-label="${esc(total)} of 10 Reverence">${slots}</div>
       <p class="gfx-note">${capped ? `Reverence is capped at 10; you now have ${esc(total)}.` : "Spend 2 to reroll a roll that went badly."}${note ? ` ${esc(note)}` : ""}</p>
       <button type="button" class="gfx-ok">Thank you</button>`,
@@ -273,7 +274,7 @@ function powerUp(o) {
 export function showXpGift({ amount = 1, note = "", volume = 1 } = {}) {
   const { el, later, ok, closed } = open({
     color: PURPLE,
-    html: `<div class="gfx-kick">From the GM</div><div class="gfx-star" aria-hidden="true">★</div><div class="gfx-big">+0</div><div class="gfx-word">XP</div>
+    html: `<div class="gfx-kick">From ${esc(giver)}</div><div class="gfx-star" aria-hidden="true">★</div><div class="gfx-big">+0</div><div class="gfx-word">XP</div>
       <div class="gfx-bar" style="--ms:900ms"><b></b></div>
       <p class="gfx-note">Spend XP on the Stats tab of your character sheet.${note ? ` ${esc(note)}` : ""}</p>
       <button type="button" class="gfx-ok">Got it</button>`,
@@ -299,7 +300,7 @@ export function showYomiGift({ amount = 1, note = "", volume = 1 } = {}) {
   const { el, later, soft, ok, closed } = open({
     color: YOMI,
     cls: "yomi",
-    html: `<div class="gfx-code" aria-hidden="true">${code}</div><div class="gfx-kick">From the GM</div><div class="gfx-skull" aria-hidden="true">☠</div>
+    html: `<div class="gfx-code" aria-hidden="true">${code}</div><div class="gfx-kick">From ${esc(giver)}</div><div class="gfx-skull" aria-hidden="true">☠</div>
       <div class="gfx-big">????</div><div class="gfx-word">YOMI</div>
       ${note ? `<p class="gfx-note">${esc(note)}</p>` : ""}<button type="button" class="gfx-ok">Pocket it</button>`,
   });
@@ -337,7 +338,7 @@ export function showHealGift({ amount = 1, full = false, bars = null, volume = 1
 export function showRestoreGift({ note = "", bars = [0.15, 0.3], volume = 1 } = {}) {
   const { el, later, soft, ok, closed } = open({
     color: HEAL,
-    html: `${isSoft() ? "" : plusesHTML(22)}<div class="gfx-kick">From the GM</div><div class="gfx-big">FULL RESTORE</div>
+    html: `${isSoft() ? "" : plusesHTML(22)}<div class="gfx-kick">From ${esc(giver)}</div><div class="gfx-big">FULL RESTORE</div>
       <div class="gfx-bar-label"><span>HP</span></div><div class="gfx-bar" style="--ms:900ms"><b style="width:${Math.round(bars[0] * 100)}%"></b></div>
       <div class="gfx-bar-label"><span>Exertion</span></div><div class="gfx-bar" style="--ms:900ms;--fill:${AMBER}"><b style="width:${Math.round(bars[1] * 100)}%"></b></div>
       <p class="gfx-note">Your HP and Exertion are full again.${note ? ` ${esc(note)}` : ""}</p><button type="button" class="gfx-ok">Back to it</button>`,
@@ -419,7 +420,8 @@ export function showAwardGift({ name = "Award", note = "", volume = 1 } = {}) {
 let giftOpen = 0;
 export const giftShowing = () => giftOpen > 0;
 let giftQueue = Promise.resolve();
-function giftCard({ kind, amount = 1, text = "", total = null, capped = false, bars = null }) {
+function giftCard({ kind, amount = 1, text = "", total = null, capped = false, bars = null, from = "" }) {
+  giver = from || "the GM"; // (each card is written as it opens)
   const note = text || "";
   switch (kind) {
     case "Karma": return showKarmaGift({ amount, total, note });

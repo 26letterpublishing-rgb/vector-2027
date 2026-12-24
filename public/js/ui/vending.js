@@ -20,7 +20,7 @@ import { tintPicture } from "./itemart.js";
 import { sound } from "./sound.js";
 import { ballFlight } from "./ballflight.js";
 import { FAMILY, paintBall } from "./ballskins.js";
-import { ballAuras, ballMaterial, ballSize, RARE } from "./ballfx.js";
+import { ballAuras, ballMaterial, ballOrder, ballSize, RARE } from "./ballfx.js";
 
 // Jason: "obnoxious" Japanese TV-commercial text after the draw. Each burst
 // pops in somewhere around the machine: the Japanese big, romaji + English small.
@@ -239,6 +239,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
   const balls = ids.map((id, i) => {
     const mesh = new THREE.Mesh(sphere, ballMaterial(kindOf(id), ballColor(id), ballSkin(id)));
     mesh.castShadow = !RARE[kindOf(id)]?.clear;
+    mesh.renderOrder = ballOrder(kindOf(id));
     machine.add(mesh);
     const body = new CANNON.Body({ mass: 0.05, shape: new CANNON.Sphere(r), linearDamping: 0.05, angularDamping: 0.1, sleepSpeedLimit: 0.05 });
     const cols = Math.max(1, Math.floor((CASE.x1 - CASE.x0) / (r * 2.2)));
@@ -368,6 +369,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
         flaps[i].open = true;
         const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 28, 18), ballMaterial(kindOf(id), ballColor(id), ballSkin(id)));
         mesh.castShadow = true;
+        mesh.renderOrder = ballOrder(kindOf(id));
         machine.add(mesh);
         const body = new CANNON.Body({ mass: 0.08, shape: new CANNON.Sphere(0.13), linearDamping: 0.2, angularDamping: 0.2 });
         body.position.set(CHUTE_X[i], 1.0, 0.86);

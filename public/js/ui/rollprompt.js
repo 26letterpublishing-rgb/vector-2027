@@ -178,7 +178,7 @@ export function promptKey() {
 //           describe(values) -> text, reverence?: number|null, cost?: () => number (Practice Roll),
 //           onReroll(), onSubmit(values), onAuto() }
 const costOf = (config) => (typeof config.cost === "function" ? config.cost() : 2);
-const rerollLabel = (have, cost) => (have >= cost ? `Spend ${cost} Reverence to Reroll${cost < 2 ? " (Practice Roll)" : ""}` : `${cost} Reverence Required`);
+const rerollLabel = (have, cost) => (have >= cost ? `Spend ${cost} Reverence to Reroll` : `${cost} Reverence Required`);
 // One box: the player rolled real dice and did all the math themselves
 // (keep two, add the Skill, explosions...). config: { key, title, subtitle,
 // reverence, cost, onReroll, onSubmit(total), onAuto }.

@@ -13,7 +13,7 @@ import { escapeHtml } from "../ui/history.js";
 import { music } from "../ui/music.js";
 import { showResultText } from "../ui/resulttext.js";
 import { showRollConfirm } from "../ui/rollconfirm.js";
-import { rerollCost, ownsAbility } from "../engine/abilities.js";
+import { rerollCost, ownsAbility, usesPracticeRoll } from "../engine/abilities.js";
 import { diceRun } from "../ui/dicerun.js";
 import { forgetRoll } from "../ui/keptroll.js";
 import { gameOverSeen } from "./fightmusic.js";
@@ -67,12 +67,13 @@ export function deathReroll(unit) {
   if (c.team !== "pc" || !c.reverenceUnlocked || (c.reverence || 0) < cost) return null;
   const kismet = ownsAbility(c, "ce:kismet");
   return {
-    cost, have: c.reverence, kismet,
+    cost, have: c.reverence, kismet, practice: usesPracticeRoll(c),
     spend: () => {
       forgetRoll(keepKey(unit)); // paid for: new dice
+      const practice = usesPracticeRoll(c);
       const r = combat.spendReverence(unit.id);
       // A phone's spend goes to the GM; its own count updates with the next sync
-      if (guest) { c.reverence -= cost; if (cost === 1 && !kismet) c.practiceRollSpent = true; }
+      if (guest) { c.reverence -= cost; if (practice) c.practiceRollSpent = true; }
       return r?.ok !== false;
     },
   };

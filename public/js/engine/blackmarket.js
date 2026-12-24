@@ -15,6 +15,7 @@
 // - An order: the Yomi is paid, the GM sets a drop time and place, the
 //   player hears about it 1d20 play-clock minutes later (Late adds 2d20),
 //   and the GM marks it received.
+import { eightOn } from "./magic8.js";
 import { cyberBlocked } from "./cybernetics.js";
 import { BM_SHOP_ITEMS, BM_WEAPONS } from "./bmweapondefs.js";
 import { parseArmor } from "./armor.js";
@@ -221,6 +222,7 @@ export function bmNewSession(room, rng = Math.random) {
 // ---- A character's side: their 8 listings, Insight reads, trust.
 // c.bm = { showing: [{ id, dealer, chance, fresh }], at, session, reads: { name: { ok } }, mods: { name: pts }, trust: { name: deals } }
 // A Cybernetic the character can't buy (has it, or the one it rules out) isn't listed.
+// The Magic 8 Ball's award 8: every listable item at once, and no dealer cheats.
 const listable = (c) => BM_ITEMS.filter((i) => i.kind !== "mech" && (i.kind !== "cyber" || !cyberBlocked(c, i.id)));
 function newListing(c, room, rng) {
   const taken = new Set(c.bm.showing.map((l) => l.id));
@@ -240,7 +242,9 @@ export function bmState(c, room, nowMs = 0, rng = Math.random) {
     s.reads = {};
     for (const l of s.showing) if (!room.online.includes(l.dealer)) l.dealer = pick(room.online, rng);
   }
-  while (s.showing.length < BM_RULES.shown) {
+  const every = eightOn(c, "market");
+  if (!every && s.showing.length > BM_RULES.shown) s.showing.length = BM_RULES.shown; // (the award is over)
+  while (every || s.showing.length < BM_RULES.shown) {
     const l = newListing(c, room, rng);
     if (!l) break;
     s.showing.push(l);
@@ -288,7 +292,7 @@ export const bmPrice = (item, dealerName) => Math.max(1, Math.round(item.price *
 const ownsPerk = (c, id) => (c?.abilities || []).some((a) => (a.id || a.name) === id);
 export function cheatChance(c, dealerName) {
   const d = bmDealer(dealerName);
-  if (!d) return 0;
+  if (!d || eightOn(c, "market")) return 0;
   const base = 100 - BM_ODDS[d.honesty].clean;
   const trust = Math.min(base / 2, BM_RULES.trustStep * (c?.bm?.trust?.[dealerName] || 0));
   const chance = Math.max(0, Math.min(100, base - trust + (c?.bm?.mods?.[dealerName] || 0)));
