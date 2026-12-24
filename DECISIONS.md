@@ -8127,3 +8127,10 @@ Jason: "Let's change Resilience to a WIL skill, and double check related abiliti
 ## Odd Sessions unlock an Attribute (Jason, 2026-12-23)
 Jason: "each odd-numbered Session, besides session 1, unlocks a non-NUL hidden attribute at level 1. It will be good for players who are confused on what skills unlock attributes." Begin Session 3, 5, 7... unlocks one for every PC who still has one hidden; the usual card says "Unlocked by Session 3", and the GM sees who got what.
 - \*Which one is random. \*Setting the Session number back and beginning it again doesn't give a second one. \*The dead get none.
+
+## Victory in the logo's lettering, and a song for Escape the Network (Jason, 2026-12-24)
+Jason: "When combat is over and "victory" shows up on the screen, make the word Victory look very similar to the Vector logo." The card now uses the logo's own V, C, T, O, and R, with an I and a Y drawn to match (`vectorVictory` in ui/terminal.js), in the logo's green.
+- \*No exclamation mark and no tilt, like the logo. \*The burst behind it is now dark with a gold edge, because green on gold was hard to read. Game Over is unchanged.
+
+Jason: "I attached a new song for the Vector side scrolling game hallucination." "Boss Stage One" (Suno, 1:19; public/assets/music/boss-stage-one.m4a) replaces the tune made in code.
+- \*It starts with the game, not on the title, plays on through lost lives, and stops at the end. \*The volume leaves room for the game's sounds. \*A phone that can't load it plays the old tune.

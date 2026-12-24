@@ -21,7 +21,8 @@ function addStyle() {
   const st = document.createElement("style"); st.id = "enStyle"; st.textContent = CSS; document.head.append(st);
 }
 
-// ---- Sounds, made in code ----
+// ---- Sounds, made in code (all but the song) ----
+const SONG = "assets/music/boss-stage-one.m4a", SONG_VOL = 0.5;
 function noises({ ctx, out: to }) {
   const out = ctx.createGain(); out.gain.value = 0.5; out.connect(to);
   const hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); { const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
@@ -39,8 +40,20 @@ function noises({ ctx, out: to }) {
     if (b % 4 > 0 || k % 4 === 0) tone(N(r + 24 + [0, minor, 7, 12, 7, minor, 7, 12][(k + b) % 8]), S16 * 1.2, { type: "square", vol: 0.026, at: next });
     next += S16; n++;
   } };
+  // Jason's song (2026-12-24, "Boss Stage One"), fetched while the title shows. A slow phone gets it a moment late; one that
+  // can't get it at all plays the tune above instead.
+  let wanted = false, playing = null;
+  const song = fetch(SONG).then((r) => { if (!r.ok) throw new Error(`song ${r.status}`); return r.arrayBuffer(); }).then((a) => ctx.decodeAudioData(a)).catch(() => null);
+  const hush = (sec) => { clearInterval(timer); if (!playing) return; const { src, vol } = playing; playing = null; vol.gain.setTargetAtTime(0, ctx.currentTime, sec / 3); src.stop(ctx.currentTime + sec); };
+  const tune = () => { next = ctx.currentTime + 0.05; n = 0; bar(); timer = setInterval(bar, 60); };
+  const begin = (buf) => {
+    if (!wanted || playing) return;
+    if (!buf) { tune(); return; }
+    const src = ctx.createBufferSource(), vol = ctx.createGain(); src.buffer = buf; src.loop = true; vol.gain.value = SONG_VOL;
+    src.connect(vol).connect(out); src.start(); playing = { src, vol };
+  };
   return { ctx,
-    music(on) { clearInterval(timer); if (on) { next = ctx.currentTime + 0.05; n = 0; bar(); timer = setInterval(bar, 60); } },
+    music(on) { wanted = on; hush(0.4); if (on) song.then(begin); },
     jump() { tone(300, 0.13, { to: 620, vol: 0.09 }); }, wall() { tone(380, 0.12, { to: 760, vol: 0.09 }); puff(0.05, { vol: 0.08 }); },
     land() { puff(0.06, { f: 500, vol: 0.2 }); }, give() { puff(0.25, { f: 900, vol: 0.16 }); },
     camera() { tone(1200, 0.09, { vol: 0.14 }); tone(1200, 0.12, { vol: 0.14, at: ctx.currentTime + 0.11 }); puff(0.35, { f: 700, vol: 0.3 }); },
@@ -52,7 +65,7 @@ function noises({ ctx, out: to }) {
     slam() { tone(150, 0.4, { type: "sine", to: 32, vol: 0.5 }); puff(0.25, { f: 900, vol: 0.35 }); },
     fanfare() { const t0 = ctx.currentTime; [[0, 57], [0.12, 61], [0.24, 64], [0.38, 69]].forEach(([d, n]) => [0, 12].forEach((o) => tone(N(n + o), 0.2, { type: "sawtooth", vol: 0.07, at: t0 + d }))); [57, 64, 69, 73, 76, 81].forEach((n) => tone(N(n), 1.8, { type: "sawtooth", vol: 0.05, at: t0 + 0.55 })); tone(110, 0.6, { type: "sine", to: 40, vol: 0.4, at: t0 + 0.55 }); for (let i = 0; i < 16; i++) tone(N(81 + [0, 4, 7, 12][i % 4] + (i >> 2) * 2), 0.12, { type: "triangle", vol: 0.05, at: t0 + 0.7 + i * 0.07 }); },
     glitch(sec) { for (let i = 0; i < sec * 14; i++) { const at = ctx.currentTime + Math.random() * sec; Math.random() < 0.5 ? puff(0.05, { f: 400 + Math.random() * 5000, vol: 0.22, at }) : tone(80 + Math.random() * 1500, 0.05, { vol: 0.07, to: 80 + Math.random() * 900, at }); } },
-    close() { clearInterval(timer); out.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => out.disconnect(), 400); } };
+    close() { wanted = false; hush(0.2); out.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => out.disconnect(), 400); } };
 }
 
 // ---- The show: glitch in, title, the game, then a card or not, glitch out. ----

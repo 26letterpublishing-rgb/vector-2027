@@ -344,6 +344,22 @@ const VEC = {
   T: "M-6 -2 L102 -16 L90 14 L62 16 L52 102 L42 136 L30 104 L36 18 L6 20 Z",
   R: "M0 0 L80 -8 L98 10 L90 46 L72 56 L106 128 L68 104 L46 62 L32 63 L26 106 L-8 118 Z M36 20 L72 16 L68 40 L34 43 Z",
 };
+// VICTORY! at the end of a fight, in the same lettering (Jason, 2026-12-24): the logo's own V, C, T, O and R, plus an
+// I and a Y drawn to match. (Used by ui/music.js; it doesn't touch the menu logo's memory.)
+const VEC_I = "M4 0 L48 -4 L38 48 L34 100 L-6 104 L2 46 Z";
+const VEC_Y = "M-8 -14 L26 0 L46 42 L66 -2 L104 -18 L70 58 L58 102 L46 138 L36 104 L38 68 Z";
+export function vectorVictory() {
+  const id = `vecCut${++vecIds}`, p = (d) => `<path fill-rule="evenodd" d="${d}"/>`, at = (x, inner) => `<g transform="translate(${x} 0)">${inner}</g>`;
+  return `<svg class="ko-logo" viewBox="-14 -52 690 176" role="img" aria-label="Victory" fill="${LOGO_PAL.solid}">
+    <defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-40" y="-40" width="200" height="200">
+    <rect x="-40" y="-40" width="200" height="200" fill="#fff"/><path d="${VEC.VCUT}" fill="#000"/></mask></defs>
+    <g transform="skewX(-10)">
+      <g transform="translate(-6 -30) skewX(-18) scale(1.3)"><g mask="url(#${id})">${p(VEC.V)}</g>${p(VEC.VLINE)}</g>
+      ${at(104, p(VEC_I))}${at(160, p(VEC.C))}${at(252, p(VEC.T))}
+      <g transform="translate(344 0) skewX(10)"><circle cx="36" cy="51" r="53"/></g>
+      ${at(436, p(VEC.R))}${at(554, p(VEC_Y))}
+    </g></svg>`;
+}
 let vecIds = 0, logoVec = false;
 // The title song preview's Restart starts over with the pixel logo (Jason: "When I click reset in the preview the logo
 // doesn't change back to the pixel version").

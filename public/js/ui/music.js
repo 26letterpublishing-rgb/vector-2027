@@ -14,6 +14,7 @@
 //   music.end("win"|"lose", { sound, card })   the finale and its card; then back to Lounge
 //   music.stop()             the fight is over
 import { sound } from "./sound.js";
+import { vectorVictory } from "./terminal.js";
 
 const LOOKAHEAD = 0.12;
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -632,7 +633,7 @@ function burstSVG() {
     const a = (k / 28) * Math.PI * 2, out = k % 2 === 0, j = out ? 1 + ((k * 37) % 7) / 30 : 1;
     pts.push(`${(Math.cos(a) * (out ? 98 : 70) * j).toFixed(1)},${(Math.sin(a) * (out ? 58 : 40) * j).toFixed(1)}`);
   }
-  return `<svg viewBox="-110 -70 220 140" aria-hidden="true"><polygon points="${pts.join(" ")}" fill="#ffc857" stroke="#100e1c" stroke-width="5" stroke-linejoin="round"/><polygon points="${pts.join(" ")}" fill="none" stroke="#ff5fa2" stroke-width="2" transform="scale(.9)"/></svg>`;
+  return `<svg viewBox="-110 -70 220 140" aria-hidden="true"><polygon points="${pts.join(" ")}" fill="#071410" stroke="#ffc857" stroke-width="4" stroke-linejoin="round"/><polygon points="${pts.join(" ")}" fill="none" stroke="#145c33" stroke-width="2" transform="scale(.9)"/></svg>`;
 }
 function showCard(kind, startAt, res, onClose) {
   closeCard(true);
@@ -640,7 +641,7 @@ function showCard(kind, startAt, res, onClose) {
   el.className = `ko ${kind === "win" ? "win" : "lose"}`;
   el.setAttribute("role", "alert");
   el.innerHTML = `<div class="ko-lines"></div><div class="ko-stage">${kind === "win" ? `<div class="ko-burst">${burstSVG()}</div>` : ""}<div class="ko-word">${
-    kind === "win" ? "VICTORY!" : [..."GAME OVER"].map(c => (c === " " ? " " : `<span>${c}</span>`)).join("")}</div></div><div class="ko-flash"></div>`;
+    kind === "win" ? vectorVictory() : [..."GAME OVER"].map(c => (c === " " ? " " : `<span>${c}</span>`)).join("")}</div></div><div class="ko-flash"></div>`;
   const timers = [];
   const card = { el, timers };
   ko = card;
