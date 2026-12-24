@@ -348,7 +348,7 @@ const VEC = {
 // I and a Y drawn to match. (Used by ui/music.js; it doesn't touch the menu logo's memory.)
 const VEC_I = "M4 0 L48 -4 L38 48 L34 100 L-6 104 L2 46 Z";
 const VEC_Y = "M-8 -14 L26 0 L46 42 L66 -2 L104 -18 L70 58 L58 102 L46 138 L36 104 L38 68 Z";
-// The word runs from -31 to 668 with its outline: centered, with room for the V's tip on a phone even when the card
+// The word runs from -31 to 648 with its outline: centered, with room for the V's tip on a phone even when the card
 // pumps to 114%. The outline is a dark copy of the whole word underneath, so no letter's edge covers its neighbor.
 export function vectorVictory() {
   const id = `vecCut${++vecIds}`, p = (d) => `<path fill-rule="evenodd" d="${d}"/>`, at = (x, inner) => `<g transform="translate(${x} 0)">${inner}</g>`;
@@ -356,9 +356,9 @@ export function vectorVictory() {
       <g transform="translate(-6 -30) skewX(-18) scale(1.3)">${v}${p(VEC.VLINE)}</g>
       ${at(104, p(VEC_I))}${at(160, p(VEC.C))}${at(252, p(VEC.T))}
       <g transform="translate(344 0) skewX(10)"><circle cx="36" cy="51" r="53"/></g>
-      ${at(436, p(VEC.R))}${at(554, p(VEC_Y))}
+      ${at(436, p(VEC.R))}${at(534, p(VEC_Y))}
     </g>`;
-  return `<svg class="ko-logo" viewBox="-58 -52 753 176" role="img" aria-label="Victory" fill="${LOGO_PAL.solid}">
+  return `<svg class="ko-logo" viewBox="-58 -52 733 176" role="img" aria-label="Victory" fill="${LOGO_PAL.solid}">
     <defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-40" y="-40" width="200" height="200">
     <rect x="-40" y="-40" width="200" height="200" fill="#fff"/><path d="${VEC.VCUT}" fill="#000"/></mask></defs>
     <g class="ko-outline" fill="#04100a" stroke="#04100a" stroke-width="15" stroke-linejoin="miter" stroke-miterlimit="3">${word(p(VEC.V))}</g>

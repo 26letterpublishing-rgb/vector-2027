@@ -8217,3 +8217,8 @@ Jason, after the preview: "Add it" (03 Other Resources/Fog of War Preview.html; 
 ## Downed NPCs leave the Turn Puck (Jason, 2026-12-24)
 Jason: "After an NPC is downed, does their pie piece stay in the Turn Puck? I don't think it should." Once their hit has been shown, their piece closes and the others fill the gap. Someone revived comes back.
 - \*PCs' pieces stay (gray, as before). \*An NPC who is asleep (they can wake up) or waiting on a death save stays until that's settled. \*If nobody would be left, the puck keeps everyone.
+
+## Victory: outline, new burst color, and the red drop (Jason, 2026-12-24)
+- Jason on the green word over the yellow burst: "Add a stroke and/or change the yellow color". The word has a dark outline; the burst and rays are \*violet (blue and white were offered). The word also fits a phone now, even as it pumps.
+- "Can you change the victory music to when the "red drop" happens in the theme song? ... just a portion", then "I like red drop full", without the "4 tiny beats that lead to the next section". It's assets/music/victory-drop.m4a: 1:19.36 to 1:27.74 of the Vector Theme. VICTORY lands on the drop, and it ends on the next big hit. Closing the card early fades it out\*. The old fanfare plays only if the file can't load\*.
+- "The Y in victory is a bit too far away": moved in.

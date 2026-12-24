@@ -577,10 +577,30 @@ function fireSting(st, t) {
 }
 
 // ================= End of the fight =================
-const winMarks = s => ({ len: 34 * s, marks: { slam: 4 * s, pump: [12 * s, 16 * s, 28 * s] } });
+const riffMarks = s => ({ len: 34 * s, marks: { slam: 4 * s, pump: [12 * s, 16 * s, 28 * s] } });
 const loseMarks = s => ({ len: 28 * s, marks: { letters: [0, 3 * s, 6 * s, 9 * s], slam: 12 * s, sag: 13 * s } });
 // ================= End of the fight =================
-// Victory: a snare pickup, then Bb - C - D MAJOR (the minor key finally resolves), then a last stab.
+// Victory plays the theme song's red drop (Jason, 2026-12-24: "I like red drop full"): 1:19.36 to 1:27.74 of
+// vector-theme.m4a, cut to its own small file. The word lands on the drop (1:20.15), the screen pumps on each bar, and
+// it ends on the song's next big hit (1:26.82), before the four tiny beats that lead on. If the file isn't here yet,
+// the old fanfare below plays instead.
+const DROP_URL = "assets/music/victory-drop.m4a", DROP_AT = 0.79, DROP_BAR = 4 * 60 / 143.5, DROP_HIT = 7.46;
+const winMarks = () => ({ len: DROP_HIT + 0.15, marks: { slam: DROP_AT, pump: [1, 2, 3].map(n => DROP_AT + n * DROP_BAR).concat(DROP_HIT) } });
+let dropBuf = null, dropLoading = null;
+function loadDrop() {
+  if (dropBuf || !sound.ctx) return Promise.resolve();
+  return dropLoading ||= fetch(DROP_URL).then(r => { if (!r.ok) throw new Error(`song ${r.status}`); return r.arrayBuffer(); })
+    .then(a => sound.ctx.decodeAudioData(a)).then(b => { dropBuf = b; }).catch(() => {}).finally(() => { dropLoading = null; });
+}
+function redDrop(t0) {
+  const c = ctx, src = c.createBufferSource(), vol = c.createGain();
+  src.buffer = dropBuf; src.connect(vol).connect(sound.music); src.start(t0);
+  // Closing the card early fades it out.
+  const stop = () => { vol.gain.setValueAtTime(1, c.currentTime); vol.gain.linearRampToValueAtTime(0, c.currentTime + 0.4); src.stop(Math.max(t0, c.currentTime) + 0.45); };
+  return { ...winMarks(), stop };
+}
+const finale = (kind, t) => inKey(() => (kind !== "win" ? gameOver(t) : dropBuf ? redDrop(t) : victory(t)));
+// The old Victory fanfare: a snare pickup, then Bb - C - D MAJOR (the minor key finally resolves), then a last stab.
 // Returns { len, marks } where marks are the beats the screen pumps on (seconds from the start).
 function victory(t0) {
   const s = 60 / bpm / 4, at = x => t0 + x * s;
@@ -602,7 +622,7 @@ function victory(t0) {
   // The last stab
   chord(at(28), 50, s * 3); tri(at(28), 38, s * 3, 0.45, bus); kk(at(28)); crash(at(28), 0.35);
   pulse(at(28), 86, s * 3, 0.25, 0.09, { out: bus }); pulse(at(28), 81, s * 3, 0.5, 0.05, { out: bus });
-  return winMarks(s);
+  return riffMarks(s);
 }
 // Game over: slow, sliding down a half step at a time to D minor, then everything sinks.
 function gameOver(t0) {
@@ -643,7 +663,7 @@ function showCard(kind, startAt, res, onClose) {
   el.innerHTML = `<div class="ko-lines"></div><div class="ko-stage">${kind === "win" ? `<div class="ko-burst">${burstSVG()}</div>` : ""}<div class="ko-word">${
     kind === "win" ? vectorVictory() : [..."GAME OVER"].map(c => (c === " " ? " " : `<span>${c}</span>`)).join("")}</div></div><div class="ko-flash"></div>`;
   const timers = [];
-  const card = { el, timers };
+  const card = { el, timers, stop: res.stop };
   ko = card;
   const msFromNow = sec => Math.max(0, (startAt + sec - clock()) * 1000);
   const at = (sec, fn) => timers.push(setTimeout(fn, msFromNow(sec)));
@@ -666,8 +686,9 @@ function showCard(kind, startAt, res, onClose) {
 }
 function closeCard(now) {
   if (!ko) return;
-  const { el, timers, onClose } = ko;
+  const { el, timers, onClose, stop } = ko;
   ko = null;
+  stop?.();
   onClose?.();
   timers.forEach(clearTimeout);
   document.body.classList.remove("gameover");
@@ -677,15 +698,15 @@ function closeCard(now) {
 }
 
 // ================= Scheduler =================
-let pendingEnd = null;
+let pendingEnd = null, waitingEnd = null; // waitingEnd: the red drop is still loading
 function schedule() {
   if (!playing) return;
   while (nextTime < ctx.currentTime + LOOKAHEAD) {
     if (pendingEnd && step % 4 === 0) {
       const { kind, card, onClose } = pendingEnd, t = nextTime;
       pendingEnd = null;
-      const res = inKey(() => (kind === "win" ? victory(t) : gameOver(t)));
-      if (card) showCard(kind, t, res, onClose);
+      const res = finale(kind, t);
+      if (card) showCard(kind, t, res, onClose); else onClose?.();
       pendingIntensity = intensity = 0;
       bpm = SONGS[song].bpm[0];
       step = 0;
@@ -717,7 +738,7 @@ export const music = {
   get playing() { return playing; },
   get level() { return pendingIntensity; },
   // A Victory / Game Over card is waiting for its beat or on screen
-  get ending() { return Boolean(pendingEnd || ko); },
+  get ending() { return Boolean(pendingEnd || waitingEnd || ko); },
   setSong(id) {
     if (!SONGS[id]) return;
     pendingSong = id;
@@ -726,7 +747,8 @@ export const music = {
   start() {
     if (playing) return true;
     if (!init()) return false;
-    playing = true; step = 0; stings.length = 0; pendingEnd = null;
+    loadDrop();
+    playing = true; step = 0; stings.length = 0; pendingEnd = waitingEnd = null;
     intensity = pendingIntensity = 0; song = pendingSong; bpm = SONGS[song].bpm[0];
     for (const g of [bassBus.gain, mus.gain]) { g.cancelScheduledValues(0); g.value = 1; }
     nextTime = ctx.currentTime + 0.06;
@@ -736,7 +758,7 @@ export const music = {
   },
   stop() {
     playing = false; clearInterval(timer); timer = null;
-    stings.length = 0; pendingEnd = null;
+    stings.length = 0; pendingEnd = waitingEnd = null;
     intensity = pendingIntensity = 0;
   },
   setLevel(n) {
@@ -753,13 +775,17 @@ export const music = {
     stings.length = 0;
     if (withSound && playing) { pendingEnd = { kind, card, onClose }; return; } // lands on the next beat
     if (withSound && init()) {
-      const t = ctx.currentTime + 0.08;
-      const res = inKey(() => (kind === "win" ? victory(t) : gameOver(t)));
-      if (card) showCard(kind, t, res, onClose); else onClose?.();
+      const go = () => {
+        const t = ctx.currentTime + 0.08, res = finale(kind, t);
+        if (card) showCard(kind, t, res, onClose); else onClose?.();
+      };
+      if (kind !== "win" || dropBuf) { go(); return; }
+      const me = waitingEnd = {}; // the song's file first (1.5 s at most)
+      Promise.race([loadDrop(), new Promise(r => setTimeout(r, 1500))]).then(() => { if (waitingEnd === me) { waitingEnd = null; go(); } });
       return;
     }
     // No sound here: the card alone, on the same timing
-    if (card) showCard(kind, clock() + 0.05, kind === "win" ? winMarks(60 / bpm / 4) : loseMarks(60 / 96 / 4), onClose);
+    if (card) showCard(kind, clock() + 0.05, kind === "win" ? winMarks() : loseMarks(60 / 96 / 4), onClose);
     else onClose?.();
   },
   closeCard: () => closeCard(true),
