@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeDuelFighter, decisionFillSeconds } from "../public/js/engine/rules.js";
 import { Combat } from "../public/js/engine/combat.js";
-import { createBoard } from "../public/js/engine/hexgrid.js";
+import { createBoard, hexCenter } from "../public/js/engine/hexgrid.js";
+import { addWall } from "../public/js/engine/walls.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { cleanCharacter } from "../public/js/engine/charfile.js";
 import { placeOrder, deliverDue, wearItem } from "../public/js/engine/shop.js";
@@ -425,4 +426,37 @@ test("INT 20: 20 Drones (25 with Flock+) are earned, saved, fly in, shoot, fall 
 test("Distractions: each Drone distracts 30% of the time (Jason, 2026-12-23)", () => {
   assert.equal(DRONE_RULES.distractChance, 0.3);
   assert.match(DRONE_SHEPHERD.find((e) => e.id === "ds:distractions").text, /30% chance/);
+});
+
+// Jason, 2026-12-24: "Can drones fly though walls? I don't think they should be able to."
+const wallAt = (combat, type = "wall", rows = [-1, 9]) => { // a wall between columns 2 and 3 (rows: how far it runs)
+  const x = (hexCenter(combat.board, { col: 2, row: 0 }).x + hexCenter(combat.board, { col: 3, row: 0 }).x) / 2, y = (r) => hexCenter(combat.board, { col: 2, row: r }).y;
+  return addWall(combat.board, { x, y: y(rows[0]) }, { x, y: y(rows[1]) }, type);
+};
+test("Drones can't fly through walls: no shots, Swarm Strike, Kamikaze, EMP or smoke past one; an opened door lets them in", () => {
+  const abilities = ["ds:tiny-guns", "ds:swarm-strike", "ds:kamikaze-drone", "ds:emp-burst", "ds:smoke-drop"];
+  const { combat, events, jane } = fight({ abilities, rng: () => 0.9 });
+  const door = wallAt(combat, "door");
+  const d = combat.state.drones.jane.flock[0]; d.status = "air";
+  const shots = () => events.filter((e) => e.type === "log" && /'s Drone (shoots|misses)|Drone.*(shoots|misses)/.test(e.entry?.text || "")).length;
+  combat.droneShoot(jane, d);
+  assert.equal(shots(), 0, "sealed off");
+  untilDecides(combat, "jane");
+  d.status = "air";
+  const swarm = () => combat.availableActions("jane").find((a) => a.id === "ds-swarm");
+  assert.deepEqual([swarm().enabled, swarm().note], [false, "walls block the way"]);
+  for (const id of ["ds-kamikaze", "ds-emp", "ds-smoke"]) assert.match(combat.choose("jane", { id, targetHex: { col: 4, row: 2 } }).error, /Walls block the way/);
+  combat.state.openedDoors = { [door]: true };
+  assert.deepEqual(swarm().targets, ["op"]);
+  combat.droneShoot(jane, d);
+  assert.equal(shots(), 1, "through the opened door");
+  assert.equal(combat.choose("jane", { id: "ds-kamikaze", targetHex: { col: 4, row: 2 } }).ok, true);
+});
+test("Drones fly around a wall when there's a way, and the Kamikaze Drone's 10 hexes count the way around", () => {
+  const { combat } = fight({ abilities: ["ds:swarm-strike", "ds:kamikaze-drone"] });
+  wallAt(combat, "wall", [-1, 6.4]); // open at the bottom
+  combat.state.drones.jane.flock[0].status = "air";
+  untilDecides(combat, "jane");
+  assert.ok(combat.availableActions("jane").find((a) => a.id === "ds-swarm").enabled);
+  assert.match(combat.choose("jane", { id: "ds-kamikaze", targetHex: { col: 8, row: 0 } }).error, /around the walls/);
 });

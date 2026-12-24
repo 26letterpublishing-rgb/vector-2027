@@ -19,6 +19,7 @@ import { hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
 import { asSeen } from "./unseen.js";
 import { withoutDormant } from "./fog.js";
+import { flightFrom } from "./droneflight.js"; // walls stop drones
 import { PACKAGE, STRIKE_SECONDS, sendStrike } from "./strikes.js";
 import { SH_RULES, quickOpposed } from "./huntercombat.js";
 import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
@@ -75,8 +76,10 @@ function fightAbilityOptionsSeen(combat, unitId) {
     }
     if (!used && a.id === "bc:special-delivery") {
       const here = combat.hexOf(unit);
-      targets = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && hexDistance(here, seenHex(combat, unit, u)) <= SPECIAL_DELIVERY.range).map((u) => ({ id: u.id, name: u.character.name }));
-      if (!targets.length) note = "no one within 10 hexes";
+      const near = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && hexDistance(here, seenHex(combat, unit, u)) <= SPECIAL_DELIVERY.range);
+      const canFly = flightFrom(combat, here, SPECIAL_DELIVERY.range);
+      targets = near.filter((u) => canFly(seenHex(combat, unit, u))).map((u) => ({ id: u.id, name: u.character.name }));
+      if (!targets.length) note = near.length ? "walls block the way" : "no one within 10 hexes";
     }
     // Signal Hunter
     const enemies = () => combat.state.units.filter((u) => u.pos && !u.defeated && combat.isEnemy(unit, u)).map((u) => ({ id: u.id, name: u.character.name }));

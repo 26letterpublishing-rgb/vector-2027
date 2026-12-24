@@ -27,6 +27,7 @@ import * as BM from "./bmweapons.js"; // Black Market weapons
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket
 import { realPos, isUnseen } from "./unseen.js";
 import { dormant } from "./fog.js";
+import { flightFrom, WALLED_OFF } from "./droneflight.js"; // walls stop Drones
 
 const EPS = 1e-9;
 const spec = (base, attribute, skill) => ({ base, attribute, skill });
@@ -309,7 +310,8 @@ export const droneMethods = {
   // Rolled out of sight: no windows, no dice. To-Hit 4D8 + 4 + the Shepherd's Computers vs the enemy's Defense;
   // 2D8 + Computers damage (Gun Drone: × INT). Computers: Jason, 2026-12-13; *it joins the dice, so multipliers scale it.
   droneShoot(owner, d) {
-    const targets = this.state.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(owner, u) && !this.inSmoke(u) && !isUnseen(u) && !dormant(this, u)); // (nobody they can't see; Jason, 2026-12-23)
+    const canFly = flightFrom(this, owner.pos && this.hexOf(owner));
+    const targets = this.state.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(owner, u) && !this.inSmoke(u) && !isUnseen(u) && !dormant(this, u) && canFly(this.hexOf(u))); // (nobody they can't see; Jason, 2026-12-23)
     if (!targets.length) return;
     const T = targets[Math.floor(this.rng() * targets.length) % targets.length];
     const roll = (dice) => dice.map((s) => 1 + Math.floor(this.rng() * s));
@@ -476,7 +478,10 @@ export const droneMethods = {
       if (ownsAbility(c, "ds:kamikaze-drone") && !f.used.kamikaze) out.push(needAir({ id: "ds-kamikaze", label: "Kamikaze", group: "drones", enabled: true, range: DRONE_RULES.kamikaze.range }));
       if (ownsAbility(c, "ds:emp-burst") && !f.used.emp) out.push(needAir({ id: "ds-emp", label: "EMP Burst", group: "drones", enabled: true }));
       if (ownsAbility(c, "ds:smoke-drop")) out.push(needAir({ id: "ds-smoke", label: "Smoke Drop", group: "drones", enabled: true }));
-      if (ownsAbility(c, "ds:swarm-strike") && !f.used.swarm) out.push({ id: "ds-swarm", label: "Swarm Strike", group: "drones", enabled: enemies.length > 0, note: enemies.length ? undefined : "no enemies", targets: enemies.map((u) => u.id) });
+      if (ownsAbility(c, "ds:swarm-strike") && !f.used.swarm) {
+        const canFly = flightFrom(this, unit.pos && this.hexOf(unit)), open = enemies.filter((u) => canFly(this.hexOf(u)));
+        out.push({ id: "ds-swarm", label: "Swarm Strike", group: "drones", enabled: open.length > 0, note: open.length ? undefined : enemies.length ? "walls block the way" : "no enemies", targets: open.map((u) => u.id) });
+      }
       if (ownsAbility(c, "ds:sky-lift")) {
         const frozen = this.state.freeze?.unitId === unit.id;
         const who = this.state.units.filter((u) => (u === unit || !this.isEnemy(unit, u)) && this.liftable(u)).map((u) => u.id);
@@ -568,6 +573,8 @@ export const droneMethods = {
       const h = choice.targetHex;
       if (!hexOk(h)) return { ok: false, error: "Pick a hex on the map." };
       if (id === "ds-kamikaze" && hexDistance(this.hexOf(unit), h) > DRONE_RULES.kamikaze.range) return { ok: false, error: `Kamikaze Drone: a hex up to ${DRONE_RULES.kamikaze.range} away.` };
+      if (id === "ds-kamikaze" && !flightFrom(this, unit.pos && this.hexOf(unit), DRONE_RULES.kamikaze.range)(h)) return { ok: false, error: flightFrom(this, unit.pos && this.hexOf(unit))(h) ? `Kamikaze Drone: around the walls, that's more than ${DRONE_RULES.kamikaze.range} hexes to fly.` : `${WALLED_OFF}.` };
+      if (!flightFrom(this, unit.pos && this.hexOf(unit))(h)) return { ok: false, error: `${WALLED_OFF}.` };
       const at = hexCenter(this.board, h);
       if (unit.pos) unit.facing = headingDegrees(unit.pos, at);
       return take({ targetHex: { col: h.col, row: h.row } }, this.droneTiming(unit, id), `${DRONE_ACTION_NAMES[id]} → hex ${h.col + 1},${h.row + 1}`);

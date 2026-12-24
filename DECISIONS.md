@@ -8253,3 +8253,9 @@ Jason: "an endgame ability that completely removes the Fire Intensity cap of 5 f
 - While Intensity is above 5 it halves after each burn (rounded down); from 5 down it drops by 1 as before (3 if prone).
 - Needs Aftermarket, Black Market Arsenal, Ordnance 5, and 10 other Black Courier Abilities.
 - \*Being prone doesn't speed up the halving. \*A normal fire weapon can't take a fire past 5, but doesn't lower a bigger one either. \*Balls come from Ordnance, from level 5. \*A counterfeit doesn't get it.
+
+## Drones can't fly through walls (Jason, 2026-12-24)
+Jason: "Can drones fly though walls? I don't think they should be able to." They could: until now the flock ignored walls. (engine/droneflight.js)
+- A Drone reaches a hex only if there's an open way to it from its Shepherd: around the wall, or through a doorway, an opened door, or a hole an explosion made. A closed door stops it. People, objects, and high ground don't.
+- This covers the Drones' own shots, Swarm Strike, Kamikaze Drone, EMP Burst, and Smoke Drop. \*The Kamikaze Drone's 10 hexes count the way around the walls. \*An EMP Burst still reaches its 3 hexes through a wall once it goes off.
+- \*Special Delivery (Black Courier) follows the same rule. \*Cart Mart deliveries onto your own hex don't. Sky Lift is unchanged: its text says it goes over walls.
