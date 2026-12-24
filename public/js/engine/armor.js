@@ -22,6 +22,7 @@
 // A third kind, for NPCs only: extra Stability ○ (extrastability.js), under everything worn. Any hit that reaches it
 // breaks at least one; the damage above its Threshold carries on.
 import { isExtra } from "./extrastability.js";
+import { isSix } from "./sixball.js"; // the Existential 6 Ball: on the next HP icon
 
 // Feet (Jason, 2026-12-08: "I don't like how you have to take off your pants to put on shoes." "Add Feet"): shoes and
 // boots have their own slot; in a fight Feet armor joins Arms and Legs*.
@@ -40,14 +41,14 @@ export function parseArmor(text) {
 }
 
 export const pointText = (p) => `${p.threshold}${p.shape === "shell" ? "S" : "T"}`;
-export const pointIcon = (p) => (p.shape === "shell" ? "□" : p.shape === "stability" ? "○" : "△");
+export const pointIcon = (p) => (p.shape === "shell" ? "□" : p.shape === "stability" ? "○" : isSix(p) ? "6 Ball " : "△");
 
 // The order a hit meets the worn armor. worn = { chest, arms, legs, head },
 // each [{ shape, threshold, broken? }] (or absent). Returns every point as
 // { slot, index, shape, threshold, broken }, broken ones included (they keep
 // their place on the sheet; a hit just passes them).
 export function armorTrack(worn = {}) {
-  const tag = (slot) => (worn[slot] || []).map((p, index) => ({ slot, index, shape: p.shape, threshold: p.threshold, broken: Boolean(p.broken) }));
+  const tag = (slot) => (worn[slot] || []).map((p, index) => ({ slot, index, shape: p.shape, threshold: p.threshold, broken: Boolean(p.broken), ...(p.over ? { over: p.over } : {}) }));
   const limbs = [...tag("arms"), ...tag("legs"), ...tag("feet")];
   const strongest = (a, b) => b.threshold - a.threshold; // stable: arms before legs on a tie
   return [
@@ -59,6 +60,7 @@ export function armorTrack(worn = {}) {
     ...tag("head"),
     // Natural Square Armor (Cyborg Ninja): last, under everything worn.
     ...tag("skin"),
+    ...tag("six"),
     ...tag("extra"),
   ];
 }
@@ -78,6 +80,13 @@ export function resolveArmorHit(track, damage, covers = () => true, opts = {}) {
   for (const p of track) {
     if (!left) break;
     if (p.broken) continue;
+    if (isSix(p)) {                                                    // on an HP icon: no attack skips it
+      if (left < p.threshold) { stoppedBy = p; left = 0; break; }
+      through ??= left;
+      broke.push(p);
+      left -= p.threshold;
+      continue;
+    }
     if (isExtra(p)) {                                                  // HP, not armor: no attack skips it
       through ??= left;
       broke.push(p);

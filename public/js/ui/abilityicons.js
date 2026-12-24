@@ -9,7 +9,8 @@ const ICONS = {
   // A die bursting, with a bigger one popping out.
   explode: svg(`<path d="M32 4l4 9 9-5-2 10 10 1-8 6 7 7-10 1 2 10-8-5-4 9-4-9-8 5 2-10-10-1 7-7-8-6 10-1-2-10 9 5z" fill="currentColor" fill-opacity=".18"/>
     <path d="M32 22l9 6v10l-9 6-9-6V28z"/><path d="M23 28l9 5 9-5M32 33v11" opacity=".7"/>`),
-  // The two pool balls (The One, Magic 8 Ball).
+  // The pool balls (the Existential 6 Ball, The One, Magic 8 Ball).
+  "existential-6-ball": svg(`<circle cx="32" cy="32" r="24" fill="currentColor" fill-opacity=".2"/><circle cx="32" cy="32" r="12"/><path d="M35 26c-4-2-7 2-7 7M28 34a4 4 0 1 0 8 0 4 4 0 0 0-8 0M28 41h8"/>`),
   "the-one": svg(`<circle cx="32" cy="32" r="24" fill="currentColor" fill-opacity=".25"/><circle cx="32" cy="32" r="12"/><path d="M28.5 28.5l4-3v13"/>`),
   "magic-8-ball": svg(`<circle cx="32" cy="32" r="24" fill="currentColor" fill-opacity=".12"/><circle cx="32" cy="32" r="12"/><circle cx="32" cy="28.8" r="2.8"/><circle cx="32" cy="35.4" r="3.6"/>`),
   // A die with an arrow up and a crown.

@@ -8,6 +8,7 @@
 //
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
+import { SIX, SIX_BALL } from "./sixball.js";
 import { EIGHT, MAGIC_8, eightOn, eightRoll, revCost, revGain } from "./magic8.js";
 import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
@@ -517,6 +518,13 @@ SKILL_ABILITIES[MAGIC_8] = {
   text: "Once per session, shake it for 1 of 8 awards.",
 };
 
+// The third pool ball (Jason, 2026-12-24; engine/sixball.js).
+SKILL_ABILITIES[SIX_BALL] = {
+  title: "The Existential 6 Ball", attr: null, requires: {}, tagText: "After a hit",
+  needs: (c) => nulRating(c) >= SIX.rating && attributeRating(c, "PER") >= SIX.rating && vectorScoreOf(c) > SIX.score, ballsFor: () => 1,
+  text: "After you hit a character, even for no damage, the next HP icon they would lose becomes a 6 Ball: Square armor with a Threshold of 6.",
+};
+
 // "Add a Ban Hammer ball each time one Ability is passed on three times" (Jason, 2026-12-22): character.passed counts,
 // per Ability, how often it was offered and left. Taking the XP passes on all of them; a card locked with Lock-On isn't
 // passed on; one swapped away with One Free Reroll is. One ball per Ability, whoever the character is.
@@ -792,6 +800,7 @@ const CARD_RULES = {
   "revered-advancement": ["Spend 8 Reverence to gain 1 Milestone"],
   "lock-on": ["Lock an offered Ability (🔒) to keep it for your next Milestone", "It stays until you take it or unlock it"],
   [THE_ONE]: ["Your exploding dice also explode when they roll a 1"],
+  [SIX_BALL]: ["After you hit a character, even for no damage, their next HP icon becomes a 6 Ball", "It's Square armor with a Threshold of 6", "A Drone Shepherd's Drone hits count too"],
   [MAGIC_8]: ["Once per session, shake it for 1 of 8 awards", "Everyone in the party shares the award"],
   "rarity-detector": ["Milestone cards show how rare each Ability is for you"],
   "one-free-reroll": ["Once per Milestone, reroll the Abilities you're offered", "Locked cards stay"],
@@ -883,7 +892,7 @@ export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
   Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade", THE_ONE],
-  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5"],
+  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", SIX_BALL],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],

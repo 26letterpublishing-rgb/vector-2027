@@ -8172,3 +8172,15 @@ Two extremely rare Abilities, 1 ball each. Look and sounds approved on a preview
 - \*Awards are random and can repeat; the same lasting one twice doesn't add up. \*NPCs and dead characters get nothing. \*Whoever joins late gets it too. Begin Session ends them.
 - The award comes when the ball shows it, not before. What it gives says "From the Magic 8 Ball", not the GM (Jason).
 - Attribute cards with 3 or 4 dice show all of them (Jason: 4d12 was cropped).
+
+## The Existential 6 Ball (Jason, 2026-12-24)
+The third extremely rare pool ball. Look approved on a preview ("Make it just plain green"; "The preview looks correct").
+- 1 ball at Null 16, Perception 16, and a Vector Score over 105% (\*106 and up).
+- "After you hit a character, even if it deals no damage, the next HP icon they have that would take damage becomes a 6 Ball icon that is treated as Square armor with threshold of 6." Under 6 damage it absorbs and stays; at 6 or more it breaks with its HP icon, and the rest carries on.
+- Jason: it stays the same for targets with a Threshold under 6 ("a late game ability and it won't matter at all"); only one at a time; Core icons turn too; it lasts until the end of the fight.
+- Drones count, "intentionally overpowered", but only a Drone Shepherd's.
+- \*It's on an HP icon, so piercing and Called Shots can't skip it. \*A boss's extra Stability turns first. \*A hit stopped by a Riot Shield counts; one canceled outright (Nullification, Afterimage, Critical Mass) doesn't. \*Fire, nanites, and exploding map objects don't make one, but their damage meets one that's there.
+
+## A warning before a PC attacks their own side (Jason, 2026-12-24)
+Jason: "Is there a warning if a PC shoots another PC in a PC VS NPC fight? I think there should be." There wasn't. Now "Attack Riley? Riley is on your side." comes up first, with Cancel green and focused.
+- \*It covers guns, Melee, blades, Tackle, Detain, Disarm, and the Mech's Minigun and Laser Sword. \*Allied NPCs count too. \*Never in a free-for-all, and never for NPCs. \*Not for rockets and grenades: their windows already show who the blast catches.

@@ -2108,7 +2108,7 @@ function renderRings(dt, show = null) {
   // and shows their HP marks breaking one at a time.
   let units = show
     ? combat.state.units.map((u) => (u.id === show.targetId
-      ? { ...u, defeated: u.defeated && !show.stillStanding, character: { ...u.character, hp: show.hp, ...(show.armor ? { armorView: show.armor } : {}) } }
+      ? { ...u, defeated: u.defeated && !show.stillStanding, character: { ...u.character, hp: show.hp, armorView: show.armor || [] } }
       : u))
     : combat.state.units;
   const focusId = show?.turning ? show.targetId : ringFocusId();

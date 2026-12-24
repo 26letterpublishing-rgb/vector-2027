@@ -30,6 +30,7 @@ import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect,
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
+import { SIX_BALL, spendSix, turnsSix, withSix } from "./sixball.js"; // the Existential 6 Ball
 import { eightRoll, withEightAmp } from "./magic8.js"; // the Magic 8 Ball's awards
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
 import { straightHexes } from "./terrain.js";
@@ -850,17 +851,18 @@ export class Combat {
       const before = { ...T.hp };
       const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
       const armor = hitArmor(wornArmor(T), amount);
+      const six = spendSix(T, armor.broke), shown = six ? { ...T.hp } : before;
       const extraBroke = spendExtra(T, armor.broke);
       const armorLine = armorLogLine(armorBefore, armor);
-      const applied = applyDamage(T.hp, armor.remaining, hpThreshold(T), coreThreshold(T));
+      const applied = withSix(applyDamage(T.hp, armor.remaining, hpThreshold(T), coreThreshold(T)), six);
       T.hp = applied.hp;
       this.log(`${T.name} burns: ${amount} fire damage (${f.intensity}d${FIRE_RULES.die}: ${results.join("+")})`, {
         kind: "hit", unitId: unit.id,
         detail: [`${armorLine ? `${armorLine} · ` : ""}vs T${hpThreshold(T) ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕ · ${T.hp.stability}○ ${T.hp.core}✕ left`],
       });
       this.emit({
-        type: "damage", attackerId: f.sourceId || unit.id, targetId: unit.id, amount, critical: false, before, after: { ...T.hp }, raw: amount, multipliers: [], kind: "fire",
-        armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.through } : null,
+        type: "damage", attackerId: f.sourceId || unit.id, targetId: unit.id, amount, critical: false, before: shown, after: { ...T.hp }, raw: amount, multipliers: [], kind: "fire",
+        armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.through, ...(six ? { six } : {}) } : null,
       });
       if (f.sourceId && f.sourceId !== unit.id) tallyHit(this.state, this.unit(f.sourceId)?.character, amount);
       if (applied.defeated) { this.defeat(unit, f.sourceId); unit.fire = null; continue; }
@@ -1051,6 +1053,13 @@ export class Combat {
 
   unit(id) { return this.state.units.find((u) => u.id === id); }
   get freeForAll() { return Boolean(this.state.freeForAll); }
+  // Who on their own side a PC's attack is aimed at (the warning before it; Jason, 2026-12-24). None in a free-for-all.
+  ownSideTargets(unitId, choice) {
+    const unit = this.unit(unitId);
+    if (unit?.character.team !== "pc" || this.freeForAll) return [];
+    const ids = new Set([choice.targetId, ...(choice.targets || []), ...(choice.targetIds || [])]);
+    return this.state.units.filter((u) => u.id !== unitId && ids.has(u.id) && !this.isEnemy(unit, u));
+  }
   isEnemy(a, b) { return a.id !== b.id && (this.freeForAll || fightSide(a.character) !== fightSide(b.character)); }
   others(id) { return this.state.units.filter((u) => u.id !== id); }
   hexOf(unit) {
@@ -1141,7 +1150,7 @@ export class Combat {
       this.startPerks(unit);
       // Guns already owned start the fight holstered (free hips only).
       autoHolster(c);
-      delete c.stimThreshold; // Patchwork lasts one fight
+      delete c.stimThreshold; delete c.sixBall; // Patchwork and a 6 Ball last one fight
       Object.assign(unit, freshCombatFields(), { pos: unit.pos, facing: unit.facing });
       // First Off the Line (mini Ability): the Decision meter starts at 30%.
       if (ownsAbility(c, "first-off-the-line")) unit.atb = CONFIG.atbThreshold * (MINI_RULES.firstOffPercent / 100);
@@ -1201,7 +1210,7 @@ export class Combat {
         this.dronesJoin(unit); // Drone Shepherd: what they came with (for Reset Combat)
       }
       autoHolster(c);
-      delete c.stimThreshold;
+      delete c.stimThreshold; if (first) delete c.sixBall;
       // (someone who left and came back: Reset Combat puts them back to how they first came in)
       if (first) unit.startGear = gearSnapshot(c);
       if (first) unit.startVitals = startVitalsOf(c);
@@ -1326,7 +1335,7 @@ export class Combat {
       delete unit.deathSave; delete unit.firstAid;
     }
     // The fight is over: the pilot's sheet goes back to their own armor.
-    for (const unit of this.state.units) { delete unit.character.mechArmor; delete unit.character.stimThreshold; }
+    for (const unit of this.state.units) { delete unit.character.mechArmor; delete unit.character.stimThreshold; delete unit.character.sixBall; }
     this.log("GM ended combat.", { kind: "system" });
     this.emit({ type: "end" });
   }
@@ -1395,7 +1404,7 @@ export class Combat {
       this.restoreAmmo(unit);
       restoreGear(unit.character, unit.startGear);
       delete unit.character.mechArmor;
-      delete unit.character.stimThreshold;
+      delete unit.character.stimThreshold; delete unit.character.sixBall;
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
     }
     this.resetMechs();
@@ -5071,7 +5080,7 @@ export class Combat {
   // Head), then Stability and Core. A hit marks the armor's own points
   // broken; they stay broken. Logs it, starts the damage show, and downs
   // the target if that was the last mark. Returns { applied, armor, reachedHp }.
-  dealDamage(attacker, target, damage, { results, raw, pf, critical, targetPhase, label = "", quiet = false }) {
+  dealDamage(attacker, target, damage, { results, raw, pf, critical, targetPhase, label = "", quiet = false, tick = false }) { // tick: damage over time, not a hit of its own (nanites)
     const A = attacker.character;
     const T = target.character;
     const threshold = hpThreshold(T);
@@ -5095,6 +5104,7 @@ export class Combat {
       if (damage.applied >= w.threshold) { riot.item.broken = true; this.log(`${T.name}'s Riot Shield breaks, stopping the hit! It needs a repair.`, { kind: "warn", unitId: target.id }); }
       else this.log(`${T.name}'s Riot Shield takes the hit.`, { kind: "action", unitId: target.id });
       this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
+      this.turnSix(attacker, target, pf); // (a hit that deals no damage still counts)
       return { ...nothing, shielded: true }; // what the hit carries stops there too, except a push (Jason, 2026-12-23)
     }
     // Nullification (Ghost Eyes; engine/fightabilities.js): armed, it cancels every hit of the next attack.
@@ -5127,10 +5137,11 @@ export class Combat {
     }
     const shieldsIgnored = pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined;
     const armor = hitArmor(wornArmor(T), damage.applied, pf.called ? CS.calledCovers(pf.called, shieldsIgnored) : shieldsIgnored, { piercing: Boolean(pf.piercing), shieldHalf: Boolean(pf.shieldHalf) });
+    const six = spendSix(T, armor.broke), shown = six ? { ...T.hp } : before; // the 6 Ball took its HP icon with it (the damage show counts that one with the armor)
     const extraBroke = spendExtra(T, armor.broke); // a boss's extra Stability
-    const applied = applyDamage(T.hp, armor.remaining, threshold, coreThreshold(T));
+    const applied = withSix(applyDamage(T.hp, armor.remaining, threshold, coreThreshold(T)), six);
     // Non-lethal (Beanbag Riot Gun): it can't take anyone below 1 Core mark.
-    if (pf.nonLethal && applied.hp.core < 1 && T.hp.core >= 1) {
+    if (pf.nonLethal && applied.hp.core < 1 && before.core >= 1) {
       applied.coreLost -= 1 - applied.hp.core;
       applied.hp = { ...applied.hp, core: 1 };
       applied.defeated = false;
@@ -5164,16 +5175,23 @@ export class Combat {
       ],
     });
     this.emit({
-      type: quiet ? "drone-damage" : "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical, before, after: { ...T.hp }, // quiet: a Drone's automatic shot, no damage show (Drone Shepherd)
+      type: quiet ? "drone-damage" : "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical, before: shown, after: { ...T.hp }, // quiet: a Drone's automatic shot, no damage show (Drone Shepherd)
       raw, multipliers: damageMultipliers(damage, targetPhase), core: damage.core ? { value: damage.core, before: damage.preCore } : null,
       bonus: damage.coreBonus ? { value: damage.coreBonus, name: "Hurt Me More" } : null, // Cyborg Ninja: added before the multipliers
       amp: damageAmp(damage), kind: pf.kind, // amp: AMPLIFIED (Black Market weapons)
       // What the armor did (for the damage show).
-      armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.through } : null,
+      armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.through, ...(six ? { six } : {}) } : null,
     });
     if (A.id !== T.id) tallyHit(this.state, A, damage.applied);
-    if (applied.defeated) this.defeat(target, A.id);
+    if (applied.defeated) { delete T.sixBall; this.defeat(target, A.id); } else if (!tick) this.turnSix(attacker, target, pf);
     return { applied, armor, reachedHp: armor.through > 0, dealt: damage.applied };
+  }
+
+  // The Existential 6 Ball: after a hit, even for no damage, their next HP icon becomes one.
+  turnSix(attacker, target, pf) {
+    if (target.defeated || !ownsAbility(attacker.character, SIX_BALL) || !turnsSix(attacker.character, target.character, pf)) return;
+    target.character.sixBall = true;
+    this.log(`${target.character.name}'s next HP icon becomes a 6 Ball.`, { kind: "action", unitId: attacker.id });
   }
 
   // A thrown Spear: DEX + Athletics vs their Dodge, its two-hand damage × STR.

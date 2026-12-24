@@ -2,7 +2,7 @@
 // Similar balls (like I through IV) could all look the same"). Approved from 03 Other Resources/Jidohanbaiki Balls Preview.html.
 // A new Ability needs a line in DESIGNS (a test checks). DESIGNS: id -> [pattern, color 1, color 2, color 3, option].
 // "@" is the Ability's own color (its Attribute's). The rare ones' moving look: ui/ballfx.js.
-const COLORS = { 0: "#000000", K: "#14161c", W: "#f7f9fc", R: "#e5383b", O: "#ff8a1e", Y: "#ffd93b", G: "#2fbf5b", L: "#b6f03c", T: "#14b8a6", B: "#2f7bff",
+const COLORS = { 0: "#000000", 6: "#0a8a45", K: "#14161c", W: "#f7f9fc", R: "#e5383b", O: "#ff8a1e", Y: "#ffd93b", G: "#2fbf5b", L: "#b6f03c", T: "#14b8a6", B: "#2f7bff",
   N: "#16265c", C: "#45e0ff", P: "#8b45ff", M: "#ff3fa4", I: "#ffb3d4", D: "#d9a520", S: "#b9c4d0", E: "#7a4a25", A: "#5b6573", V: "#c9a4ff",
   U: "#fff0cf", X: "#6e1423", F: "#14532d" };
 const TAU = Math.PI * 2;
@@ -38,6 +38,7 @@ function scatter(n, r) {
 function poolNumber(g, x, y, r, n) {
   g.fillStyle = "#fff"; disc(g, x, y, r);
   g.fillStyle = "#000"; g.font = `900 ${r * 1.52}px Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(n, n === "1" ? x - r * 0.04 : x, y + r * 0.085);
+  if (n === "6") g.fillRect(x - r * 0.4, y + r * 0.66, r * 0.8, r * 0.1); // underlined, as on a real one
 }
 export const drawEight = (g, x, y, r) => poolNumber(g, x, y, r, "8");
 
@@ -111,7 +112,7 @@ export const DESIGNS = {
   anticipation: ["target", "@", "W", "E"], "quick-aim": ["cross", "@", "K"], "killing-edge": ["diag", "K", "@", "W", 6], "custom-strikes": ["confetti", "@", "W", "M", 60],
   jidohanbaiki: ["beach", "@", "W", "M"], "lock-on": ["target", "@", "K", "M"], "ban-hammer": ["hazard", "@", "K", "Y"], "rarity-detector": ["sky", "@", "W", "Y"],
   "one-free-reroll": ["cards", "@", "W", "K", "⚀⚂⚃⚄"], "well-rounded": ["beach", "@", "R", "B"], "revered-advancement": ["up", "Y", "W"],
-  "the-one": ["pool", "Y", "", "", "1"], "magic-8-ball": ["pool", "0", "", "", "8"],
+  "the-one": ["pool", "Y", "", "", "1"], "magic-8-ball": ["pool", "0", "", "", "8"], "existential-6-ball": ["pool", "6", "", "", "6"],
   // --- Drone Shepherd: sky blues and warning colors ---
   "ds:lay-of-the-land": ["camo", "G", "E", "F"], "ds:tiny-guns": ["dots", "S", "K", "", 16], "ds:distractions": ["confetti", "W", "M", "C", 90], "ds:hush-rotors": ["swirl", "N", "A"],
   "ds:doorstep-delivery": ["squares", "U", "E", "", 8], "ds:eye-in-the-sky": ["eyes", "C", "W", "N"], "ds:chameleon-shell": ["scales", "L", "T", "O"], "ds:messenger": ["diag", "W", "R", "B", 10],

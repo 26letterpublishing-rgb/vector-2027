@@ -15,10 +15,30 @@ import { escapeHtml } from "../ui/history.js";
 import { closePrompt, openPrompt } from "../ui/rollprompt.js";
 import { chooseForecast } from "./forecast.js"; // INT 18 and INT 20 Insights
 import { sound } from "../ui/sound.js";
+import { confirmBox } from "../ui/playerui.js";
 import { $, ENCOUNTER, app, board, combat, controls, guest, map, readRoster, swRowHTML, writeRoster } from "../main.js";
 import { rosterFor } from "./partysync.js";
 // "keep 2" only once a pool has 3 or more dice: players don't learn it until it matters (Jason, 2026-12-04)
 const keep2 = (dice) => (dice.length >= 3 ? " · keep 2" : "");
+// Sends an aimed attack. A PC aiming at their own side in a party fight is asked first (Jason, 2026-12-24). Rockets and
+// grenades aren't here: their windows already show who the blast catches.
+function attack(unitId, choice) {
+  const send = () => {
+    const result = combat.choose(unitId, choice);
+    app.sel = null;
+    app.sig = "";
+    if (result?.ok === false) combat.log(result.error, { kind: "warn" });
+  };
+  const friends = combat.ownSideTargets(unitId, choice).map((u) => u.character.name);
+  if (!friends.length) return send();
+  app.sel = null;
+  app.sig = "";
+  const names = friends.join(" and ");
+  confirmBox({
+    kicker: "warning", title: `Attack ${names}?`, text: `${names} ${friends.length > 1 ? "are" : "is"} on your side.`,
+    yes: "Attack", no: "Cancel", color: "#ffcf42", safe: true, onYes: send,
+  });
+}
 // ---------- roll prompts (old Vector roll dialog style) ----------
 export const PHASE_NAMES = { decision: "Decision", preparation: "Preparation", execution: "Execution", recovery: "Recovery" };
 
@@ -88,10 +108,7 @@ export function openAttackPrompt(unitId) {
     confirmLabel: "Punch!",
     cancelLabel: "Cancel",
     onConfirm: ({ targetId }) => {
-      const result = combat.choose(unitId, { id: "punch", targetId, ...(strike.pick.strike ? { strike: strike.pick.strike } : {}), ...(called.called ? { called: called.called } : {}) });
-      app.sel = null;
-      app.sig = "";
-      if (!result.ok) combat.log(result.error, { kind: "warn" });
+      attack(unitId, { id: "punch", targetId, ...(strike.pick.strike ? { strike: strike.pick.strike } : {}), ...(called.called ? { called: called.called } : {}) });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
@@ -226,10 +243,7 @@ export function openTacklePrompt(unitId) {
     confirmLabel: "Tackle!",
     cancelLabel: "Cancel",
     onConfirm: ({ targetId }) => {
-      const result = combat.choose(unitId, { id: "tackle", targetId });
-      app.sel = null;
-      app.sig = "";
-      if (!result.ok) combat.log(result.error, { kind: "warn" });
+      attack(unitId, { id: "tackle", targetId });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
@@ -282,10 +296,7 @@ export function openWrestlePrompt(unitId, kind) {
     confirmLabel: `${name}!`,
     cancelLabel: "Cancel",
     onConfirm: ({ targetId }) => {
-      const result = combat.choose(unitId, { id: kind, targetId });
-      app.sel = null;
-      app.sig = "";
-      if (!result.ok) combat.log(result.error, { kind: "warn" });
+      attack(unitId, { id: kind, targetId });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
@@ -327,10 +338,7 @@ export function openMinigunPrompt(unitId) {
     cancelLabel: "Cancel",
     onConfirm: ({ extra }) => {
       const targets = (extra || []).slice(0, 3);
-      const result = combat.choose(unitId, { id: "minigun", targets });
-      app.sel = null;
-      app.sig = "";
-      if (!result.ok) combat.log(result.error, { kind: "warn" });
+      attack(unitId, { id: "minigun", targets });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
@@ -382,10 +390,7 @@ export function openLaserPrompt(unitId, dashHex) {
     cancelLabel: "Cancel",
     onConfirm: ({ targetId }) => {
       if (!reach.length) { app.sel = null; app.sig = ""; return; }
-      const result = combat.choose(unitId, { id: "laser", targetId, ...(dashHex ? { dashHex: { col: dashHex.col, row: dashHex.row } } : {}) });
-      app.sel = null;
-      app.sig = "";
-      if (!result.ok) combat.log(result.error, { kind: "warn" });
+      attack(unitId, { id: "laser", targetId, ...(dashHex ? { dashHex: { col: dashHex.col, row: dashHex.row } } : {}) });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
@@ -634,10 +639,7 @@ export function openFirePrompt(unitId) {
       update(node);
     },
     onConfirm: ({ targetId }) => {
-      const result = combat.choose(unitId, { id: "fire", ...pick, targetId: targetId || pick.targetId });
-      app.sel = null;
-      app.sig = "";
-      if (result && result.ok === false) combat.log(result.error, { kind: "warn" });
+      attack(unitId, { id: "fire", ...pick, targetId: targetId || pick.targetId });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
@@ -732,10 +734,7 @@ export function openSlashPrompt(unitId) {
       update(node);
     },
     onConfirm: ({ targetId }) => {
-      const result = combat.choose(unitId, { id: "slash", ...pick, targetId: targetId || pick.targetId });
-      app.sel = null;
-      app.sig = "";
-      if (result && result.ok === false) combat.log(result.error, { kind: "warn" });
+      attack(unitId, { id: "slash", ...pick, targetId: targetId || pick.targetId });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });

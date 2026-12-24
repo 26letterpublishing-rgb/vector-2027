@@ -246,7 +246,7 @@ export function equipmentHTML(c) {
         ${unlocked ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take off</button>` : ""}${i ? repairBtn(i) : ""}`
         : `<span class="equip-empty">nothing worn</span>`}</div>`;
   };
-  const track = armorTrack({ ...wornArmor(view), extra: null });
+  const track = armorTrack({ ...wornArmor(view), extra: null, six: null });
   const orderLine = track.length
     ? `<div class="equip-track" title="The order a hit meets your armor"><span class="equip-track-label">Hits meet:</span>${armorChipsHTML(track, { broken: true })}<span class="equip-track-then">then ○ Stability, ✕ Core</span></div>`
     : "";

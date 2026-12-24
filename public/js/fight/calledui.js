@@ -1,4 +1,5 @@
 // Called Shot in the Punch, melee weapon and Fire Gun windows.
+import { sixOver } from "../engine/sixball.js";
 import { canCall, CALLED_RULES, EXPOSED } from "../engine/calledshot.js";
 import { ARMOR_SLOTS, SLOT_NAMES } from "../engine/armor.js";
 import { wornArmor } from "../engine/shop.js";
@@ -23,9 +24,10 @@ const attrMult = (c, attr, kind) => damageAttrMult(c, attr, { kind: kind === "fi
 const PREVIEW_MARKS = 5;
 // Jason's picture (2026-12-08): the game's own coloured icons, "like this but in a dropdown menu".
 function nextMarks(T, worn, slot) {
-  const types = [...(worn[slot] || []), ...(worn.skin || []), ...(worn.extra || [])].filter((p) => !p.broken).map((p) => (p.shape === "stability" ? "S" : p.shape));
-  for (let i = 0; i < (T.hp?.stability || 0) && types.length < PREVIEW_MARKS; i++) types.push("S");
-  for (let i = 0; i < (T.hp?.core || 0) && types.length < PREVIEW_MARKS; i++) types.push("C");
+  const types = [...(worn[slot] || []), ...(worn.skin || []), ...(worn.six || []), ...(worn.extra || [])].filter((p) => !p.broken).map((p) => (p.shape === "stability" ? "S" : p.shape));
+  const own = worn.six ? sixOver(T) : null; // the 6 Ball stands on one of these
+  for (let i = own === "S" ? 1 : 0; i < (T.hp?.stability || 0) && types.length < PREVIEW_MARKS; i++) types.push("S");
+  for (let i = own === "C" ? 1 : 0; i < (T.hp?.core || 0) && types.length < PREVIEW_MARKS; i++) types.push("C");
   return types.slice(0, PREVIEW_MARKS).map((t) => markIconSVG(t, false, 15)).join("");
 }
 // The part a choice aims at: the slot, or the exposed area when it has no intact armor.

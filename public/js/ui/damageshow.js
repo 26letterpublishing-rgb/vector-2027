@@ -675,6 +675,9 @@ export class DamageShow {
         const p = (t - plan.armorMarks[i].at) / 450;
         if (p < 0 || p > 1) return;
         const extra = b.shape === "stability";
+        // The 6 Ball breaks where its HP icon was.
+        if (b.shape === "six" && event.armor.six !== "extra") { const over = event.armor.six; armorPops.push({ unitId: event.targetId, type: over, look: "six", index: over === "S" ? event.before.stability : event.before.core, t: p }); return; }
+        if (b.shape === "six") { armorPops.push({ unitId: event.targetId, type: "S", look: "six", extra: true, index: event.armor.before.findIndex((x) => key(x) === key(b)), t: p }); return; }
         armorPops.push({ unitId: event.targetId, type: extra ? "S" : b.shape, ...(extra ? { extra } : {}), index: event.armor.before.findIndex((x) => key(x) === key(b)), t: p });
       });
     }
@@ -698,6 +701,8 @@ export class DamageShow {
       if (s.broken === plan.marks.length && plan.down) this.stageEl?.classList.add("down");
     }
     const hp = { stability: event.before.stability, core: event.before.core };
+    // (event.before is without the icon the 6 Ball took: it's there until the ball breaks)
+    if (["S", "C"].includes(event.armor?.six) && !event.armor.broke.slice(0, armorDue).some((p) => p.shape === "six")) { if (event.armor.six === "S") hp.stability += 1; else hp.core += 1; }
     for (const mark of plan.marks.slice(0, broken)) {
       if (mark.type === "S") hp.stability -= 1;
       else hp.core -= 1;

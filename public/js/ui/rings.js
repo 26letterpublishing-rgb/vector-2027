@@ -5,6 +5,7 @@
 // slice gets a white outline. The front wall shows the next 10 HP marks.
 // Hovering or tapping a slice spins it to the front and raises it like a
 // pulled-out pie piece, revealing every HP mark, one type per row.
+import { isSix } from "../engine/sixball.js";
 import { CONFIG } from "../engine/config.js";
 import { hpThreshold, fightSide } from "../engine/rules.js";
 import { armorTrack } from "../engine/armor.js";
@@ -29,6 +30,7 @@ const ICON_COLORS = {
   // Armor, ahead of the HP marks: □ Shell and △ Shield.
   // Colours from Jason's late-game reference: white squares, orange triangles.
   shell: { fill: "#e8ecf2", stroke: "#ffffff" }, shield: { fill: "#ff9f3a", stroke: "#ffd6a0" },
+  six: { fill: "#0a8a45", stroke: "#7dffc0" }, // the Existential 6 Ball, on the next HP icon
 };
 // A boss's extra Stability (engine/extrastability.js) is drawn as plain ○ rows: the next 3 rows, then "+40 ○".
 const EXTRA_ROWS = 3;
@@ -80,6 +82,7 @@ function frontParts(a, b) {
 }
 
 function iconShape(type, color, lost = false) {
+  if (type === "six") return `<circle r="4.8" fill="${color.fill}" stroke="${color.stroke}" stroke-width=".5"/>${color.fill === ICON_COLORS.six.fill ? `<circle r="2.7" fill="#fff"/><g transform="scale(.92)"><path d="M1 -1.35C.2 -1.9 -1.1 -1.2 -1.1 .35A1.12 1.12 0 1 0 -.75 -.35" fill="none" stroke="#000" stroke-width=".72" stroke-linecap="round"/><path d="M-1 2.1H1" stroke="#000" stroke-width=".4"/></g>` : ""}`;
   if (type === "shell") {
     return lost ? `<rect x="-3.8" y="-3.8" width="7.6" height="7.6" rx="1" fill="#05090b" stroke="rgba(255,255,255,.12)" stroke-width=".6"/>`
       : `<rect x="-3.8" y="-3.8" width="7.6" height="7.6" rx="1" fill="${color.fill}" stroke="${color.stroke}" stroke-width=".8"/>`;
@@ -197,21 +200,26 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
     // the damage show the show supplies the armor as it is right now.
     const armor = c.armorView || armorTrack(wornArmor(c));
     const armorRows = [];
-    const worn = armor.filter((p) => !isExtra(p)), extra = armor.slice(worn.length);
+    const worn = armor.filter((p) => !isExtra(p) && !isSix(p)), extra = armor.slice(worn.length);
     for (let i = 0; i < worn.length; i += 10) armorRows.push(worn.slice(i, i + 10).map((p, j) => ({ type: p.shape, lost: Boolean(p.broken), idx: i + j })));
+    // The 6 Ball: first among a boss's extra Stability; with none left, on the next ○ or ✕ of their own.
+    const six = armor.find((p) => isSix(p) && !p.broken), overExtra = extra.some((p) => p.over === "extra");
+    if (!overExtra) while (extra.length && isSix(extra[0])) extra.shift();
+    const extraAt = armor.length - extra.length;
+    const sixS = six && !overExtra && c.hp.stability > 0 ? c.hp.stability - 1 : -1, sixC = six && !overExtra && c.hp.stability <= 0 ? c.hp.core - 1 : -1;
     // Extra Stability: rows already used up fold away (one breaking right now stays until it's gone).
     const popping = new Set(pops.filter((p) => p.extra && p.unitId === unit.id).map((p) => p.index));
     const extraRows = [];
     for (let i = 0; i < extra.length; i += 10) {
-      const row = extra.slice(i, i + 10).map((p, j) => ({ type: "S", extra: true, lost: Boolean(p.broken), idx: worn.length + i + j }));
+      const row = extra.slice(i, i + 10).map((p, j) => ({ type: isSix(p) && !p.broken ? "six" : "S", extra: true, lost: Boolean(p.broken), idx: extraAt + i + j }));
       if (row.some((m) => !m.lost || popping.has(m.idx))) extraRows.push(row);
     }
     const extraMore = extraRows.slice(EXTRA_ROWS).flat().filter((m) => !m.lost).length;
     armorRows.push(...extraRows.slice(0, EXTRA_ROWS));
     const rows = [
       ...armorRows,
-      Array.from({ length: CONFIG.stabilityMarks }, (_, j) => ({ type: "S", lost: j >= c.hp.stability, idx: j })),
-      Array.from({ length: CONFIG.coreMarks }, (_, j) => ({ type: "C", lost: j >= c.hp.core, idx: j })),
+      Array.from({ length: CONFIG.stabilityMarks }, (_, j) => ({ type: j === sixS ? "six" : "S", lost: j >= c.hp.stability, idx: j })),
+      Array.from({ length: CONFIG.coreMarks }, (_, j) => ({ type: j === sixC ? "six" : "C", lost: j >= c.hp.core, idx: j })),
     ];
     const needed = top + FIRST_ROW + rows.length * ROW_PITCH + 2;
     const bottom = Math.max(DEPTH, DEPTH + (needed - DEPTH) * r);
@@ -288,7 +296,7 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
             if (j < 0) continue;
             const t = angleFor(j);
             const [, y] = P(t, RX, RY, y0);
-            popFx += paintedIcon(t, y, scale * 0.9, shatter(pop.type, pop.t, pop.index * 37));
+            popFx += paintedIcon(t, y, scale * 0.9, shatter(pop.look || pop.type, pop.t, pop.index * 37));
           }
         });
         if (extraMore) {
@@ -300,7 +308,7 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
         // centred on the part of this slice's wall that faces the viewer
         // (a slice off to the side only shows a strip, so it gets fewer marks).
         const intactArmor = armor.filter((p) => !p.broken);
-        const marks = [...intactArmor.map((p) => (isExtra(p) ? "S" : p.shape)), ...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
+        const marks = [...intactArmor.map((p) => (isExtra(p) ? "S" : p.shape)), ...Array(Math.max(0, c.hp.stability - (sixS >= 0 ? 1 : 0))).fill("S"), ...Array(Math.max(0, c.hp.core - (sixC >= 0 ? 1 : 0))).fill("C")];
         const threshold = intactArmor.length ? intactArmor[0].threshold : hpThreshold(c) ?? 1;
         // Every slice lays its 10 marks out from its own centre, the same way.
         // A slice turned to the side just shows whichever of them are on the

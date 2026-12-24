@@ -357,7 +357,7 @@ export function playCombo(combo) {
 function showSampleHit(unit, { amount, critical, raw, multipliers, amp, kind }) {
   const before = { ...unit.character.hp };
   // The fighter's worn armor takes the hit first (on a copy: nothing really breaks).
-  const worn = JSON.parse(JSON.stringify(wornArmor(unit.character)));
+  const worn = JSON.parse(JSON.stringify({ ...wornArmor(unit.character), six: null }));
   const armorBefore = armorTrack(worn).map((pt) => ({ ...pt }));
   const hit = hitArmor(worn, amount);
   // Small hits break a few marks; the big ones knock the fighter down.

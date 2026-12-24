@@ -24,6 +24,13 @@ export const FLAT = new Set(["magic-8-ball"]);
 export const ballOrder = (kind) => (FLAT.has(kind) ? 5 : 0);
 
 export const RARE = {
+  // The Existential 6 Ball: plain green, cold, and only half real. Every 6 seconds it's gone for a moment.
+  "existential-6-ball": { skin: 25, size: (t) => { const k = fr(t / 6); return k > 0.9 && k < 0.955 ? 0.001 : 1; },
+    off: (p, t) => { const k = fr(t / 6), away = k > 0.9 && k < 0.955, C = [0.55, 1, 0.82], a = t * 0.9, d = 0.16 + 0.12 * Math.sin(t * 0.7);
+      if (away) { p(RING, 0, 0, 0, 1.2 + (k - 0.9) * 22, C, 0.8); p(DOT, 0, 0, 0, 0.5, C, 0.5); return; }
+      p(HALO, Math.cos(a) * d, Math.sin(a) * d, -1.05, 2.35, C, 0.5 + 0.2 * Math.sin(t * 1.3)); p(HALO, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, -1.06, 2.5, [0.75, 0.95, 1], 0.28);
+      if (k > 0.955) p(RING, 0, 0, 1.02, 1 + (k - 0.955) * 40, C, 1 - (k - 0.955) / 0.045);
+      twinkle(p, t, [0.85, 1, 0.97], 3, 0.6, 0.8); } },
   // Living gold, the brightest ball there is. The glow is behind it, so its neighbors keep their colors.
   "the-one": { skin: 24, size: (t) => 1 + 0.035 * Math.sin(t * 3), off: (p, t) => { const b = 0.5 + 0.5 * Math.sin(t * 3); p(HALO, 0, 0, -1.05, 4.2 + 0.6 * b, GOLD, 1); p(HALO, 0, 0, -1.05, 3 + 0.3 * b, [1, 0.95, 0.7], 1); halo(p, GOLD, 0.55 + 0.35 * b, 2.25); p(STAR, 0, 0, -1.1, 5.4 + 0.6 * b, [1, 0.9, 0.55], 1); p(RING, 0, 0, -1.05, 1.6 + fr(t * 0.6) * 2.4, GOLD, 0.9 * (1 - fr(t * 0.6))); rise(p, t, GOLD, 14, 0.7, 2.9, 0.28); orbit(p, t, [1, 0.95, 0.7], 6, 1.45, 1.7, 0.4, 0.36); twinkle(p, t, WHITE, 3, 1.2, 1.1); } },
   // Neon grid racing round, every color in turn, with a comet circling it.
@@ -117,6 +124,7 @@ vec4 look(vec3 p, vec2 u, float t){
   else if(uLook==20){ float n=n1, s=smoothstep(-.1,.1,sin(t*2.2)+(n-.5)*.7); float st=step(.5,fract(a*6.)), dt=step(length(fract(vec2(a*10.,y*4.))-.5),.3); c=mix(mix(vec3(0.,.12,.2),vec3(.1,.9,1.),st),mix(vec3(.25,0.,.12),vec3(1.,.3,.7),dt),s); g=.8; }
   else if(uLook==21){ float s=ln(a*5.+y*2.4+t*1.5,.17), k=ln(a*24.,.1)*step(.55,abs(y)); c=vec3(.01,.06,.12)+s*vec3(.2,.9,1.)+k*vec3(1.); g=.4+s; }
   else if(uLook==24){ float s=smoothstep(.22,0.,abs(fract(a+y*.12-t*.35)-.5)); c=mix(vec3(1.,.74,.03),vec3(1.,.97,.62),s); g=.75+s*.8+.2*sin(t*3.); }
+  else if(uLook==25){ c=vec3(.004,.4,.1); g=.16; }
   else { float r=pow(.5+.5*cos(a*6.28318*12.+t*2.5),3.); c=mix(vec3(.85,.5,.04),vec3(1.,.97,.8),r*(.45+.55*abs(y)))+.18*sin(t*2.5); g=.65+r*.7; }
   return vec4(max(c,0.),g);
 }`;

@@ -15,6 +15,7 @@ import { wornArmor } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { armorChipsHTML } from "../ui/cartmart.js";
 import { extraLeft } from "../engine/extrastability.js";
+import { sixOver } from "../engine/sixball.js";
 import { markIconSVG } from "../ui/rings.js";
 import { attrNum } from "./actionstab.js";
 import { thresholdFx, corePenaltyFx, exertionFx, decisionFx, commandWindowFx, moveFx, v as fxv, fx } from "./formulas.js";
@@ -54,8 +55,9 @@ export function vitalsHTML(c) {
   const lostS = CONFIG.stabilityMarks - c.hp.stability;
   const lostC = CONFIG.coreMarks - c.hp.core;
   // A boss's extra Stability (extrastability.js): how many are left, over the usual rows.
-  const marks = `${extraLeft(c) ? `<span class="mark-row extra">${markIconSVG("S")}<b>+${extraLeft(c)}</b></span>` : ""}<span class="mark-row">${Array.from({ length: CONFIG.stabilityMarks }, (_, i) => markIconSVG("S", i >= c.hp.stability)).join("")}</span>
-    <span class="mark-row">${Array.from({ length: CONFIG.coreMarks }, (_, i) => markIconSVG("C", i >= c.hp.core)).join("")}</span>`;
+  const six = c.sixBall ? sixOver(c) : null; // the Existential 6 Ball, on the next one
+  const marks = `${extraLeft(c) ? `<span class="mark-row extra">${markIconSVG(six === "extra" ? "six" : "S")}<b>+${extraLeft(c)}</b></span>` : ""}<span class="mark-row">${Array.from({ length: CONFIG.stabilityMarks }, (_, i) => markIconSVG(six === "S" && i === c.hp.stability - 1 ? "six" : "S", i >= c.hp.stability)).join("")}</span>
+    <span class="mark-row">${Array.from({ length: CONFIG.coreMarks }, (_, i) => markIconSVG(six === "C" && i === c.hp.core - 1 ? "six" : "C", i >= c.hp.core)).join("")}</span>`;
   const fillSeconds = CONFIG.atbThreshold / Math.max(0.01, decisionSpeed(c));
   const baseCommand = commandWindowSeconds(c);
   const cwBonus = combat.state.commandWindowBonus || 0;
@@ -107,7 +109,7 @@ export function vitalsHTML(c) {
     return `<polygon class="mh" points="${pts}"/>`;
   }).join("");
   // Worn armor, in the order a hit meets it (before Stability and Core).
-  const armor = armorTrack({ ...wornArmor(c), extra: null }); // a boss's extra Stability shows with the HP
+  const armor = armorTrack({ ...wornArmor(c), extra: null, six: null }); // a boss's extra Stability shows with the HP
   const armorIntact = armor.filter((pt) => !pt.broken).length;
   const armorBlock = armor.length
     ? `<div class="vital"><div class="vital-head"><strong>Armor</strong><span>${armorIntact} of ${armor.length} intact</span></div>

@@ -21,6 +21,7 @@ import { hpThreshold, armorThreshold } from "./rules.js";
 import { extraStabilityPoints } from "./extrastability.js";
 import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
 import { skinArmor } from "./ninja.js";
+import { sixOver, sixPoints } from "./sixball.js";
 import { ammoOfGun } from "./ammofor.js";
 import { WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 
@@ -1050,6 +1051,9 @@ export function wornArmor(character) {
   if (skin) out.skin = skin;
   // A boss's extra Stability (extrastability.js), under all of it.
   const extra = character?.extraStability ? extraStabilityPoints(character, hpThreshold(character) ?? 1) : null;
-  if (extra) out.extra = extra;
+  // The Existential 6 Ball sits on the next HP icon (it stands in for one of the extra ones, if any are left).
+  const six = sixPoints(character);
+  if (six) out.six = six;
+  if (extra) { if (six && sixOver(character) === "extra") extra.splice(extra.findIndex((p) => !p.broken), 1); out.extra = extra; }
   return out;
 }
