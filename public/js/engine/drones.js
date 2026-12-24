@@ -27,6 +27,7 @@ import * as BM from "./bmweapons.js"; // Black Market weapons
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket
 import { realPos, isUnseen } from "./unseen.js";
 import { dormant } from "./fog.js";
+import { pinged } from "./ping.js"; // Ping: smoke hides nobody
 import { flightFrom, WALLED_OFF } from "./droneflight.js"; // walls stop Drones
 
 const EPS = 1e-9;
@@ -311,7 +312,7 @@ export const droneMethods = {
   // 2D8 + Computers damage (Gun Drone: × INT). Computers: Jason, 2026-12-13; *it joins the dice, so multipliers scale it.
   droneShoot(owner, d) {
     const canFly = flightFrom(this, owner.pos && this.hexOf(owner));
-    const targets = this.state.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(owner, u) && !this.inSmoke(u) && !isUnseen(u) && !dormant(this, u) && canFly(this.hexOf(u))); // (nobody they can't see; Jason, 2026-12-23)
+    const targets = this.state.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(owner, u) && (!this.inSmoke(u) || pinged(this, owner)) && !isUnseen(u) && !dormant(this, u) && canFly(this.hexOf(u))); // (nobody they can't see; Jason, 2026-12-23)
     if (!targets.length) return;
     const T = targets[Math.floor(this.rng() * targets.length) % targets.length];
     const roll = (dice) => dice.map((s) => 1 + Math.floor(this.rng() * s));

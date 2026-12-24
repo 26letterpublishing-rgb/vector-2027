@@ -1547,3 +1547,16 @@ html, body { overscroll-behavior: none; }
 .equip-item { flex-wrap: wrap; }
 .equip-item > .equip-slot-item { min-width: 140px; }
 .equip-sell:has(.give) { flex: 1 1 100%; justify-content: flex-end; }
+
+/* Ping (Signal Hunter): a signal dot on each enemy the players can't see (ui/map.js renderSignals). */
+.signal-layer { pointer-events: none; }
+.signal-dot { fill: #b8ff5c; stroke: #0b1a08; stroke-width: 1.5; }
+.signal-wave { fill: none; stroke: #b8ff5c; stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: signal-wave 1.8s ease-out infinite; }
+.signal-wave.late { animation-delay: .9s; }
+.signal.ending { animation: signal-end .5s steps(2) infinite; }
+.mm-ping { fill: #b8ff5c; }
+@keyframes signal-wave { from { transform: scale(.2); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+@keyframes signal-end { 50% { opacity: .25; } }
+body.reduced .signal-wave { animation: none; opacity: .5; }
+body.reduced .signal-wave.late { display: none; }
+body.reduced .signal.ending { animation: none; opacity: .6; }

@@ -50,6 +50,7 @@ import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpe
 import { sound } from "./ui/sound.js";
 import * as UN from "./engine/unseen.js"; // Unseen Movement (Ghostwalker)
 import * as FOG from "./engine/fog.js"; // Fog of war (large maps)
+import { signalDots } from "./engine/ping.js"; // Signal Hunter: Ping
 import { updateWatches } from "./fight/actionwatches.js";
 import { PRACTICE_RULES, makeTrainingDummy } from "./engine/practice.js";
 import { scarecrowAttack, scarecrowShowing } from "./ui/scarecrowattack.js";
@@ -2299,6 +2300,7 @@ function renderMapSeen(now) {
     if (!fogHides(u)) { fogAt.set(u.id, now); if (FOG.dormant(combat, u)) dim.add(u.id); }
     else gone.add(u.id);
   }
+  map.signals = playerEyes() ? signalDots(combat) : []; // Ping (the GM sees everyone anyway)
   map.render(UN.seenUnits(s.units.filter((u) => !u.bm?.erased && !(gone.has(u.id) && now - (fogAt.get(u.id) ?? -1e9) > 420)), own), now, { unseenMarks: s.units.filter((u) => u.id === own && UN.isUnseen(u)).map((u) => ({ pos: u.unseen.pos })), selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], strikes: s.status === "running" ? (s.strikes || []).map((x) => ({ ...x, left: Math.max(0, x.at - s.time) })) : [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
   if (fog || app.fogDrawn) for (const [id, t] of map.tokens) {
     if ((t.fogBorn ??= now) === now) continue; // new on the map: they fade in

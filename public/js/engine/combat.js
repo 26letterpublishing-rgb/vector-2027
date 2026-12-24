@@ -52,6 +52,7 @@ import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture,
 import { noteGear, moveEntry, undoGear } from "./fightgear.js"; // what Reset Combat gives back, what the party keeps
 import { autoCheck } from "./autocheck.js";
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket weapon buffs
+import { pinged } from "./ping.js"; // Signal Hunter: Ping
 import { addFire, fireAfter } from "./whitephos.js"; // Black Courier: White Phosphorus
 import * as ST from "./strikes.js"; // Special Delivery and the Kamikaze Drone: 5 s on their way to a marked hex
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
@@ -301,7 +302,7 @@ export class Combat {
     const sight = lineOfSight(this.board, attacker.pos, target.pos, w?.throughWalls ? { ...opened, throughWalls: true } : opened);
     // Smoke Grenade: no line of sight through (or into) its hexes.
     const smoke = (this.state.smoke || []).filter((c) => c.until > this.state.time);
-    if (sight.clear && smoke.length && attacker.pos && target.pos && !hasHeatVision(attacker.character)) { // Heat Vision (Cyborg Ninja) sees through smoke
+    if (sight.clear && smoke.length && attacker.pos && target.pos && !hasHeatVision(attacker.character) && !pinged(this, attacker)) { // Heat Vision (Cyborg Ninja) sees through smoke
       const path = straightHexes(this.board, attacker.pos, target.pos);
       if (path.some((h) => smoke.some((c) => c.hexes.some((x) => sameHex(x, h))))) return { clear: false, reason: "smoke", hex: null };
     }
@@ -1142,6 +1143,7 @@ export class Combat {
     s.resolutions = [];
     s.rockets = [];
     s.strikes = []; // engine/strikes.js
+    s.pings = []; // engine/ping.js
     s.burning = [];
     s.smoke = [];
     s.loose = [];
@@ -1393,6 +1395,7 @@ export class Combat {
     s.resolutions = [];
     s.rockets = [];
     s.strikes = []; // engine/strikes.js
+    s.pings = []; // engine/ping.js
     s.burning = [];
     s.smoke = [];
     s.loose = [];

@@ -8,6 +8,8 @@ import { dormant, fogOn, hidden, known, secretEvent } from "../public/js/engine/
 import { exportEncounter, parseEncounterFile } from "../public/js/engine/encounterfile.js";
 import { buildEncounter } from "../public/js/engine/npcs.js";
 import { snapshotOf } from "../public/js/net/room.js";
+import { signalDots } from "../public/js/engine/ping.js";
+import { useFightAbility } from "../public/js/engine/fightabilities.js";
 
 // Ann (col 4) and Bob (col 2) stand left of a wall at col 10-11 with a door in it; Guard waits behind it, Scout in the open.
 function room({ fog = true, cols = 40, ally = false } = {}) {
@@ -92,4 +94,31 @@ test("fog: a fight can be won with nobody left standing, and not before the hidd
   const c = room(); c.begin();
   c.defeat(c.unit("scout")); c.updateVictory(); assert.equal(c.state.victory, null);
   c.unit("guard").found = true; c.defeat(c.unit("guard")); c.updateVictory(); assert.equal(c.state.victory, "pc");
+});
+
+// Ping (Signal Hunter; Jason, 2026-12-24): engine/ping.js.
+test("Ping: 30 s of signal dots on enemies nobody has found, without waking them or making them targets", () => {
+  const c = room();
+  c.unit("ann").character.abilities = [{ id: "sh:ping" }];
+  c.begin();
+  assert.deepEqual(signalDots(c), []);
+  assert.equal(useFightAbility(c, "ann", "sh:ping").ok, true);
+  assert.deepEqual(signalDots(c).map((d) => d.id), ["guard"], "the Scout is in the open already");
+  assert.equal(dormant(c, c.unit("guard")), true); assert.equal(known(c, c.unit("guard")), false);
+  assert.deepEqual(snapshotOf(c.state).pings, c.state.pings, "phones get it");
+  c.state.time += 29; assert.equal(signalDots(c).length, 1);
+  c.unit("guard").unseen = { pos: { ...c.unit("guard").pos } }; assert.equal(signalDots(c).length, 0, "a hidden Ghostwalker gives no signal"); delete c.unit("guard").unseen;
+  c.state.time += 1.1; assert.equal(signalDots(c).length, 0);
+  assert.equal(useFightAbility(c, "ann", "sh:ping").ok, false, "once per fight");
+});
+test("Ping: smoke doesn't block the party's sight, but still blocks the enemy's", () => {
+  const c = room({ fog: false });
+  c.begin();
+  const [ann, bob, scout] = ["ann", "bob", "scout"].map((id) => c.unit(id));
+  c.state.smoke = [{ hexes: [{ col: 6, row: 12 }], until: 999 }];
+  assert.equal(c.sightTo(ann, scout).reason, "smoke");
+  ann.character.abilities = [{ id: "sh:ping" }];
+  assert.equal(useFightAbility(c, "ann", "sh:ping").ok, true);
+  assert.equal(c.sightTo(ann, scout).clear, true); assert.equal(c.sightTo(bob, scout).clear, true);
+  assert.equal(c.sightTo(scout, ann).clear, false);
 });

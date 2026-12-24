@@ -299,7 +299,8 @@ export class HexMap {
     const { width: W, height: H } = this.arenaSize;
     const c = this.cam;
     const dots = units.filter((u) => u.pos).map((u) => `<circle cx="${u.pos.x.toFixed(0)}" cy="${u.pos.y.toFixed(0)}" r="${(W / 45).toFixed(1)}" fill="${u.defeated ? "#3a4a40" : u.character.color}"/>`).join("");
-    const html = `<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}"><rect width="${W.toFixed(0)}" height="${H.toFixed(0)}" class="mm-arena"/>${dots}<rect class="mm-view" x="${Math.max(0, c.x).toFixed(0)}" y="${Math.max(0, c.y).toFixed(0)}" width="${Math.min(W, c.w).toFixed(0)}" height="${Math.min(H, c.h).toFixed(0)}"/></svg>`;
+    const pings = (this.signals || []).map((d) => `<circle class="mm-ping" cx="${d.pos.x.toFixed(0)}" cy="${d.pos.y.toFixed(0)}" r="${(W / 55).toFixed(1)}"/>`).join("");
+    const html = `<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}"><rect width="${W.toFixed(0)}" height="${H.toFixed(0)}" class="mm-arena"/>${dots}${pings}<rect class="mm-view" x="${Math.max(0, c.x).toFixed(0)}" y="${Math.max(0, c.y).toFixed(0)}" width="${Math.min(W, c.w).toFixed(0)}" height="${Math.min(H, c.h).toFixed(0)}"/></svg>`;
     if (html !== this.lastMini) { this.miniMap.innerHTML = html; this.lastMini = html; }
   }
 
@@ -838,6 +839,28 @@ export class HexMap {
       if (t && t.textContent !== n) t.textContent = n;
     }
   }
+  // Ping (Signal Hunter, engine/ping.js): a signal dot on each enemy the players can't see. They blink near the end.
+  renderSignals() {
+    const list = this.signals || [];
+    if (!list.length && !this.signalEl) return;
+    if (!this.signalEl) { this.signalEl = el("g", { class: "signal-layer" }); this.tokenLayer.after(this.signalEl); }
+    const have = new Map([...this.signalEl.children].map((g) => [g.dataset.signal, g]));
+    for (const d of list) {
+      let g = have.get(d.id);
+      if (!g) {
+        const r = this.board.radius;
+        g = el("g", { class: "signal", "data-signal": d.id });
+        g.append(el("circle", { class: "signal-wave", r: (r * 0.8).toFixed(1) }), el("circle", { class: "signal-wave late", r: (r * 0.8).toFixed(1) }), el("circle", { class: "signal-dot", r: (r * 0.2).toFixed(1) }));
+        this.signalEl.append(g);
+      }
+      have.delete(d.id);
+      const p = this.lifted(d.pos), at = `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`;
+      if (g.getAttribute("transform") !== at) g.setAttribute("transform", at);
+      g.classList.toggle("ending", d.left < 5);
+    }
+    for (const g of have.values()) g.remove();
+    if (!list.length) { this.signalEl.remove(); this.signalEl = null; }
+  }
   strikePoints(hex) {
     const c = this.lifted(hexCenter(this.board, hex)), flat = hexCenter(this.board, hex);
     return hexCorners(this.board, hex).map((p) => `${(p.x + c.x - flat.x).toFixed(1)},${(p.y + c.y - flat.y).toFixed(1)}`).join(" ");
@@ -852,6 +875,7 @@ export class HexMap {
     this.renderCone(cone);
     this.renderGrenades(grenades, burning, smoke, loose);
     this.renderStrikes(strikes);
+    this.renderSignals();
     const piloting = new Map(mechs.filter((m) => m.pilotId).map((m) => [m.pilotId, m]));
     const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
     this.renderWalls(openedDoors);

@@ -8259,3 +8259,10 @@ Jason: "Can drones fly though walls? I don't think they should be able to." They
 - A Drone reaches a hex only if there's an open way to it from its Shepherd: around the wall, or through a doorway, an opened door, or a hole an explosion made. A closed door stops it. People, objects, and high ground don't.
 - This covers the Drones' own shots, Swarm Strike, Kamikaze Drone, EMP Burst, and Smoke Drop. \*The Kamikaze Drone's 10 hexes count the way around the walls. \*An EMP Burst still reaches its 3 hexes through a wall once it goes off.
 - \*Special Delivery (Black Courier) follows the same rule. \*Cart Mart deliveries onto your own hex don't. Sky Lift is unchanged: its text says it goes over walls.
+
+## Ping: a Signal Hunter Ability (Jason, 2026-12-24)
+Jason: "a somewhat uncommon Signal Hunter ability that shows all enemies in a Fog of War", then "Build Ping". (engine/ping.js)
+- Once per fight, no time used: for 30 s of fight time the whole party sees where every enemy on the map is, and smoke doesn't block the party's sight (their Drones' neither).
+- Enemies nobody has found show as signal dots on the players' map and mini-map only. They aren't found by it: they wait at 0%, stay off the Turn Puck, and can't be targeted.
+- A Ghostwalker hidden by Unseen Movement gives no signal. \*Neither does anyone Erased.
+- Needs Signal Map and Technology 3; 5 balls to start (the same as Replay). \*The dots blink for the last 5 s.

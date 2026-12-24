@@ -39,10 +39,10 @@ function punch(combat) {
   return combat.state.pending;
 }
 
-test("the Signal Hunter has 25 Class Abilities, open ones and gated ones as in the Sheet", () => {
-  assert.equal(SIGNAL_HUNTER.length, 25);
+test("the Signal Hunter has 26 Class Abilities, open ones and gated ones as in the Sheet", () => {
+  assert.equal(SIGNAL_HUNTER.length, 26); // 2026-12-24: Ping (26)
   assert.equal(REAL_CLASS_ABILITIES["Signal Hunter"], SIGNAL_HUNTER);
-  assert.equal(new Set(SIGNAL_HUNTER.map((e) => e.id)).size, 25);
+  assert.equal(new Set(SIGNAL_HUNTER.map((e) => e.id)).size, 26);
   const open = SIGNAL_HUNTER.filter((e) => e.from.start === 1 && !e.needs && !e.rating && !e.ownClass && !e.skills);
   assert.equal(open.length, 10);
   for (const e of SIGNAL_HUNTER) for (const n of e.needs || []) assert.ok(SIGNAL_HUNTER.some((x) => x.id === n), `${e.id} needs ${n}`);

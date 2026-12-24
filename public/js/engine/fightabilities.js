@@ -20,6 +20,7 @@ import { ownsAbility } from "./abilities.js";
 import { asSeen } from "./unseen.js";
 import { withoutDormant } from "./fog.js";
 import { flightFrom } from "./droneflight.js"; // walls stop drones
+import { PING_ID, PING_SECONDS, sendPing } from "./ping.js"; // Signal Hunter: Ping
 import { PACKAGE, STRIKE_SECONDS, sendStrike } from "./strikes.js";
 import { SH_RULES, quickOpposed } from "./huntercombat.js";
 import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
@@ -38,6 +39,7 @@ export const FIGHT_ABILITIES = [
   { id: "sh:mark", label: "Mark", text: "INT + Psychology vs CHA + Deceive: the party's next hit on them ×2", target: true },
   { id: "sh:call-out", label: "Call Out", text: "CHA + Psychology vs WIL + Composure: Stagger them", target: true },
   { id: "sh:the-opening", label: "The Opening", text: "your next hit is a critical" },
+  { id: "sh:ping", label: "Ping", text: "the party sees every enemy, and through smoke, for 30 s" },
   { id: "sh:predictive-model", label: "Predictive Model", text: "their first attack on you misses", target: true },
   { id: "sh:talk-them-through", label: "Talk Them Through", text: "give an ally 1 of your Poise", target: true, repeat: true },
   { id: "sh:talk-them-through:refill", owner: "sh:talk-them-through", label: "Talk Them Through: Refill", text: "1 Reverence: refill an ally's Poise", target: true },
@@ -218,6 +220,9 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     } else if (id === "sh:the-opening") {
       unit.openingArmed = true;
       combat.log(`${name}: The Opening. Their next hit is a critical.`, { kind: "action", unitId });
+    } else if (id === PING_ID) {
+      sendPing(combat, unit);
+      combat.log(`${name}: Ping! For ${PING_SECONDS} s, every enemy's phone gives them away, and smoke doesn't block the party's sight.`, { kind: "action", unitId });
     } else if (id === "sh:predictive-model") {
       unit.predicted = picked.id;
       combat.log(`${name}: Predictive Model on ${them.name}. Their first attack on ${name} will miss.`, { kind: "action", unitId });
