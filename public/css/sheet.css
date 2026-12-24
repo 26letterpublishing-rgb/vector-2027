@@ -152,4 +152,3 @@
 .limit-note.out { opacity: 0; transition: opacity .25s; }
 @keyframes limit-in { from { opacity: 0; transform: translateY(5px); } }
 @media (prefers-reduced-motion: reduce) { .limit-note { animation: none; } }
-.big-dice-full { display: block; margin-top: 6px; padding: 0 8px 8px; font-size: 11px; line-height: 1.35; color: #f3b75c; }

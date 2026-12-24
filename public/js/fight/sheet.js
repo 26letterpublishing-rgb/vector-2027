@@ -73,7 +73,7 @@ export function attributeCard(c, key, visibleCount, spend = null) {
   const addDie = spend && pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: ${addOption?.cost ?? 4} XP"><strong>+</strong><small>${addOption?.cost ?? 4} XP</small></button>` : "";
   return `<article class="character-attribute${key === "NUL" ? " null-attr" : ""}" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
     <header><h3>${attributeHeader(key, visibleCount)}</h3><div class="character-attribute-rating"><strong>${rating}</strong><span>${key}</span></div></header>
-    <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>${[...new Set(options.filter((o) => o.blocked).map((o) => bigDiceFull(o.to)))].map((t) => `<small class="big-dice-full">${t}</small>`).join("")}${spend && options.length ? growthHTML(c, { attr: key }) : ""}
+    <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>${spend && options.length ? growthHTML(c, { attr: key }) : ""}
   </article>`;
 }
 

@@ -8137,4 +8137,4 @@ Jason: "I attached a new song for the Vector side scrolling game hallucination."
 
 ## "Can be purchased next Milestone" (Jason, 2026-12-24)
 Jason: tapping a die that the D8/D10 or D12 limit won't let you buy shows "Can be purchased next Milestone" next to the tap, black text in a yellow box with rounded corners; "This box would fade away after 2 seconds" (`ui/limitnote.js`).
-- \*It sits just above the die. The next tap or a scroll clears it sooner. \*It shows even if they couldn't afford the die either. \*The orange line under the dice stays.
+- \*It sits just above the die. The next tap or a scroll clears it sooner. \*It shows even if they couldn't afford the die either. The orange line under the dice is gone (Jason: "this text isnt needed").
