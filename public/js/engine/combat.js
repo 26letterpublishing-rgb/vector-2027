@@ -23,7 +23,7 @@ import {
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
 import { tallyDown, tallyCrit, tallyHit } from "./record.js";
-import { THE_ONE, usesPracticeRoll, newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
+import { THE_ONE, usesPracticeRoll, newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, NPC_GUN_STAGGER, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
@@ -4707,7 +4707,16 @@ export class Combat {
     // Electro-Staff: a hit Stuns (1 s, 3 s on a critical).
     if (pf.stun && landed && !target.defeated) p.stunSeconds = p.outcome.critical ? pf.stun.critical : pf.stun.seconds;
     const staggers = (p.outcome.critical && (pf.kind === "punch" || pf.kind === "melee") && (A.team === "npc" || ownsAbility(A, "stagger"))) || (pf.electric && this.inMech(target)) || Boolean(pf.stun);
-    if (landed && !target.defeated && staggers) offer.push("stagger");
+    // NPCs with a Rating of 7 or higher: critical Firearms hits too (Jason, 2026-12-24). "Automatic weapons that cause stagger
+    // don't stack with their own hits (2 seconds max)": one attack Staggers each target once*, however many bursts are
+    // criticals. (Not the Sonic Shotgun: its hits always Stagger already, bmAfterHit.)
+    let gunStagger = false;
+    if (!staggers && landed && !target.defeated && p.outcome.critical && pf.kind === "gun" && pf.skill === "Firearms" && !pf.bm?.sonic && A.team === "npc" && A.baseRating >= NPC_GUN_STAGGER) {
+      const done = attacker.action ? (attacker.action.staggered ||= []) : [];
+      gunStagger = !done.includes(target.id);
+      done.push(target.id);
+    }
+    if (landed && !target.defeated && (staggers || gunStagger)) offer.push("stagger");
     // Poise Under Pressure: the target may spend Poise to ignore them.
     if (offer.length && this.poiseLeft(target) > 0) {
       p.step = "poise-hit";

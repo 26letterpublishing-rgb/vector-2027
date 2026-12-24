@@ -772,6 +772,7 @@ export const CARNAGE_POINTS = 5;
 // Weapon Mastery: one size bigger, but never past d12 (Jason: "Avoid having d20's the max").
 export const masteryUp = (sides) => (sides >= 12 ? sides : sides + 2);
 export const STAGGER_SECONDS = 2;
+export const NPC_GUN_STAGGER = 7; // NPCs of this Rating or higher Stagger with critical Firearms hits too (Jason, 2026-12-24)
 export const MOMENTUM_PER_HEX = 0.25;
 
 // Poise points a character has in a fight (before any are spent).

@@ -8235,3 +8235,10 @@ Jason: "Automated Reverence awards cap at 10 per session. GM giving reverence do
 
 ## Every NPC can Stagger (Jason, 2026-12-24)
 Jason: "Let's make it so that all NPCs can cause Stagger." Same rule as the players' Stagger Ability\*: a critical Melee hit (Punch or blade) stops the target's stopwatch or Decision meter for 2 s. Poise and Shrug It Off work as before. \*Allied NPCs have it too. Players still need the Ability.
+
+## NPCs rated 7 or higher Stagger with Firearms (Jason, 2026-12-24)
+Jason: "Let's also make it so NPCs with ratings of 7 or higher can Stagger with Firearms." Then, after test fights showed only Full Auto froze people for long: "Lets make it so automatic weapons that cause stagger don't stack with their own hits (2 seconds max)".
+- A critical hit\* with a Firearms weapon stops the target for 2 s. \*Not rockets, launchers, or a Mech's weapons (those use Ordnance). \*Allied NPCs too.
+- One attack Staggers each target once, however many of its bursts are criticals\* (3-round bursts and other multi-shot attacks too). \*Spending Poise on it covers the whole attack.
+- \*Staggers from a different attack, or another NPC, still add up as before.
+- \*The Thunderclap Sonic Shotgun already Staggers on every hit, so a critical adds nothing.
