@@ -17,7 +17,7 @@ import { timeoutSignal, watchStream } from "./watchdog.js";
 import { keepForPlayer, playerGot, unconfirmed, firstTime, dropFiles, outboxKey } from "./outbox.js"; // messages and cards a phone missed
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner, spriteOwner, freeSprite, ownSprite } from "../engine/creation.js";
-import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
+import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, REVERED_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, notePassed, abilityInfo, replayRun, newDiceRun, checkOwners, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities, lottery } from "../engine/abilities.js";
 import { ATTRIBUTES, EVERY_SKILL, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { unlockForSession, resilienceIsWil } from "../engine/attrunlock.js";
@@ -1160,12 +1160,21 @@ export class LobbyHost {
     if (!c || !ownsAbility(c, "ge:superior-reverence") || (c.reverence || 0) < SUPERIOR_COST) return;
     if (c.superiorSession === this.bmRoom.session) return this.send({ type: "shop-error", text: "Superior Reverence is used up this session." }, playerId);
     c.superiorSession = this.bmRoom.session;
-    const spent = spendRev(c, SUPERIOR_COST); // #68: a glitch gives +1 and the Milestone still comes
+    LobbyHost.prototype.buyMilestone.call(this, playerId, c, SUPERIOR_COST, "Superior Reverence", rng);
+  }
+  // Revered Advancement (Jason, 2026-12-24): 8 Reverence buy one, as often as they can pay*.
+  reveredAdvancement(playerId, rng = Math.random) {
+    const c = this.characters[playerId];
+    if (!c || !ownsAbility(c, "revered-advancement") || (c.reverence || 0) < REVERED_COST) return;
+    LobbyHost.prototype.buyMilestone.call(this, playerId, c, REVERED_COST, "Revered Advancement", rng);
+  }
+  buyMilestone(playerId, c, cost, name, rng) {
+    const spent = spendRev(c, cost); // #68: a glitch gives +1 and the Milestone still comes
     if (spent.glitch) this.send({ type: "rev-glitch", before: spent.before, after: spent.after }, playerId);
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
     addAward(c, { n, xp: Math.max(1, party), superior: true }, rng);
-    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: spent.glitch ? `${c.name} used Superior Reverence for a Milestone. A glitch: +1 Reverence instead of spending ${SUPERIOR_COST}.` : `${c.name} spent ${SUPERIOR_COST} Reverence on a Milestone (Superior Reverence).` });
+    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: spent.glitch ? `${c.name} used ${name} for a Milestone. A glitch: +1 Reverence instead of spending ${cost}.` : `${c.name} spent ${cost} Reverence on a Milestone (${name}).` });
     this.save();
     this.broadcast();
     this.onChange();
@@ -1431,6 +1440,7 @@ export class LobbyHost {
     }
     if (message.type === "net") return this.netFromPlayer(playerId, message);
     if (message.type === "superior-reverence") return this.superiorReverence(playerId);
+    if (message.type === "revered-advancement") return this.reveredAdvancement(playerId);
     if (message.type === "dt-invert") return invertCheck(this, playerId, { checkId: String(message.checkId || "") }); // Inverted Outcome on another player's check
     if (message.type === "sh-read-receipts") return this.readReceipts(playerId);
     if (message.type === "sh-leak") return this.leakScript(playerId);
@@ -2458,6 +2468,10 @@ export class LobbyGuest {
     return this.sendLater({ type: "spend-reverence", amount, reason, practice }, { fail: (text) => this.handlers.onError?.(text) });
   }
 
+  // Revered Advancement: spend 8 Reverence for a Milestone.
+  reveredAdvancement() {
+    return this.sendLater({ type: "revered-advancement" }, { waiting: "Revered Advancement", fail: (text) => this.handlers.onError?.(text) });
+  }
   // Superior Reverence: spend 3 Reverence for a Milestone.
   superiorReverence() {
     return this.sendLater({ type: "superior-reverence" }, { waiting: "Superior Reverence", fail: (text) => this.handlers.onError?.(text) });

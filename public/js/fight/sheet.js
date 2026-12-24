@@ -343,6 +343,10 @@ export function renderSheet() {
     if (!lobbyClient) { b.remove(); return; }
     b.addEventListener("click", () => { b.disabled = true; lobbyClient.superiorReverence(); });
   });
+  $("sheetBody").querySelectorAll("[data-revered]").forEach((b) => { // Revered Advancement: the same way
+    if (!lobbyClient) { b.remove(); return; }
+    b.addEventListener("click", () => { b.disabled = true; lobbyClient.reveredAdvancement(); });
+  });
   $("sheetBody").querySelectorAll("[data-machine]").forEach((b) => b.addEventListener("click", () => {
     const who = b.closest(".endless") ? app.endless?.c : c;
     if (who) openVendingMachine({ character: who, pool: lottery(who) });

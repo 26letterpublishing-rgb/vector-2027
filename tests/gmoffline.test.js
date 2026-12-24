@@ -143,3 +143,14 @@ test("the GM going offline mid-send keeps the change (the 409 answer used to dro
     globalThis.fetch = realFetch;
   }
 });
+
+test("Revered Advancement tapped on the phone reaches the GM's computer", async () => {
+  const g = offlinePhone({ onQueued() {} });
+  await g.reveredAdvancement();
+  const c = made(); c.abilities = [{ id: "revered-advancement" }]; c.reverence = 8;
+  const h = host(c);
+  h.fromPlayer("p1", g.held[0]);
+  assert.equal(c.reverence, 0);
+  assert.equal(c.pendingMilestones.length, 1);
+  stop(g);
+});

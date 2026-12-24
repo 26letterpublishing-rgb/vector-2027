@@ -102,7 +102,7 @@ export const DESIGNS = {
   "deep-breath": ["bubbles", "@", "W", "C", 12], showstopper: ["stars", "@", "D", "W"], joker: ["diamonds", "P", "@", "L"], vector: ["grid", "K", "@", "Y"],
   anticipation: ["target", "@", "W", "E"], "quick-aim": ["cross", "@", "K"], "killing-edge": ["diag", "K", "@", "W", 6], "custom-strikes": ["confetti", "@", "W", "M", 60],
   jidohanbaiki: ["beach", "@", "W", "M"], "lock-on": ["target", "@", "K", "M"], "ban-hammer": ["hazard", "@", "K", "Y"], "rarity-detector": ["sky", "@", "W", "Y"],
-  "one-free-reroll": ["cards", "@", "W", "K", "⚀⚂⚃⚄"], "well-rounded": ["beach", "@", "R", "B"],
+  "one-free-reroll": ["cards", "@", "W", "K", "⚀⚂⚃⚄"], "well-rounded": ["beach", "@", "R", "B"], "revered-advancement": ["up", "Y", "W"],
   // --- Drone Shepherd: sky blues and warning colors ---
   "ds:lay-of-the-land": ["camo", "G", "E", "F"], "ds:tiny-guns": ["dots", "S", "K", "", 16], "ds:distractions": ["confetti", "W", "M", "C", 90], "ds:hush-rotors": ["swirl", "N", "A"],
   "ds:doorstep-delivery": ["squares", "U", "E", "", 8], "ds:eye-in-the-sky": ["eyes", "C", "W", "N"], "ds:chameleon-shell": ["scales", "L", "T", "O"], "ds:messenger": ["diag", "W", "R", "B", 10],

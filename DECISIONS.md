@@ -8138,3 +8138,8 @@ Jason: "I attached a new song for the Vector side scrolling game hallucination."
 ## "Can be purchased next Milestone" (Jason, 2026-12-24)
 Jason: tapping a die that the D8/D10 or D12 limit won't let you buy shows "Can be purchased next Milestone" next to the tap, black text in a yellow box with rounded corners; "This box would fade away after 2 seconds" (`ui/limitnote.js`).
 - \*It sits just above the die. The next tap or a scroll clears it sooner. \*It shows even if they couldn't afford the die either. The orange line under the dice is gone (Jason: "this text isnt needed").
+
+## Revered Advancement (Jason, 2026-12-24)
+Jason: "Unlocked when a player has earned 100 XP with 2 balls. 150 XP = 4 balls. 200 XP = 8 balls (max). ... You may spend 8 Reverence to gain 1 Milestone." Any character can be offered it. The button is under their Reverence, like Superior Reverence's (3 Reverence, once per session, Null 10), and both can be owned.
+- \*Earned XP counts every XP they ever got, spent or not, from anywhere (Milestones, awards, starting XP, the GM). \*No limit per session: Jason's text gives none. \*The Milestone is their own (three Abilities or the XP), worth the party's Milestone; the party's count doesn't move, and the GM gets an inbox line.
+- \*No Attribute (gold card). \*Ball: white arrows on gold. \*It borrows Superior Reverence's icon.

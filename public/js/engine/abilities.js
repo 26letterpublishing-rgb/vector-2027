@@ -489,6 +489,17 @@ SKILL_ABILITIES["lock-on"] = {
   text: "At a Milestone, lock any of the offered Abilities (🔒). Each stays in its slot at every Milestone until you take it or unlock it.",
 };
 
+// Revered Advancement (Jason, 2026-12-24): "Unlocked when a player has earned 100 XP with 2 balls. 150 XP = 4 balls. 200 XP =
+// 8 balls (max). You may spend 8 Reverence to gain 1 Milestone." Earned = every XP they ever got, spent or not*.
+export const REVERED_COST = 8;
+export const REVERED_BALLS = [[200, 8], [150, 4], [100, 2]];
+export const xpEarned = (c) => Math.max(0, Number(c?.xp) || 0) + Math.max(0, Number(c?.xpSpent) || 0);
+SKILL_ABILITIES["revered-advancement"] = {
+  title: "Revered Advancement", attr: null, requires: {}, tagText: "100 XP earned",
+  ballsFor: (c) => (REVERED_BALLS.find(([xp]) => xpEarned(c) >= xp) || [0, 0])[1],
+  text: "You may spend 8 Reverence to gain 1 Milestone.",
+};
+
 // "Add a Ban Hammer ball each time one Ability is passed on three times" (Jason, 2026-12-22): character.passed counts,
 // per Ability, how often it was offered and left. Taking the XP passes on all of them; a card locked with Lock-On isn't
 // passed on; one swapped away with One Free Reroll is. One ball per Ability, whoever the character is.
@@ -759,6 +770,7 @@ const CARD_RULES = {
   stagger: ["Your critical Melee hits stop the target's stopwatch for 2 seconds"],
   poise: ["Get 1 Poise point for every 2 levels of Composure", "Spend one to ignore a Stagger or an interrupt", "Or spend one after a failed Dodge to cancel the extra damage from your stopwatch phase"],
   "ban-hammer": ["Smash offered Abilities (🔨)", "They leave your lottery until all others are chosen", "Up to 10 bans"],
+  "revered-advancement": ["Spend 8 Reverence to gain 1 Milestone"],
   "lock-on": ["Lock an offered Ability (🔒) to keep it for your next Milestone", "It stays until you take it or unlock it"],
   "rarity-detector": ["Milestone cards show how rare each Ability is for you"],
   "one-free-reroll": ["Once per Milestone, reroll the Abilities you're offered", "Locked cards stay"],
@@ -854,7 +866,7 @@ const SECTION_OF = {
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],
-  Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded"],
+  Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded", "revered-advancement"],
 };
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
 // Which section an Ability goes in (an old or unknown one: Other).
