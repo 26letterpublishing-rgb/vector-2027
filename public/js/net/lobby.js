@@ -94,7 +94,7 @@ export const REQUEST_ACTIONS = {
   rest: {
     check: (host, playerId, message) => (REST_RULES.hours.includes(Number(message.hours)) && canRest(host.characters[playerId]) ? { hours: Number(message.hours) } : null),
     label: ({ hours }) => `Rest for ${hours} hour${hours === 1 ? "" : "s"} (everyone: ${restText(hours)})`,
-    approve: (host, playerId, request) => host.rest(request.hours),
+    approve: (host, playerId, request) => host.rest(request.hours, request),
   },
 };
 import { runFetch, listNames } from "../engine/couriertricks.js"; // Drone Shepherd: Fetch
@@ -653,8 +653,9 @@ export class LobbyHost {
   get inboxUnread() { return unreadCount(this.inbox); }
 
   // A rest for the whole party: the time passes, then every player character
-  // rests (engine/rest.js). Other players' waiting rest requests are answered by it.
-  rest(hours) {
+  // rests (engine/rest.js). Waiting requests for as long a rest or a shorter one leave the inbox; longer ones still wait
+  // (Jason, 2026-12-24). asked: the request being approved, which stays and shows "Approved".
+  rest(hours, asked = null) {
     const lines = [];
     for (const [pid, c] of Object.entries(this.characters)) {
       if (c.deceased) continue; // the dead don't rest (Jason, 2026-12-23: "Skip dead characters")
@@ -665,7 +666,7 @@ export class LobbyHost {
       lines.push(`${c.name}: ${said}`);
       this.send({ type: "message", from: "gm", text: `You rested ${hours} hour${hours === 1 ? "" : "s"}: ${said}.` }, pid);
     }
-    for (const e of this.inbox) if (e.request?.action === "rest" && e.request.status === "pending") { e.request.status = "approved"; e.unread = false; }
+    this.inbox = this.inbox.filter((e) => !(e.request?.action === "rest" && e.request.status === "pending" && e.request !== asked && !(e.request.hours > hours)));
     this.save();
     this.passTime(hours * 3600000, `the party rests for ${hours} hour${hours === 1 ? "" : "s"}`);
     this.toInbox({ from: "gm", fromName: "GM", to: "all", toName: "Everyone", text: `Rest, ${hours} h. ${lines.join(" · ")}` });

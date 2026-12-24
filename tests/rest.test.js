@@ -84,6 +84,26 @@ test("the GM approves a rest: time passes and EVERY player rests; other rest req
   assert.equal(h.inbox.filter((e) => e.request?.status === "pending").length, 0);
 });
 
+test("approving a rest dismisses the other requests for as long or shorter; longer ones still wait (Jason, 2026-12-24)", () => {
+  const h = new LobbyHost({});
+  h.code = `R${Math.random().toString(36).slice(2, 7)}`;
+  h.send = () => Promise.resolve();
+  h.broadcast = () => {};
+  const hours = { p1: 6, p2: 6, p3: 1, p4: 8, p5: 4 };
+  h.players = Object.keys(hours).map((id) => ({ id }));
+  h.characters = Object.fromEntries(Object.keys(hours).map((id) => [id, withWil(make(id), [4, 4, 4, 4])]));
+  for (const [id, n] of Object.entries(hours)) h.fromPlayer(id, { type: "request", action: "rest", hours: n });
+  const asks = () => h.inbox.filter((e) => e.request?.action === "rest").map((e) => [e.from, e.request.status]);
+  assert.equal(asks().length, 5);
+  const id = (pid) => h.inbox.find((e) => e.from === pid && e.request?.status === "pending")?.id;
+  h.resolveRequest(id("p5"), false);
+  assert.equal(asks().filter(([, s]) => s === "pending").length, 4, "a denied one dismisses nothing");
+  h.resolveRequest(id("p1"), true);
+  assert.deepEqual(asks(), [["p1", "approved"], ["p4", "pending"], ["p5", "denied"]]);
+  h.resolveRequest(id("p4"), true);
+  assert.deepEqual(asks(), [["p1", "approved"], ["p4", "approved"], ["p5", "denied"]], "answered ones stay as a record");
+});
+
 test("Energy and Energy II: +1 Max Exertion each; Energy II needs Energy", async () => {
   const { lottery, abilityInfo } = await import("../public/js/engine/abilities.js");
   const c = withWil(make("En"), [4, 4, 4, 4]); // WIL 4: 2 Exertion

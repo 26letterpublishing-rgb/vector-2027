@@ -2969,7 +2969,7 @@ will be able to request a rest. That will add an inbox notification with
 - Unlocks at **Willpower 4** (Jason: "Willpower 4 unlocks.").
 - When the GM approves, the time passes on the play clock and **every**
   player character rests (not only the one who asked). Other players'
-  waiting rest requests count as answered.
+  waiting rest requests count as answered (since 2026-12-24: only those for as long or shorter).
   - 1 hour: Exertion restored.
   - 4 hours: Exertion restored, +5 HP.
   - 6 hours: Exertion restored, + HP equal to the HTH Rating.
@@ -8143,3 +8143,7 @@ Jason: tapping a die that the D8/D10 or D12 limit won't let you buy shows "Can b
 Jason: "Unlocked when a player has earned 100 XP with 2 balls. 150 XP = 4 balls. 200 XP = 8 balls (max). ... You may spend 8 Reverence to gain 1 Milestone." Any character can be offered it. The button is under their Reverence, like Superior Reverence's (3 Reverence, once per session, Null 10), and both can be owned.
 - \*Earned XP counts every XP they ever got, spent or not, from anywhere (Milestones, awards, starting XP, the GM). \*No limit per session: Jason's text gives none. \*The Milestone is their own (three Abilities or the XP), worth the party's Milestone; the party's count doesn't move, and the GM gets an inbox line.
 - \*No Attribute (gold card). \*Ball: white arrows on gold. \*It borrows Superior Reverence's icon.
+
+## Approving a rest dismisses the other requests it covers (Jason, 2026-12-24)
+Jason: "If the GM gets multiple requests for rest, after one is approved, it dismisses all Rest request for an equal or lesser time length." Replaces the old rule, where one approval marked every waiting rest request as approved, longer ones too.
+- A longer request keeps waiting for its own answer. \*Dismissed ones leave the inbox; every player already gets "You rested 6 hours". \*Denying one dismisses nothing.
