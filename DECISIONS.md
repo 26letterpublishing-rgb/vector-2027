@@ -8266,3 +8266,7 @@ Jason: "a somewhat uncommon Signal Hunter ability that shows all enemies in a Fo
 - Enemies nobody has found show as signal dots on the players' map and mini-map only. They aren't found by it: they wait at 0%, stay off the Turn Puck, and can't be targeted.
 - A Ghostwalker hidden by Unseen Movement gives no signal. \*Neither does anyone Erased.
 - Needs Signal Map and Technology 3; 5 balls to start (the same as Replay). \*The dots blink for the last 5 s.
+
+## Poise stops a thrown Propane Tank's interrupt (Jason, 2026-12-24)
+Asked whether Poise should stop it, Jason: "Yes, tanks only". This changes the 2026-12-21 rule for Propane Tanks; a thrown Chair or Crate still always interrupts.
+- Someone hit in Preparation or Execution may spend 1 Poise to keep their action going (NPCs do it by themselves, or the GM is asked after "Turn off Poise"). \*The phase multiplier on the tank's damage still can't be cancelled. \*Two people on the hex: each is asked in turn.

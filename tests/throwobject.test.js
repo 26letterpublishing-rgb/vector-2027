@@ -126,3 +126,39 @@ test("no Poise: a thrown Chair always interrupts", () => {
   assert.ok(combat.state.log.some((l) => /OP's action is interrupted/.test(l.text)), combat.state.log.slice(-5).map((l) => l.text).join(" | "));
   assert.notEqual(combat.state.pending?.step, "poise-hit", "no Poise prompt");
 });
+
+// Jason, 2026-12-24: Poise stops the interrupt of a thrown Propane Tank ("tanks only").
+function tankHits({ composure = 4, look = "propane-tank", second = false } = {}) {
+  const npc = (id) => { const c = makeDuelFighter({ id, name: id.toUpperCase(), team: "npc", rating: 4 }); c.npcPoise = composure / 2; return c; };
+  const combat = new Combat({ board: createBoard({ cols: 12, rows: 6 }), fighters: [makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 }), npc("op"), ...(second ? [npc("two")] : [])], rng: () => 0.99 });
+  combat.place("john", { col: 2, row: 2 }); combat.place("op", { col: 3, row: 2 });
+  if (second) combat.place("two", { col: 3, row: 2 });
+  combat.placeMapObject(look, { col: 2, row: 2 });
+  combat.begin();
+  const others = second ? ["op", "two"] : ["op"], chosen = {};
+  const pick = { john: { id: "throw-object", targetHex: { col: 3, row: 2 } }, op: { id: "punch", targetId: "john" }, two: { id: "punch", targetId: "john" } };
+  for (let t = 0; t < 60 && combat.state.pending?.type !== "resolution" && combat.unit("john").phase !== "recovery"; t += 0.05) {
+    const q = combat.state.pending;
+    if (q?.type === "decision" && !chosen[q.unitId] && (q.unitId !== "john" || others.every((id) => chosen[id]))) { chosen[q.unitId] = combat.choose(q.unitId, pick[q.unitId]); assert.ok(chosen[q.unitId].ok, chosen[q.unitId].error); }
+    else if (q?.type === "decision") combat.hold(q.unitId);
+    else { for (const id of others) if (combat.unit(id).phase === "preparation") combat.unit(id).elapsed = 0; if (others.every((id) => chosen[id]) && combat.unit("john").hold) combat.resumeHold("john"); combat.advance(0.05); }
+  }
+  return combat;
+}
+test("a thrown Propane Tank: 1 Poise ignores the interrupt; keeping it, or having none, doesn't", () => {
+  let c = tankHits();
+  assert.deepEqual([c.state.pending?.step, c.state.pending?.targetId, c.state.pending?.poiseOffer], ["poise-hit", "op", ["interrupt"]]);
+  const left = c.poiseLeft(c.unit("op"));
+  assert.ok(c.answerPoise({ ignore: ["interrupt"] }).ok);
+  assert.equal(c.unit("op").phase, "preparation"); assert.equal(c.poiseLeft(c.unit("op")), left - 1);
+  assert.notEqual(c.state.pending?.type, "resolution"); assert.equal(c.unit("john").phase, "recovery", "the fight goes on");
+  c = tankHits(); c.answerPoise({ ignore: [] }); assert.equal(c.unit("op").phase, "decision");
+  c = tankHits({ composure: 0 }); assert.notEqual(c.state.pending?.type, "resolution"); assert.equal(c.unit("op").phase, "decision");
+  c = tankHits({ look: "chair" }); assert.notEqual(c.state.pending?.type, "resolution"); assert.equal(c.unit("op").phase, "decision", "a Chair still always interrupts");
+});
+test("a thrown Propane Tank on two people: each is asked in turn", () => {
+  const c = tankHits({ second: true });
+  assert.equal(c.state.pending.targetId, "op"); c.answerPoise({ ignore: ["interrupt"] });
+  assert.deepEqual([c.state.pending?.step, c.state.pending?.targetId], ["poise-hit", "two"]); c.answerPoise({ ignore: [] });
+  assert.equal(c.unit("op").phase, "preparation"); assert.equal(c.unit("two").phase, "decision"); assert.notEqual(c.state.pending?.type, "resolution");
+});

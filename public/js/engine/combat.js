@@ -3412,7 +3412,7 @@ export class Combat {
     if (emp) return finishMiss(emp);
     if (isDroneAction(a?.id)) return this.beginDroneAction(attacker, batchId, finishMiss); // Drone Shepherd (engine/drones.js)
     if (a?.id === "hit-object") return this.beginObjectAttack(attacker, batchId, finishMiss); // Hit Object (engine/objectcombat.js)
-    if (a?.id === "throw-object") return this.landThrownObject(attacker, finishMiss); // Throw Object (engine/objectcombat.js)
+    if (a?.id === "throw-object") return this.landThrownObject(attacker, batchId, finishMiss); // Throw Object (engine/objectcombat.js)
     // Mech: Triple Rockets (a hex, like Fire Rocket).
     if (a?.id === "mech-rockets") {
       const m = this.mechOf(attacker);
@@ -5149,6 +5149,7 @@ export class Combat {
     }
     delete p.poiseOffer;
     this.landHitEffects(attacker, target, offer.filter((w) => !ignored.includes(w)));
+    if (this.nextPoiseAsk(p)) return { ok: true }; // a thrown Propane Tank hit someone else too (engine/objectcombat.js)
     this.afterAttack(attacker);
     return { ok: true };
   }

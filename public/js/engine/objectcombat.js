@@ -23,13 +23,14 @@ import { isUnseen, missOldSpot } from "./unseen.js";
 // Everyone on that hex takes the damage and can't Dodge (no To-Hit roll). A Chair or Crate is gone after it's
 // thrown; a Propane Tank lands on the hex (Jason: "they are NOT removed from the map"). No Poise against it (Jason:
 // "Throwing objects prevents those hits from using Poise points"): the phase multiplier always applies and a target
-// in Preparation or Execution is always interrupted.
+// in Preparation or Execution is always interrupted. Except a Propane Tank (Jason, 2026-12-24: "tanks only"): 1 Poise
+// ignores its interrupt (`poise`).
 // Range (Jason, 2026-12-21): a Crate 1 hex; a Chair or Propane Tank (STR + Brawn) ÷ 5, rounded up ("if your STR
 // was 4 and your Brawn was 2, you could throw a Propane tank or chair two hexes"). *A hex you can see; a free hand; not while prone or in a Mech; Throw Grenade's timing; the dice
 // alone (no Attribute multiplier), the target's phase multiplier applies; a Propane Tank needs a hex with no object.
 export const THROW_OBJECT_RULES = {
   strPer: 5, // (STR + Brawn) ÷ this, rounded up
-  kinds: { chair: { dice: 1, sides: 10 }, crate: { dice: 2, sides: 12, range: 1 }, "propane-tank": { dice: 1, sides: 8, stays: true } },
+  kinds: { chair: { dice: 1, sides: 10 }, crate: { dice: 2, sides: 12, range: 1 }, "propane-tank": { dice: 1, sides: 8, stays: true, poise: true } },
 };
 
 const secondsOf = (t) => ({ preparation: t.preparation?.seconds ?? 0, execution: t.execution?.seconds ?? 0, recovery: t.recovery?.seconds ?? 0 });
@@ -116,7 +117,7 @@ export const objectMethods = {
     return { ok: true };
   },
   // The end of Execution: it lands. No To-Hit and no Dodge; everyone on the hex takes one roll.
-  landThrownObject(attacker, finishMiss) {
+  landThrownObject(attacker, batchId, finishMiss) {
     const a = attacker.action;
     const o = this.throwableObject(attacker);
     if (!o || o.id !== a.objectId) return finishMiss("the object isn't on their hex any more");
@@ -139,16 +140,41 @@ export const objectMethods = {
     const hit = s.units.filter((u) => u !== attacker && !u.defeated && u.pos && !u.carriedBy && sameHex(this.hexOf(u), a.targetHex));
     this.log(`${attacker.character.name} throws the ${def.name}: ${k.dice}d${k.sides} = ${results.join(" + ")}${results.length > 1 ? ` = ${raw}` : ""}${hit.length ? `, hitting ${hit.map((u) => u.character.name).join(", ")} (no Dodge)` : ", and hits nobody"}.`, { kind: hit.length ? "hit" : "miss", unitId: attacker.id });
     const pf = { kind: "thrown-object", name: def.name, weapon: null, damageDice: results.map(() => k.sides), damageAttr: null };
+    const ask = []; // a Propane Tank: whoever may spend Poise against the interrupt
     for (const u of hit) {
       if (u.defeated) continue;
       if (isUnseen(u)) { missOldSpot(this, attacker, u); continue; }
       const phase = this.effectivePhase(u);
       const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase, phaseMult: this.phaseDamage(null, u, phase) });
       const dealt = this.dealDamage(attacker, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: `the thrown ${def.name}` });
-      // Always interrupts, even when armor takes all of it, and no Poise can stop it (Jason: "If you're hit with a chair, your action is always interrupted!").
-      if (!dealt?.nullified && !u.defeated && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) this.interrupt(u);
+      // Always interrupts, even when armor takes all of it (Jason: "If you're hit with a chair, your action is always interrupted!").
+      if (dealt?.nullified || !this.canInterrupt(u)) continue;
+      if (k.poise && this.poiseLeft(u) > 0) ask.push(u.id);
+      else this.interrupt(u);
+    }
+    if (ask.length) {
+      s.pending = {
+        type: "resolution", attackerId: attacker.id, targetId: null, batchId, step: "poise-hit",
+        attack: { exertion: 0 }, defense: null, damage: null, targetPhase: null, profile: pf, attackStats: {},
+        outcome: { winner: "attacker", critical: false }, poiseQueue: ask,
+      };
+      if (this.nextPoiseAsk(s.pending)) return true;
+      s.pending = null;
     }
     this.afterAttack(attacker, { advance: false });
+    return false;
+  },
+  canInterrupt(u) { return !u.defeated && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution; },
+  // Two people on the hex: one Poise window after the other (combat.js answerPoise). False when nobody is left to ask.
+  nextPoiseAsk(p) {
+    while (p.poiseQueue?.length) {
+      const u = this.unit(p.poiseQueue.shift());
+      if (!u || !this.canInterrupt(u)) continue;
+      p.targetId = u.id;
+      p.poiseOffer = ["interrupt"];
+      this.emit({ type: "pending", pending: p });
+      return true;
+    }
     return false;
   },
   // Reset Combat: thrown Chairs and Crates come back, a thrown Propane Tank goes home.

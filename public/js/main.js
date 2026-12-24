@@ -1801,7 +1801,7 @@ function watchHTML() {
   if (p?.type === "decision") {
     const who = combat.unit(p.unitId);
     status = `<b>${escapeHtml(who.character.name)}</b> is choosing an action. ${whoAnswers(who)}`;
-  } else if (p?.type === "resolution") status = `Resolving ${escapeHtml(combat.unit(p.attackerId).character.name)}'s ${p.profile?.kind === "gun" ? "shot" : "Punch"}…`;
+  } else if (p?.type === "resolution") status = `Resolving ${escapeHtml(combat.unit(p.attackerId).character.name)}'s ${p.profile?.kind === "gun" ? "shot" : p.profile?.kind === "thrown-object" ? "Throw" : "Punch"}…`;
   if (!unit) return `<div class="status-line">${status}</div>`;
   const c = unit.character;
   if (unit.detaining && controls(unit) && !(p?.type === "decision" && p.unitId === unit.id)) {
