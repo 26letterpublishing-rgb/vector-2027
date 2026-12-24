@@ -8246,3 +8246,10 @@ Jason: "Let's also make it so NPCs with ratings of 7 or higher can Stagger with 
 ## Poise comes back, and the GM's "Turn off Poise" (Jason, 2026-12-24)
 - "Poise points recovered for all characters at the rate of 1 per 30 in-game seconds": "Add it". \*In fight time. \*Each fighter's 30 s run while they have a point missing, never past their usual number (a point given by Talk Them Through stays). \*Someone who is down doesn't recover.
 - "a veeery tiny toggle the GM can click "Turn off Poise" which would make it so that the NPC doesn't automatically spend poise anymore. That way the GM could tactically spend poise in epic boss battles." It's under HP on that NPC's Vitals, beside their Poise (only the GM sees it). \*While it's off, the GM gets the same Poise question a player gets, the damage multiplier one included. \*It's per NPC, and it stays off after Reset Combat. \*Call Out can't ask, so its Stagger lands while it's off.
+
+## White Phosphorus: a Black Courier endgame Ability (Jason, 2026-12-24)
+Jason: "an endgame ability that completely removes the Fire Intensity cap of 5 for all future weapons they purchase." On the fire halving above 5: "Build it that way". (engine/whitephos.js)
+- Fire weapons its owner buys after getting it (Cart Mart or Black Market, lasers and the Hydra included) have no Fire Intensity cap. The mark stays on the weapon for good, whoever carries it, through repairs too. Grenades and weapons bought earlier keep the cap.
+- While Intensity is above 5 it halves after each burn (rounded down); from 5 down it drops by 1 as before (3 if prone).
+- Needs Aftermarket, Black Market Arsenal, Ordnance 5, and 10 other Black Courier Abilities.
+- \*Being prone doesn't speed up the halving. \*A normal fire weapon can't take a fire past 5, but doesn't lower a bigger one either. \*Balls come from Ordnance, from level 5. \*A counterfeit doesn't get it.

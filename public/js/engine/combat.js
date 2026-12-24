@@ -52,6 +52,7 @@ import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture,
 import { noteGear, moveEntry, undoGear } from "./fightgear.js"; // what Reset Combat gives back, what the party keeps
 import { autoCheck } from "./autocheck.js";
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket weapon buffs
+import { addFire, fireAfter } from "./whitephos.js"; // Black Courier: White Phosphorus
 import * as ST from "./strikes.js"; // Special Delivery and the Kamikaze Drone: 5 s on their way to a marked hex
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import * as UN from "./unseen.js"; // Unseen Movement (Ghostwalker)
@@ -830,12 +831,13 @@ export class Combat {
 
   // ---------- On Fire (FIRE_RULES) ----------
   // unit.fire = { intensity, nextAt, sourceId } while burning.
-  setOnFire(unit, intensity, sourceId = null) {
+  // uncapped: from a White Phosphorus weapon (no maximum of 5).
+  setOnFire(unit, intensity, sourceId = null, uncapped = false) {
     if (!unit || unit.defeated || intensity <= 0) return;
-    const add = Math.min(FIRE_RULES.max, Math.floor(intensity));
-    if (unit.fire) unit.fire.intensity = Math.min(FIRE_RULES.max, unit.fire.intensity + add);
+    const add = addFire(0, Math.floor(intensity), uncapped);
+    if (unit.fire) unit.fire.intensity = addFire(unit.fire.intensity, add, uncapped);
     else unit.fire = { intensity: add, nextAt: this.state.time + FIRE_RULES.tickSeconds, sourceId };
-    this.log(`${unit.character.name} is ON FIRE! Intensity ${unit.fire.intensity}: ${unit.fire.intensity}d${FIRE_RULES.die} every ${FIRE_RULES.tickSeconds}s (prone: it dies down faster).`, { kind: "warn", unitId: unit.id });
+    this.log(`${unit.character.name} is ON FIRE! Intensity ${unit.fire.intensity}: ${unit.fire.intensity}d${FIRE_RULES.die} every ${FIRE_RULES.tickSeconds}s (${unit.fire.intensity > FIRE_RULES.max ? "it halves after each burn" : "prone: it dies down faster"}).`, { kind: "warn", unitId: unit.id });
     this.emit({ type: "fire", unitId: unit.id, intensity: unit.fire.intensity });
   }
   nextFireDelay() {
@@ -878,7 +880,7 @@ export class Combat {
       });
       if (f.sourceId && f.sourceId !== unit.id) tallyHit(this.state, this.unit(f.sourceId)?.character, amount);
       if (applied.defeated) { this.defeat(unit, f.sourceId); unit.fire = null; continue; }
-      f.intensity -= unit.prone ? FIRE_RULES.dropProne : FIRE_RULES.drop;
+      f.intensity = fireAfter(f.intensity, unit.prone);
       if (f.intensity <= 0) {
         unit.fire = null;
         this.log(`${T.name}'s fire goes out.`, { kind: "action", unitId: unit.id });
@@ -3465,6 +3467,7 @@ export class Combat {
       const profile = { ...this.gunProfile(attacker.character, g.weapon, { aims: a.aims, distance: hexDistance(this.hexOf(attacker), a.targetHex), high }), rocket: true, targetNumber: ROCKET_RULES.targetNumber, ...(lockOn ? { lockOn } : {}) };
       Object.assign(profile, BM.bmRocketShot(this, attacker, g)); // Black Market weapons: rounds a shot, Amp, the Swarm
       if (g.item?.aftermarket) Object.assign(profile, AF.withAftermarket(profile, g.item.aftermarket)); // Aftermarket
+      if (g.item?.whitePhos) profile.whitePhos = true; // White Phosphorus
       attacker.facing = headingDegrees(attacker.pos, center);
       this.emit({ type: "rocket-fire", attackerId, uid: g.uid, weapon: g.weapon.id, from: { ...attacker.pos }, to: center });
       this.state.pending = {
@@ -3627,6 +3630,7 @@ export class Combat {
     // Aftermarket (Black Courier): the weapon's buffs (dice now; ×1.5 and Amp ×1.2 in attackDamage).
     const amItem = ["fire", "slash", "throw-spear", "rocket"].includes(a?.id) && a.gunUid ? this.gun(attacker, a.gunUid)?.item : null;
     if (amItem?.aftermarket && profile && !profile.aftermarket) profile = AF.withAftermarket(profile, amItem.aftermarket);
+    if (amItem?.whitePhos && profile) profile = { ...profile, whitePhos: true }; // White Phosphorus: no Fire Intensity cap
     // Called Shot: only on a Punch, a melee weapon or a gun shot, never at a Mech.
     if (a?.called && ["fire", "slash", "punch"].includes(a.id) && profile && !this.inMech(target)) profile = { ...profile, called: a.called };
     if (!attacker.detainedBy && !attacker.detaining) attacker.facing = headingDegrees(attacker.pos, target.pos);
@@ -4692,7 +4696,7 @@ export class Combat {
     // Pyroclastic Katana: −2 To-Hit for the rest of the fight (once).
     if (pf.curse && landed && !target.cursed) { target.cursed = pf.curse; this.log(`${target.character.name} is scorched: ${pf.curse} To-Hit for the rest of the fight.`, { kind: "warn", unitId: target.id }); }
     // On Fire: the hit's total damage (before armor) ÷ 10, at least 1.
-    if (pf.fire && landed && !target.defeated) this.setOnFire(target, Math.max(1, Math.floor(force / FIRE_RULES.perDamage)), attacker.id);
+    if (pf.fire && landed && !target.defeated) this.setOnFire(target, Math.max(1, Math.floor(force / FIRE_RULES.perDamage)), attacker.id, pf.whitePhos);
     // Knockback (.600 Nitro Express): pushed away; a critical knocks them prone.
     if (pf.knockback && touched) this.pushBack(target, attacker.pos, pf.knockback, attacker);
     if (pf.critProne && p.outcome.critical && landed && !target.defeated && !target.prone) this.knockProne(target);
@@ -5499,7 +5503,7 @@ export class Combat {
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       if (r.nullified) continue; // it never touched them
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
-      if (pf.fire && !unit.defeated && !r.shielded) this.setOnFire(unit, Math.max(1, Math.floor((r.dealt ?? damage.applied) / FIRE_RULES.perDamage)), attacker.id);
+      if (pf.fire && !unit.defeated && !r.shielded) this.setOnFire(unit, Math.max(1, Math.floor((r.dealt ?? damage.applied) / FIRE_RULES.perDamage)), attacker.id, pf.whitePhos);
       if (pf.concussion && !unit.defeated) {
         this.pushBack(unit, center, pf.concussion.push, attacker);
         if (!unit.prone && !r.shielded) this.knockProne(unit);

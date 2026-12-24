@@ -146,7 +146,7 @@ export const DESIGNS = {
   "bc:hot-delivery": ["flames", "K", "R", "Y"], "bc:smugglers-pockets": ["plaid", "F", "K", "Y"], "bc:getaway-driver": ["check", "Y", "K", "", 16], "bc:fence": ["argyle", "S", "A", "W"],
   "bc:care-package": ["crosses", "W", "R"], "bc:repair-kit": ["hex", "O", "K"], "bc:special-delivery": ["belt", "R", "W", "D"], "bc:black-market-arsenal": ["camo", "K", "X", "A"],
   "bc:return-to-sender": ["diag", "U", "B", "R", 12], "bc:express-shipping": ["bolts", "O", "W"], "bc:untouchable-cargo": ["grid", "S", "K", "", 12], "bc:bulk-order": ["bricks", "D", "E"],
-  "bc:aftermarket": ["circuit", "O", "K", "W"], "bc:exchange-rate": ["text", "F", "L", "D", "$¥€"],
+  "bc:aftermarket": ["circuit", "O", "K", "W"], "bc:exchange-rate": ["text", "F", "L", "D", "$¥€"], "bc:white-phosphorus": ["flames", "W", "Y", "O", 7],
   // --- Signal Hunter: screens, graphs, evidence ---
   "sh:cold-read": ["fade", "W", "C", "S"], "sh:footprints": ["dots", "E", "U", "", 12], "sh:paper-trail": ["bands", "U", "A", "", 9], "sh:face-in-the-crowd": ["dots", "N", "S", "Y", 14],
   "sh:signal-map": ["circuit", "F", "L", "Y"], "sh:hard-questions": ["text", "R", "K", "W", "?!"], "sh:deep-profile": ["target", "N", "C", "B"], "sh:triangulate": ["zigzag", "T", "W", "K", 5],

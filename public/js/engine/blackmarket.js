@@ -22,6 +22,7 @@ import { parseArmor } from "./armor.js";
 import { MECHS } from "./config.js";
 import { skillLevel } from "./rules.js";
 import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
+import { whitePhosFor } from "./whitephos.js"; // Black Courier: White Phosphorus
 
 export const BM_RULES = {
   pointsPerPc: 25, unlockSkill: "Computers", yomiInKarma: 250, tellDie: 20, exploreYomi: 99, exploreTellMs: 5000,
@@ -351,6 +352,7 @@ export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.ran
   if (ownsPerk(c, "bc:no-questions-asked")) { order.instant = true; order.suggest.minutes = 0; }
   const w = BM_WEAPONS[item.weapon || listing.weapon];
   if (aftermarket && canBuff(w)) order.am = aftermarket;
+  if (whitePhosFor(c, w, BM_WEAPONS)) order.wp = true; // White Phosphorus
   (c.bmOrders ||= []).push(order);
   return { ok: true, order };
 }
@@ -399,6 +401,7 @@ export function receiveBmOrder(c, order, rng = Math.random) {
     // Aftermarket (Black Courier): a lucky weapon arrives with buffs. A fake falls apart anyway: none.
     const am = order.am && item.weapon && !item.fake ? rollAftermarket(BM_WEAPONS[item.weapon], order.am, rng) : null;
     if (am) { item.aftermarket = am; order.aftermarket = am; }
+    if (order.wp && item.weapon && !item.fake) item.whitePhos = true;
     const box = item.ammo && (c.items || []).find((i) => i.ammo === item.ammo && !i.uid); // ammo joins a box you have
     if (box) box.amount += item.amount; else (c.items ||= []).push(item);
     result.item = item;

@@ -415,7 +415,7 @@ export function bmAfterHit(cb, attacker, target, p, pf, damage, shielded = false
     (st.marks ||= {})[target.id] = true;
     cb.log(`${target.character.name} is TAGGED by ${A.name}'s Bloodhound: those shots curve around cover now.`, { kind: "action", unitId: target.id });
   }
-  if (b.critFire && !shielded && p.outcome?.critical) cb.setOnFire(target, Math.max(1, Math.floor((damage?.applied || 0) / FIRE_RULES.perDamage)), attacker.id);
+  if (b.critFire && !shielded && p.outcome?.critical) cb.setOnFire(target, Math.max(1, Math.floor((damage?.applied || 0) / FIRE_RULES.perDamage)), attacker.id, pf.whitePhos);
   if (b.sonic) {
     if (!shielded) cb.stagger(target, attacker);
     cb.pushBack(target, attacker.pos, Math.max(1, Math.floor((damage?.applied || 0) / 10)), attacker);

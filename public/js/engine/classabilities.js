@@ -103,6 +103,8 @@ export const BLACK_COURIER = [
   // Jason (2026-12-08): Aftermarket. Needs 5 Black Courier Abilities, Mechanics balls; works for the whole party (engine/aftermarket.js).
   { id: "bc:aftermarket", title: "Aftermarket", kind: "between", attr: "INT", from: sk("Mechanics"), ownClass: 5, text: "Weapons your party buys, at Cart Mart or on the Black Market, sometimes arrive with a buff that stays for good: ×1.5 damage, Amp ×1.2, twice the damage dice, or damage dice one size bigger (up to d20). One weapon can get all four." },
   { id: "bc:exchange-rate", title: "Exchange Rate", kind: "roleplay", attr: "CHA", from: sk("Gambling", 6), needs: ["bc:fence", "bc:vouched-for"], rating: { CHA: 8 }, ownClass: 7, text: "Swap Karma and Yomi on your phone, any time, either way (250 Karma = 1 Yomi)." },
+  // Jason (2026-12-24): the endgame one (engine/whitephos.js).
+  { id: "bc:white-phosphorus", title: "White Phosphorus", kind: "combat", attr: "INT", from: sk("Ordnance", 5), needs: ["bc:aftermarket", "bc:black-market-arsenal"], skills: { Ordnance: 5 }, ownClass: 10, text: "Fire weapons you buy from now on, at Cart Mart or on the Black Market, have no Fire Intensity cap (normally 5). While Intensity is above 5, it halves after each burn. It stays with the weapon, whoever uses it. Not grenades." },
 ];
 
 // Signal Hunter (Jason, 2026-12-06/07; the Sheet's "Signal Hunter" tab): the intel Class. Watching, investigating,

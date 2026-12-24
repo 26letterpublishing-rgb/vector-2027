@@ -20,6 +20,7 @@ import { parseArmor, ARMOR_SLOTS } from "./armor.js";
 import { hpThreshold, armorThreshold } from "./rules.js";
 import { extraStabilityPoints } from "./extrastability.js";
 import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
+import { whitePhosFor } from "./whitephos.js"; // Black Courier: White Phosphorus
 import { skinArmor } from "./ninja.js";
 import { sixOver, sixPoints } from "./sixball.js";
 import { ammoOfGun } from "./ammofor.js";
@@ -587,6 +588,7 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
       // Aftermarket (Black Courier): how many couriers in the party have it now; the buffs are rolled on delivery.
       const cw = catalogItem(l.id)?.weapon;
       if (opts.aftermarket && cw && canBuff(WEAPONS[cw])) line.am = opts.aftermarket;
+      if (cw && whitePhosFor(character, WEAPONS[cw], WEAPONS)) line.wp = true; // White Phosphorus: the buyer's own
       if (pick && !marked && l.id === pick.id && (l.color || null) === pick.color) { marked = true; line.coupon = 1; }
       return line;
     }),
@@ -713,6 +715,7 @@ export function addCatalogLine(character, line, makeUid = newUid, rng = Math.ran
           // Aftermarket: a lucky weapon arrives with buffs (line.aftermarket: what each copy got, for the delivery card).
           const am = cat.weapon && line.am ? rollAftermarket(WEAPONS[cat.weapon], line.am, rng) : null;
           if (am) { item.aftermarket = am; (line.aftermarket ||= []).push(am); }
+          if (line.wp) item.whitePhos = true;
           if (line.kept) item.aftermarket = { ...line.kept }; // back from repair with the buffs it had
           if (cat.mech) { item.mech = cat.mech; item.rockets = MECHS[cat.mech].rockets; } // arrives loaded
           items.push(item);
@@ -989,7 +992,7 @@ export function repairItem(character, uid, nowMs, opts = {}) {
   const prime = Boolean(character.prime);
   const order = {
     id: `rep-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    lines: [{ id: cat.id, name: cat.name, qty: 1, color: item.color || null, ...(item.blackMarket ? { blackMarket: item.blackMarket } : {}), ...(item.couponed ? { coupon: true } : {}), ...(item.aftermarket ? { kept: item.aftermarket } : {}) }],
+    lines: [{ id: cat.id, name: cat.name, qty: 1, color: item.color || null, ...(item.blackMarket ? { blackMarket: item.blackMarket } : {}), ...(item.couponed ? { coupon: true } : {}), ...(item.aftermarket ? { kept: item.aftermarket } : {}), ...(item.whitePhos ? { wp: true } : {}) }],
     total: cost, placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(expressSeconds(character, cat.deliverySeconds), prime)), repair: true,
     ...(prime ? { prime: true } : {}),
   };

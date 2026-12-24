@@ -197,6 +197,7 @@ export function cleanCharacter(raw) {
         const am = Object.fromEntries(["mult", "amp", "dice", "bigger"].filter((k) => i.aftermarket[k]).map((k) => [k, true]));
         if (Object.keys(am).length) item.aftermarket = am;
       }
+      if (item.uid && item.weapon && i.whitePhos) item.whitePhos = true; // White Phosphorus is for good
       if (item.uid && i.couponed) item.couponed = true; // Coupon Exploit buy: no resale
       if (!item.uid && i.couponAmt) item.couponAmt = int(i.couponAmt, 1, item.amount, 1);
       return item;

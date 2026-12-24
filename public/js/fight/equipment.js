@@ -259,11 +259,12 @@ export function equipmentHTML(c) {
   const repairBtn = (i) => (unlocked && !fightingUnit() && needsRepair(i) && repairCost(i) != null ? `<button type="button" class="chip-btn repair" data-repair="${escapeHtml(i.uid)}" title="A drone takes it away; a new one arrives like a fresh order">🔧 Repair · ${repairCost(i)} Karma</button>` : "");
   // Aftermarket (Black Courier): the weapon's buffs, for good.
   const amHTML = (i) => {
+    const wp = i.whitePhos ? `<div class="am-tags" data-no-tint><span class="am-star">White Phosphorus</span><span class="am-tag am-wp">No Fire cap</span></div>` : "";
     const tags = aftermarketTags(i.aftermarket);
-    if (!tags.length) return "";
+    if (!tags.length) return wp;
     const base = gunStatsOf(i)?.damageDice || [];
     const dice = (i.aftermarket.dice || i.aftermarket.bigger) && base.length ? `<small class="am-dmg">Damage dice: <s>${amDice(base)}</s> <b>${amDice(aftermarketDice(base, i.aftermarket))}</b></small>` : "";
-    return `<div class="am-tags" data-no-tint><span class="am-star">Aftermarket</span>${tags.map((t) => `<span class="am-tag am-${t.key}">${t.text}</span>`).join("")}</div>${dice}`;
+    return `<div class="am-tags" data-no-tint><span class="am-star">Aftermarket</span>${tags.map((t) => `<span class="am-tag am-${t.key}">${t.text}</span>`).join("")}</div>${dice}${wp}`;
   };
   // Gun attachments (2026-11-29): what's on, and buttons to add or remove
   // one (between fights only).
