@@ -8184,3 +8184,7 @@ The third extremely rare pool ball. Look approved on a preview ("Make it just pl
 ## A warning before a PC attacks their own side (Jason, 2026-12-24)
 Jason: "Is there a warning if a PC shoots another PC in a PC VS NPC fight? I think there should be." There wasn't. Now "Attack Riley? Riley is on your side." comes up first, with Cancel green and focused.
 - \*It covers guns, Melee, blades, Tackle, Detain, Disarm, and the Mech's Minigun and Laser Sword. \*Allied NPCs count too. \*Never in a free-for-all, and never for NPCs. \*Not for rockets and grenades: their windows already show who the blast catches.
+
+## Pool balls: a 10-Milestone wait (Jason, 2026-12-24)
+Jason: "If a Pool Ball is chosen as a Milestone Award, all pool balls are removed from the gumball machine for the next 10 Milestone awards."
+- \*Only from that player's machine. \*An award answered with the XP counts as one of the 10. \*Pool balls they had locked with Lock-On go too. \*One won from the claw machine isn't a Milestone award, so it starts no wait.
