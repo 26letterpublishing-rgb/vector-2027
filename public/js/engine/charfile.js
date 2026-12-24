@@ -5,6 +5,7 @@
 // character }. Loading never trusts the file: every field is rebuilt from
 // known values and clamped (the GM's computer still has the final say: a
 // player's loaded file waits for the GM to accept it).
+import { POOL_WAIT } from "./poolballs.js";
 import { ATTRIBUTES, ALL_SKILLS, EVERY_SKILL, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
@@ -230,6 +231,7 @@ export function cleanCharacter(raw) {
   if (abilities.length) c.abilities = abilities;
   // Milestones so far (Milestone-based implants, Guard Up), saved strikes, bans, locks and the last offers.
   if (raw.milestonesSeen) c.milestonesSeen = int(raw.milestonesSeen, 0, 9999, 0);
+  if (raw.poolWait) { const wait = int(raw.poolWait, 0, POOL_WAIT, 0); if (wait) c.poolWait = wait; }
   const strikes = savedStrikes(raw); if (strikes.length) c.customStrikes = strikes;
   const known = (list, max) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => typeof id === "string" && abilityInfo(id).kind).slice(0, max);
   const bans = known(raw.bannedAbilities, BAN_LIMIT); if (bans.length) c.bannedAbilities = bans;

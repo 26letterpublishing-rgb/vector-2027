@@ -8,6 +8,7 @@
 //
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
+import { isPoolBall, poolBallsOut } from "./poolballs.js";
 import { SIX, SIX_BALL } from "./sixball.js";
 import { EIGHT, MAGIC_8, eightOn, eightRoll, revCost, revGain } from "./magic8.js";
 import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
@@ -1084,6 +1085,7 @@ function fullLottery(character) {
   }
   for (const [id, s] of Object.entries(SKILL_ABILITIES)) {
     if (ownsAbility(character, id)) continue;
+    if (isPoolBall(id) && poolBallsOut(character)) continue; // one was chosen in the last 10 Milestone awards
     if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
     if (!Object.entries(s.requiresSkills || {}).every(([k, r]) => skillLevel(character, k) >= r)) continue;
     if (s.needs && !s.needs(character)) continue;

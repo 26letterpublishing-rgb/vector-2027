@@ -26,6 +26,7 @@ import { buy, addBigDice } from "../engine/advancement.js";
 import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
 const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
 import { cleanCharacter } from "../engine/charfile.js";
+import { countPoolWait } from "../engine/poolballs.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, realViewMs, isRunning, beatClock, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
 import { cleanLore, releaseLore } from "../engine/lorevideos.js";
 import { streamSettings, saveStreamPlayers, setStreamId, streamShow, setStreamShow } from "../engine/streamlayout.js";
@@ -2224,6 +2225,7 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
     if (bonusXp) { c.xp = (c.xp || 0) + xp; addBigDice(c); text += ` and +${xp} XP`; }
   }
   c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
+  countPoolWait(c, pick); // pool balls stay out of the machine for 10 awards after one is chosen
   refreshOffers(c); // here, so a phone on its own does it too (it offered Lock-On twice; Jason, 2026-12-22)
   if (!c.pendingMilestones.length) delete c.pendingMilestones;
   return { ok: true, text };
