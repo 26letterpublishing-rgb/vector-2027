@@ -8134,3 +8134,7 @@ Jason: "When combat is over and "victory" shows up on the screen, make the word 
 
 Jason: "I attached a new song for the Vector side scrolling game hallucination." "Boss Stage One" (Suno, 1:19; public/assets/music/boss-stage-one.m4a) replaces the tune made in code.
 - \*It starts with the game, not on the title, plays on through lost lives, and stops at the end. \*The volume leaves room for the game's sounds. \*A phone that can't load it plays the old tune.
+
+## "Can be purchased next Milestone" (Jason, 2026-12-24)
+Jason: tapping a die that the D8/D10 or D12 limit won't let you buy shows "Can be purchased next Milestone" next to the tap, black text in a yellow box with rounded corners; "This box would fade away after 2 seconds" (`ui/limitnote.js`).
+- \*It sits just above the die. The next tap or a scroll clears it sooner. \*It shows even if they couldn't afford the die either. \*The orange line under the dice stays.

@@ -4,6 +4,7 @@
 import { SKILL_ABILITIES, abilityInfo, lottery, savedStrikes } from "../engine/abilities.js";
 import { checkTotal } from "../engine/dice.js";
 import { MONTHS } from "../engine/playclock.js";
+import { limitNote } from "../ui/limitnote.js";
 import { attributeOptions, bigDiceFull, bigDiceLeft, bigDiceName, skillOption } from "../engine/advancement.js";
 import { ALL_SKILLS, EVERY_SKILL, NULL_ATTR, ATTRIBUTES, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
@@ -61,7 +62,7 @@ export function attributeCard(c, key, visibleCount, spend = null) {
   const rating = attributeRating(c, key);
   const options = spend ? attributeOptions(c, key) : [];
   const buyAttrs = (o) => (spend && o && !o.blocked && spend.xp >= o.cost
-    ? `data-buy="${o.type}" data-attr="${key}" data-index="${o.index ?? ""}" data-cost="${o.cost}" data-from="${rating}"` : "disabled");
+    ? `data-buy="${o.type}" data-attr="${key}" data-index="${o.index ?? ""}" data-cost="${o.cost}" data-from="${rating}"` : spend && o?.blocked ? `data-limit aria-disabled="true"` : "disabled"); // (at the limit it still takes a tap: the note says when)
   const dice = pool.map((sides, index) => {
     const o = options.find((x) => x.type === "die-up" && x.index === index);
     const canUpgrade = spend ? Boolean(o) : sides < 10, shown = sides;
@@ -227,6 +228,7 @@ export function bindXpButtons(rootEl) {
       buy({ attr, from, send: { type, attr, index } }, `${ATTRIBUTE_NAMES[attr]} ${from} → ${from + 1}`, `Spend ${cost} XP to ${what}.${to >= 8 ? ` ${bigDiceName(to)} upgrades left for this Attribute: ${bigDiceLeft(who, attr, to)}.` : ""}`, cost);
     }
   }));
+  rootEl.querySelectorAll("[data-limit]").forEach((b) => b.addEventListener("click", (e) => limitNote(b, e)));
   const learnBox = rootEl.querySelector(".skill-learn");
   learnBox?.addEventListener("toggle", () => { app.learnOpen = learnBox.open; });
   rootEl.querySelectorAll("[data-learn]").forEach((b) => b.addEventListener("click", () => {
