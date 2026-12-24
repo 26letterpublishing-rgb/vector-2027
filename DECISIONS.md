@@ -8270,3 +8270,10 @@ Jason: "a somewhat uncommon Signal Hunter ability that shows all enemies in a Fo
 ## Poise stops a thrown Propane Tank's interrupt (Jason, 2026-12-24)
 Asked whether Poise should stop it, Jason: "Yes, tanks only". This changes the 2026-12-21 rule for Propane Tanks; a thrown Chair or Crate still always interrupts.
 - Someone hit in Preparation or Execution may spend 1 Poise to keep their action going (NPCs do it by themselves, or the GM is asked after "Turn off Poise"). \*The phase multiplier on the tank's damage still can't be cancelled. \*Two people on the hex: each is asked in turn.
+
+## Flyover: a Drone Shepherd Ability (Jason, 2026-12-24)
+Jason: "Can you create a Drone Sheppard ability that reveals the Fog of War as well?" The name and every detail here are \*Claude Code's picks. (engine/flyover.js)
+- \*While the Drones are on Observe, the whole party sees where every enemy they can fly to is, as Ping's signal dots (nobody is found or woken by it, and they can't be targeted).
+- \*10 hexes of flight for each Drone in the air, counted around walls. Walls, closed doors, and smoke stop them. A Ghostwalker hidden by Unseen Movement doesn't show.
+- \*Outside a fight, the GM tells them if anyone is lying in wait nearby.
+- \*Needs Eye in the Sky and Awareness 3; 5 balls to start (the same as Ping).

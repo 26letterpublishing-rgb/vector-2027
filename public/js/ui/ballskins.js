@@ -127,7 +127,7 @@ export const DESIGNS = {
   "ds:fetch": ["dots", "L", "W", "F", 8], "ds:spotter-drone": ["target", "W", "O", "K"], "ds:smoke-drop": ["camo", "A", "S", "W"], "ds:heat-count": ["fade", "P", "Y", "R"],
   "ds:kamikaze-drone": ["target", "R", "W", "X"], "ds:gun-drone": ["bands", "A", "Y", "K"], "ds:overwatch": ["web", "N", "Y"], "ds:emp-burst": ["bolts", "N", "C", "W"],
   "ds:wireless-takeover": ["waves", "K", "G", "L", 3], "ds:drone-shield": ["hex", "B", "C", "W"], "ds:swarm-strike": ["hex", "K", "Y", "O"], "ds:hunter-killer": ["squares", "K", "R", ""],
-  "ds:sky-lift": ["fade", "B", "W", "C"],
+  "ds:flyover": ["grid", "F", "C", "W"], "ds:sky-lift": ["fade", "B", "W", "C"],
   // --- Cyborg Ninja: black, silver, neon ---
   "cn:hidden-holsters": ["stripes", "K", "A", "", 6], "cn:heat-vision": ["fade", "N", "Y", "M"], "cn:natural-square-armor": ["squares", "S", "A", "W"], "cn:hurt-me-more": ["cracks", "K", "R", "M", 20],
   "cn:blade-deflect": ["diag", "S", "K", "M", 5],

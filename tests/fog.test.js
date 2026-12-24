@@ -122,3 +122,23 @@ test("Ping: smoke doesn't block the party's sight, but still blocks the enemy's"
   assert.equal(c.sightTo(ann, scout).clear, true); assert.equal(c.sightTo(bob, scout).clear, true);
   assert.equal(c.sightTo(scout, ann).clear, false);
 });
+
+// Flyover (Drone Shepherd; Jason, 2026-12-24): engine/flyover.js.
+test("Flyover: Drones on Observe show enemies they can fly to, 10 hexes per Drone; closed doors stop them", () => {
+  const c = room();
+  const ann = c.unit("ann").character;
+  ann.className = "Drone Shepherd"; ann.drones = { have: 3, broken: 0 }; ann.abilities = [{ id: "ds:flyover" }];
+  c.begin();
+  const f = c.flockOf(c.unit("ann")), up = (n) => f.flock.forEach((d, i) => { d.status = i < n ? "air" : "waiting"; });
+  assert.ok(f.flock.length >= 2, String(f.flock.length));
+  up(2); assert.deepEqual(signalDots(c), [], "a closed door");
+  c.state.openedDoors = { [door(c)]: true };
+  c.place && (c.unit("guard").pos = hexCenter(c.board, { col: 16, row: 9 })); // through the door, then out of sight behind the wall
+  assert.equal(hidden(c, c.unit("guard")), true);
+  assert.deepEqual(signalDots(c).map((d) => d.id), ["guard"]);
+  assert.equal(dormant(c, c.unit("guard")), true, "still waiting");
+  up(1); assert.deepEqual(signalDots(c), [], "12 or more hexes away, 1 Drone");
+  up(0); assert.deepEqual(signalDots(c), []);
+  up(2); f.setting = "offense"; assert.deepEqual(signalDots(c), [], "only on Observe");
+  f.setting = "observe"; c.state.smoke = [{ hexes: [{ col: 16, row: 9 }], until: 999 }]; assert.deepEqual(signalDots(c), [], "smoke");
+});
