@@ -36,9 +36,9 @@ test("when each one goes in the machine: 1 ball, and the Vector Score has to be 
   const at = (id, score, change = () => {}) => { const c = Object.assign(pc(), { network: { vectorScore: score } }); change(c); return has(c, id); };
   const dice = (...keys) => (c) => { for (const k of keys) c.attributes[k] = { ...c.attributes[k], dice: [10, 10, 10, 10], visible: true }; };
   const rows = [["pool-3", 129], ["pool-14", 113], ["pool-16", 115],
-    ["pool-2", 101, dice("STR")], ["pool-2", 101, dice("PER")], ["pool-4", 139, dice("CHA")], ["pool-9", 190, dice("NUL")],
+    ["pool-11", 110], ["pool-2", 122, dice("STR")], ["pool-2", 122, dice("PER")], ["pool-4", 139, dice("CHA")], ["pool-9", 190, dice("NUL")],
     ["pool-5", 104, dice(...ATTRIBUTES)], ["pool-13", 129, dice(...ATTRIBUTES)],
-    ["pool-7", 106, (c) => { c.poolSeen = { sessions: true }; }], ["pool-11", 110, (c) => { c.poolSeen = { damage: true }; }], ["pool-12", 111, (c) => { c.poolSeen = { days: true }; }],
+    ["pool-7", 106, (c) => { c.poolSeen = { sessions: true }; }], ["pool-12", 111, (c) => { c.poolSeen = { days: true }; }],
     ["pool-15", 114, (c) => { c.record = { crits: 15 }; }], ["pool-10", 109, (c) => own(c, "pool-3")]];
   for (const [id, over, change] of rows) {
     assert.equal(at(id, over + 1, change), true, `${id} above ${over}`);
@@ -133,16 +133,16 @@ test("4: its owner chooses each NPC's first action only", () => {
 test("11, 15, 16: what the party's balls give", () => {
   const now = 1e12, a = pc("a", 4, "pool-11", "pool-14", "pool-16"), g = pc("g"), dead = Object.assign(pc("x"), { deceased: true });
   const all = { a, g, dead };
-  assert.equal(spreadPool(all, { fameUntil: now + 5000 }, { sessions: 7, days: 12, damage: 1001 }, now), true);
+  assert.equal(spreadPool(all, { fameUntil: now + 5000 }, { sessions: 7, days: 12 }, now), true);
   assert.deepEqual(g.poolParty, { amp: true, mastery: true, lucky: true, fame: now + 5000 });
-  assert.deepEqual(g.poolSeen, { sessions: true, days: true, damage: true });
+  assert.deepEqual(g.poolSeen, { sessions: true, days: true });
   assert.equal(dead.poolParty ?? null, null);
-  assert.equal(spreadPool(all, { fameUntil: now + 5000 }, { sessions: 7, days: 12, damage: 1001 }, now), false);
+  assert.equal(spreadPool(all, { fameUntil: now + 5000 }, { sessions: 7, days: 12 }, now), false);
   assert.equal(mastered(g, "STR"), true);
   assert.equal(withEightAmp(g, { amp: 2 }).amp, 2.2);
   assert.deepEqual([fameOn(g, now), fameOn(g, now + 5000)], [true, false]);
   a.deceased = true;
-  spreadPool(all, {}, { sessions: 0, days: 0, damage: 0 }, now);
+  spreadPool(all, {}, { sessions: 0, days: 0 }, now);
   assert.deepEqual(g.poolParty, { mastery: true }); // Mastery! stays, the rest ends
 });
 
@@ -206,7 +206,7 @@ test("the room: Fame once a session, and the 12 Ball's die every 12 in-game hour
   const h = Object.create(LobbyHost.prototype), sent = [], a = pc("a", 4, "pool-15", "pool-12"), g = pc("g");
   a.record = {}; g.record = {};
   let clock = 0;
-  Object.defineProperty(h, "clockNow", { get: () => clock }); Object.defineProperty(h, "topDamage", { get: () => null }); Object.defineProperty(h, "clock", { value: { sessions: [] } });
+  Object.defineProperty(h, "clockNow", { get: () => clock }); Object.defineProperty(h, "clock", { value: { sessions: [] } });
   for (const [k, value] of Object.entries({ code: "TEST", characters: { a, g }, bmRoom: { session: 3 }, save() {}, broadcast() {}, onChange() {}, toInbox() {}, nameOf: (id) => id, targets: () => ["a", "g"], send: (m, to) => sent.push([to, m]) })) Object.defineProperty(h, k, { value, writable: true, configurable: true });
   h.startFame("g"); assert.equal(sent.length, 0); // not theirs
   h.startFame("a", 1e12);
@@ -217,6 +217,8 @@ test("the room: Fame once a session, and the 12 Ball's die every 12 in-game hour
   const sum = () => [a, g].reduce((s, c) => s + Object.values(c.attributes).flatMap((x) => x.dice).reduce((x, y) => x + y, 0), 0), was = sum();
   clock = POOL.growMs - 1; h.poolTick(); assert.equal(sum(), was);
   clock = POOL.growMs + 5; h.poolTick(); h.poolTick(); assert.equal(sum(), was + 2);
-  clock = POOL.growMs * 4; h.poolTick(); assert.equal(sum(), was + 8);
+  clock = POOL.growMs * 4; h.poolTick(); assert.equal(sum(), was + 4, "a skip gives 1 die, however long");
+  h.poolTick(); assert.equal(sum(), was + 4);
+  clock = POOL.growMs * 5; h.poolTick(); assert.equal(sum(), was + 6); // back to every 12 hours
   assert.ok(sent.every(([, m]) => m.name === "The Twelfth Hour"));
 });

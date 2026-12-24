@@ -8192,15 +8192,15 @@ Jason: "If a Pool Ball is chosen as a Milestone Award, all pool balls are remove
 ## The rest of the pool balls: Cue, 2 to 5, 7, 9 to 16 (Jason, 2026-12-24)
 Jason's list, 1 ball each (engine/poolballs.js, engine/poolfight.js). "Higher than" always means the Vector Score itself doesn't count. Names, looks, and the first seven rules below: "Your picks. They look great."
 - **Cue, Scratch** (over 190%, or 90% or more for Signal Hunters and Chaos Engineers): "The Network cannot detect you anymore." All five Network settings and Elimination stay at 0; the Vector Score keeps rising.
-- **2, Double Tap** (over 101%, STR or PER 16): "damage twice (applied last...)". The second hit meets armor and HP as its own full hit. \*No second hit if the first took them down. \*Damage over time isn't doubled; a Drone's hits only for a Drone Shepherd, like the 6 Ball.
+- **2, Double Tap** (over 122%, raised from 101% for balance; STR or PER 16): "damage twice (applied last...)". The second hit meets armor and HP as its own full hit. \*No second hit if the first took them down. \*Damage over time isn't doubled; a Drone's hits only for a Drone Shepherd, like the 6 Ball.
 - **3, Triple Threat** (over 129%): 3-Round Bursts keep the full multipliers.
 - **4, The Fourth Wall** (over 139%, CHA 16): always ×1.5, even without Showstopper. The owner picks every NPC's first action and target, allied NPCs too. \*A Hold isn't the action: they choose again after it. \*The GM still rolls for the NPC. \*The owner has to be standing.
 - **5, High Five** (over 104%, 8 Attributes at 6+): +1d12 on checks, To-Hit, and Dodge, not damage. \*The d12 counts as that Attribute's die for Die Fusion and Dice Explosions!.
 - **7, Seventh Heaven** (over 106%, 7 sessions): every PC down, even if an allied NPC stands; HP, ammo, and used items go back. \*Anyone who died in that fight is back too, as with Reset Combat. \*Not in a free-for-all or practice. \*Once it breaks it's never offered to them again.
 - **9, Nine Pins** (over 190%, NUL 10): only enemies its owner defeats, 100 per Rating, armor protects, chain kills count. \*Rating is the NPC's own, or a character's highest Attribute.
 - **10, Perfect Ten** (over 109%, another pool ball): no 10-Milestone wait.
-- **11, This One Goes to 11** (over 110%, a damage record over 1,000): the whole party has Amp ×1.1, multiplied with other Amps. \*The campaign's record or their own. \*It lasts while a living PC owns it.
-- **12, The Twelfth Hour** (over 111%, 12 in-game days): every 12 in-game hours a random player's random die grows a size. No d10 to d12 without Mastery!. \*Passed time and rests count, at most 30 days at once.
+- **11, This One Goes to 11** (over 110%; the 1,000 damage record was dropped for balance): the whole party has Amp ×1.1, multiplied with other Amps. \*It lasts while a living PC owns it.
+- **12, The Twelfth Hour** (over 111%, 12 in-game days): every 12 in-game hours a random player's random die grows a size. No d10 to d12 without Mastery!. \*Passed time and rests count, but a time skip gives 1 die at most, however long (agreed for balance).
 - **13, Unlucky Thirteen** (over 129%, 8 Attributes over Rating 13): "13% chance that enemy NPCs get -13 to their rolls if those rolls score over 14." \*Works while its owner is in the fight and alive.
 - **14, Lucky Fourteen** (over 113%; Jason corrected it from 115%): "14% chance that ally PCs get a +14 to their rolls if those rolls score less than 14. Add +5% to this chance for every point below 14." \*The whole party, its owner included, in fights and on GM checks and death saves.
 - 13 and 14: \*every check's final total, never damage; \*two owners don't give two chances; \*a reroll is a new chance; \*names and looks are my picks.

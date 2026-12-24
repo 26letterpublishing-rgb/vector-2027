@@ -5,7 +5,7 @@
 //
 // Pure rules, no DOM. What each ball does in a fight is in engine/poolfight.js; the room's side is net/lobby.js (poolTick).
 //   character.poolParty = { amp, mastery, lucky, fame: until (ms) }  what the party's balls give this PC (the 11, 16, 14, and 15)
-//   character.poolSeen  = { sessions, days, damage }          the campaign has come far enough for the 7, 12, and 11
+//   character.poolSeen  = { sessions, days }                  the campaign has come far enough for the 7 and 12
 import { SIX_BALL } from "./sixball.js";
 import { MAGIC_8 } from "./magic8.js";
 
@@ -15,7 +15,7 @@ export const POOL_BALLS = new Set(["the-one", SIX_BALL, MAGIC_8, CUE, BALL_2, BA
 export const POOL = {
   wait: 10, attrDie: 12, amp: 1.1, flingPerRating: 100, show: 1.5,
   fameMs: 15 * 60000, growMs: 12 * 3600000, dayMs: 24 * 3600000,
-  sessions: 7, days: 12, damage: 1000, crits: 15,
+  sessions: 7, days: 12, crits: 15,
 };
 export const POOL_WAIT = POOL.wait;
 export const isPoolBall = (id) => POOL_BALLS.has(id);
@@ -99,7 +99,7 @@ export function cleanPoolRoom(raw) {
   const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
   return { fameUntil: num(raw?.fameUntil), nextDie: num(raw?.nextDie) };
 }
-// campaign: { sessions, days, damage }. Every living PC carries what the party has. The 11 lasts while a living PC owns
+// campaign: { sessions, days }. Every living PC carries what the party has. The 11 lasts while a living PC owns
 // it; Mastery! stays once it's unlocked*. Returns true if anyone changed.
 export function spreadPool(characters, room, campaign, now = Date.now()) {
   const all = Object.values(characters), living = all.filter((c) => !c.deceased), has = (id) => living.some((c) => ownsBall(c, id));
@@ -109,7 +109,7 @@ export function spreadPool(characters, room, campaign, now = Date.now()) {
   for (const c of all) {
     const to = c.deceased ? {} : { ...(amp ? { amp } : {}), ...(mastery || c.poolParty?.mastery ? { mastery: true } : {}), ...(lucky ? { lucky } : {}), ...(fame ? { fame } : {}) };
     put(c, "poolParty", Object.keys(to).length ? to : null);
-    const seen = { ...(campaign.sessions >= POOL.sessions ? { sessions: true } : {}), ...(campaign.days >= POOL.days ? { days: true } : {}), ...(Math.max(campaign.damage || 0, c.record?.hit || 0) > POOL.damage ? { damage: true } : {}) };
+    const seen = { ...(campaign.sessions >= POOL.sessions ? { sessions: true } : {}), ...(campaign.days >= POOL.days ? { days: true } : {}) };
     put(c, "poolSeen", Object.keys(seen).length ? seen : null);
     if (lockNetwork(c)) changed = true;
   }

@@ -1226,7 +1226,7 @@ export class LobbyHost {
   // Every second: what the party's balls give, the Cue Ball's lock, and the 12 Ball's free die every 12 in-game hours.
   poolTick(now = Date.now(), rng = Math.random) {
     const clock = this.clockNow, room = this.poolRoom;
-    let changed = spreadPool(this.characters, room, { sessions: sessionsOver(this.clock), days: clock / POOL.dayMs, damage: this.topDamage?.amount || 0 }, now);
+    let changed = spreadPool(this.characters, room, { sessions: sessionsOver(this.clock), days: clock / POOL.dayMs }, now);
     const living = () => Object.entries(this.characters).filter(([, c]) => !c.deceased);
     const grown = [];
     if (!living().some(([, c]) => ownsBall(c, BALL_12))) { if (room.nextDie) this.poolRoom = { ...room, nextDie: null }; }
@@ -1234,10 +1234,9 @@ export class LobbyHost {
     else if (clock >= room.nextDie) {
       const times = Math.floor((clock - room.nextDie) / POOL.growMs) + 1;
       this.poolRoom = { ...room, nextDie: room.nextDie + times * POOL.growMs }; // before anything grows, so nothing grows twice
-      for (let i = 0; i < Math.min(times, 60); i += 1) { // *at most 30 days at once
-        const order = living().map(([pid, c]) => [rng(), pid, c]).sort((a, b) => a[0] - b[0]); // a random player who has a die that can grow
-        for (const [, pid, c] of order) { const die = growRandomDie(c, rng); if (die) { grown.push([pid, die]); changed = true; break; } }
-      }
+      // However far the clock jumped, 1 die (Jason, 2026-12-24).
+      const order = living().map(([pid, c]) => [rng(), pid, c]).sort((a, b) => a[0] - b[0]); // a random player who has a die that can grow
+      for (const [, pid, c] of order) { const die = growRandomDie(c, rng); if (die) { grown.push([pid, die]); changed = true; break; } }
     }
     if (changed) { this.save(); this.broadcast(); this.onChange(); }
     for (const pid of new Set(grown.map(([p]) => p))) {

@@ -99,7 +99,7 @@ export const ABILITY_DETAILS = {
   "pool-9": { use: "Happens by itself when you defeat an enemy.", example: "You defeat an enemy with a Rating of 5. Their body hits another enemy for 500 damage. If that defeats them, they fly too." },
   "pool-10": { use: "Always on.", example: "You choose a pool ball at one Milestone, and you could be offered another at the next one." },
   "pool-11": { use: "Always on, for the whole party.", example: "A hit has a ×2 multiplier. With Amp ×1.1, it becomes ×2.2." },
-  "pool-12": { use: "Happens by itself on the in-game clock. Rests and passed time count.", example: "The party rests for 12 hours, and a friend's d6 in Dexterity becomes a d8. Only someone with Mastery! can have a d10 grow." },
+  "pool-12": { use: "Happens by itself on the in-game clock. Rests and passed time count, but skipping ahead gives 1 die at most.", example: "The party rests for 12 hours, and a friend's d6 in Dexterity becomes a d8. Only someone with Mastery! can have a d10 grow." },
   "pool-13": { use: "Happens by itself while you are in the fight.", example: "An enemy rolls 20 to hit you. The ball turns it into a 7, and they miss." },
   "pool-14": { use: "Happens by itself, for the whole party.", example: "A friend rolls a 6, which is 8 points below 14. They have a 54% chance to turn it into a 20." },
   "pool-15": { use: "Tap it on your Abilities tab, once per session.", example: "For the next 15 real minutes, a hit that would barely land is a Critical Success." },

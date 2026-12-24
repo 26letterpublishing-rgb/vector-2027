@@ -532,14 +532,14 @@ const poolBall = (id, title, tagText, over, needs, text) => { SKILL_ABILITIES[id
 const rated = (c, key, r) => attributeRating(c, key) >= r;
 poolBall(CUE, "Scratch", "Always on", null, (c) => vectorScoreOf(c) > 190 || (["Signal Hunter", "Chaos Engineer"].includes(c.className) && vectorScoreOf(c) >= 90),
   "The Network can't detect you anymore. All of your Network settings stay at 0.");
-poolBall(BALL_2, "Double Tap", "Every hit", 101, (c) => rated(c, "STR", 16) || rated(c, "PER", 16), "Your attacks deal their damage twice.");
+poolBall(BALL_2, "Double Tap", "Every hit", 122, (c) => rated(c, "STR", 16) || rated(c, "PER", 16), "Your attacks deal their damage twice.");
 poolBall(BALL_3, "Triple Threat", "3-Round Bursts", 129, () => true, "Your 3-Round Bursts keep your full damage multipliers.");
 poolBall(BALL_4, "The Fourth Wall", "Every fight", 139, (c) => rated(c, "CHA", 16), "Showstopper always gives your attacks its full ×1.5, even if you don't have it. You choose what every NPC does on their first turn of each fight.");
 poolBall(BALL_5, "High Five", "Attribute rolls", 104, (c) => attributeKeys(c).filter((k) => rated(c, k, 6)).length >= 8, "Whenever you roll an Attribute, add 1d12 to the dice. Damage rolls don't count.");
 poolBall(BALL_7, "Seventh Heaven", "One time", 106, (c) => Boolean(c.poolSeen?.sessions) && !c.sevenSpent, "The next time your whole party goes down, the fight starts over. Then this ball is destroyed.");
 poolBall(BALL_9, "Nine Pins", "When you defeat an enemy", 190, (c) => nulRating(c) >= 10, "When you defeat an enemy, their body flies into another random enemy for 100 damage per point of their Rating. It can chain.");
 poolBall(BALL_10, "Perfect Ten", "Milestones", 109, (c) => (c.abilities || []).some((a) => isPoolBall(a.id || a.name)), "You no longer wait 10 Milestones between pool balls.");
-poolBall(BALL_11, "This One Goes to 11", "Whole party", 110, (c) => Boolean(c.poolSeen?.damage), "Everyone in your party gets Amp ×1.1 on every attack.");
+poolBall(BALL_11, "This One Goes to 11", "Whole party", 110, () => true, "Everyone in your party gets Amp ×1.1 on every attack.");
 poolBall(BALL_12, "The Twelfth Hour", "Every 12 hours", 111, (c) => Boolean(c.poolSeen?.days), "Every 12 in-game hours, a random player's random die grows one size, for free.");
 poolBall(BALL_13, "Unlucky Thirteen", "Enemy rolls", 129, (c) => attributeKeys(c).filter((k) => rated(c, k, 14)).length >= 8, "Whenever an enemy NPC rolls higher than 14, there is a 13% chance they get −13 to that roll.");
 poolBall(BALL_14, "Lucky Fourteen", "Party rolls", 113, () => true, "Whenever anyone in your party rolls less than 14, there is a 14% chance they get +14 to that roll. Every point below 14 adds 5% to the chance.");
