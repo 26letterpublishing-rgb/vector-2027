@@ -5,13 +5,14 @@
 // dealer. Only the dealer's own pictures use red.
 //
 // openBlackMarket(adapter) where adapter = {
-//   character()          the shopper's view: yomi, bm, bmOrders, bmRoom, bmKnown
+//   character()          the shopper's view: yomi, bm, bmOrders, bmRoom, bmKnown, bmSignals
 //   buy(itemId)          send the order; answer with blackMarketRefresh / blackMarketError
 //   insight(dealer, attr) ask for the Insight check (INT + Psychology / PER + Intuition)
 //   burn(dealer)         mark a dealer burned
 //   opened(), closed()   listings change only while it's closed
 // }
 import { bmItem, bmPrice, glyph as glyphOf } from "../engine/blackmarket.js";
+import { wavePoints } from "../engine/dealersignal.js"; // Signal Hunter: Signal to Noise
 import { skillLevel } from "../engine/rules.js";
 import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { BM_WEAPONS } from "../engine/bmweapondefs.js";
@@ -178,6 +179,14 @@ function dealerTag(s, c, name) {
   }
   return `<span class="bm-dealer">@${esc(name)}</span>${burned}${label}`;
 }
+// Signal to Noise (Signal Hunter): the dealer's live signal, running past; more static = likelier to cheat you.
+function waveHTML(c, name) {
+  const noise = c.bmSignals?.[name];
+  if (noise == null) return "";
+  const one = wavePoints(name, noise), pts = [...one, ...one.map(([x, y]) => [x + 120, y]), [240, one[0][1]]];
+  const slip = -Math.round((Date.now() / 1000 % 3.2) * 100) / 100; // a redraw carries on where the wave was
+  return `\n<span class="bm-wave" role="img" aria-label="${noise <= 1 ? "a clean signal" : noise <= 6 ? "a signal with some static" : "heavy static"}"><svg viewBox="0 0 240 24" aria-hidden="true" style="animation-delay:${slip}s"><polyline points="${pts.map((p) => p.join(",")).join(" ")}"/></svg></span>`;
+}
 const knownNames = (c) => new Set([...Object.keys(c.bm?.reads || {}), ...Object.keys(c.bmKnown || {})]);
 // A new read shows (and flashes) once nothing covers the screen.
 function watchReveals(s, c) {
@@ -236,7 +245,7 @@ function itemHTML(s, c, listing) {
   return `<div class="bm-item">${insight}<img class="bm-art" src="${bmArtURL(it.name)}" alt="">
 <div>${g(it.name)}${fresh}
 ${g("price")} :: ¥ ${price}${price !== it.price ? ` <span class="bm-d">(${g("list")} ¥${it.price})</span>` : ""}
-${g("seller")} :: ${dealerTag(s, c, listing.dealer)}
+${g("seller")} :: ${dealerTag(s, c, listing.dealer)}${waveHTML(c, listing.dealer)}
 <span class="bm-d">${esc(it.text)}</span>${it.kind === "ammo" ? `
 ${fitLine(it.ammo, c)}` : ""}${it.kind === "wear" ? `
 ${g(SLOT_NAMES[it.slot].toLowerCase())} :: ${it.armor.map(pointText).join(" ")}` : ""}
@@ -271,7 +280,7 @@ async function typeOut(root, speed = 9, perTick = 6) {
     for (const child of [...node.childNodes]) {
       if (child.nodeType === 3) { if (child.nodeValue) { steps.push({ text: child, full: child.nodeValue }); child.nodeValue = ""; } }
       else if (child.nodeType === 1) {
-        if (child.matches("img, canvas, .bm-item, .bm-insight")) { steps.push({ show: child }); child.style.visibility = "hidden"; }
+        if (child.matches("img, canvas, .bm-item, .bm-insight, .bm-wave")) { steps.push({ show: child }); child.style.visibility = "hidden"; }
         walk(child);
       }
     }

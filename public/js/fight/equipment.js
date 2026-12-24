@@ -11,6 +11,7 @@ import { SELL_FEE, discardItem, sellItem, sellProfit, sellValue, CARRY_SLOTS, HO
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
 import { doubleTap } from "../ui/doubletap.js";
+import { dealerSignals } from "../engine/dealersignal.js"; // Signal Hunter: Signal to Noise
 import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmRotate, bmLeave, bmState, bmPlayerRoom, bmPlayerOrders, bmDealer, cheatChance, burnDealer, bmInsight, exposeFake, bmItem } from "../engine/blackmarket.js";
 import { aftermarketRolls, aftermarketTags, aftermarketDice, diceText as amDice } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { openBlackMarket, blackMarketRefresh, blackMarketError, bmArtURL, showCounterfeit } from "../ui/blackmarket.js";
@@ -423,7 +424,7 @@ function exploreBmView(c) {
   bmState(c, exploreRoom, Date.now());
   const known = {};
   for (const name of new Set([...Object.keys(c.bm.reads).filter((n) => c.bm.reads[n].ok), ...Object.keys(c.bm.known || {})])) known[name] = { honesty: bmDealer(name).honesty, cheat: Math.round(cheatChance(c, name)) };
-  return { ...c, bmOrders: bmPlayerOrders(c.bmOrders), bmRoom: bmPlayerRoom(exploreRoom), bmKnown: known };
+  return { ...c, bmOrders: bmPlayerOrders(c.bmOrders), bmRoom: bmPlayerRoom(exploreRoom), bmKnown: known, bmSignals: dealerSignals(c, exploreRoom) };
 }
 // Insight with no GM: the same check popup, rolled here.
 let explorePopups = null;

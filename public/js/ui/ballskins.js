@@ -154,7 +154,7 @@ export const DESIGNS = {
   "sh:habits": ["stripes", "T", "K", "W", 12], "sh:mark": ["cross", "W", "R"], "sh:predictive-model": ["grid", "N", "B", "C"], "sh:the-opening": ["split", "K", "Y"],
   "sh:call-out": ["splat", "Y", "R"], "sh:nerve-read": ["cracks", "I", "R", "P"], "sh:counter-read": ["check", "B", "W"], "sh:kill-window": ["cross", "K", "R", "W"],
   "sh:replay": ["stripes", "B", "K", "C", 14], "sh:background-check": ["check", "S", "W", "", 20], "sh:outcome-foresight": ["eyes", "P", "Y", "K"], "sh:read-receipts": ["text", "B", "W", "C", "✓✓"],
-  "sh:ping": ["target", "N", "L", "G"], "sh:leaked-script": ["barcode", "U", "K", "R"],
+  "sh:signal-to-noise": ["waves", "K", "G", "W", 6], "sh:ping": ["target", "N", "L", "G"], "sh:leaked-script": ["barcode", "U", "K", "R"],
   // --- Ghost Eyes: pale blue, things that aren't quite there ---
   "ge:blind-spot": ["target", "@", "K", "K"], "ge:static-touch": ["static", "@", "W", "N"], "ge:lucky-glitch": ["static", "N", "@", "L", 20], "ge:unobserved": ["eyes", "K", "@", "N"],
   "ge:digital-invisibility": ["static", "K", "@", "S", 26], "ge:reality-bending": ["static", "P", "@", "W", 14],

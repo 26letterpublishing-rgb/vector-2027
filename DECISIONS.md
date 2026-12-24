@@ -8277,3 +8277,10 @@ Jason: "Can you create a Drone Sheppard ability that reveals the Fog of War as w
 - \*10 hexes of flight for each Drone in the air, counted around walls. Walls, closed doors, and smoke stop them. A Ghostwalker hidden by Unseen Movement doesn't show.
 - \*Outside a fight, the GM tells them if anyone is lying in wait nearby.
 - \*Needs Eye in the Sky and Awareness 3; 5 balls to start (the same as Ping).
+
+## Signal to Noise: a Signal Hunter Ability (Jason, 2026-12-24)
+Jason: "we need to give them a new ability that shows Black Market trust levels, but in a totally unique way" separate from Black Couriers. The name, the look, and every detail are \*Claude Code's picks. (engine/dealersignal.js)
+- \*Every Black Market dealer has a live wave by their name. Smooth = trustworthy; the more static, the likelier they are to cheat this character. No number, no word, always on, no roll, nothing to spend.
+- \*It shows the real chance (honesty, clean deals, Insight), so it clears up as trust builds. It never changes the chance: that stays the Black Courier's side.
+- \*Insight still gives the exact honesty and percent, and lowers the chance.
+- \*Needs Cold Read and Intuition 2; 5 balls to start.

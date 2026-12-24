@@ -170,3 +170,14 @@ test("No Black Market before it's unlocked", () => {
   assert.equal(c.yomi, 30);
   assert.ok(h.sent.some((m) => m.type === "shop-error"));
 });
+
+test("Signal to Noise (Signal Hunter): its owner's phone gets the dealers' signals, and still not their honesty", () => {
+  const { h, c } = host();
+  h.bmUnlocked = true;
+  h.bmOpen("p1");
+  assert.equal(h.playerView(c).bmSignals, undefined);
+  (c.abilities ||= []).push({ id: "sh:signal-to-noise", name: "Signal to Noise", milestone: 1 });
+  const v = h.playerView(c);
+  assert.deepEqual(Object.keys(v.bmSignals).sort(), [...h.bmRoom.online].sort());
+  assert.deepEqual(v.bmKnown, {});
+});

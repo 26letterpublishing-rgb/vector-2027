@@ -50,6 +50,7 @@ const loreRoomKey = (code) => `vector.lore.${code}`; // Lore Videos
 import { NET_RULES, cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
 import { inboxEntry, cleanInbox, addToInbox, stillWaiting, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { aftermarketRolls } from "../engine/aftermarket.js"; // Black Courier: Aftermarket (the whole party's purchases)
+import { dealerSignals } from "../engine/dealersignal.js"; // Signal Hunter: Signal to Noise
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
 import { useItem, undoUse, undoBlocked, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { mandelaSwap } from "../engine/mandela.js";
@@ -371,7 +372,7 @@ export class LobbyHost {
       const d = bmDealer(name);
       if (d) known[name] = { honesty: d.honesty, cheat: Math.round(cheatChance(c, name)) };
     }
-    return { items: (c.items || []).map(({ fake, ...i }) => i), bmOrders: bmPlayerOrders(c.bmOrders), bmRoom: bmPlayerRoom(room), bmKnown: known };
+    return { items: (c.items || []).map(({ fake, ...i }) => i), bmOrders: bmPlayerOrders(c.bmOrders), bmRoom: bmPlayerRoom(room), bmKnown: known, bmSignals: dealerSignals(c, room) };
   }
 
   // ---- The Black Market (Jason, 2026-12-01; engine/blackmarket.js) ----
@@ -2279,7 +2280,7 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
 }
 
 // The parts of a character only the GM's computer ever changes (playerView).
-const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "fameUsed", "poolParty", "poolSeen", "record"];
+const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "bmSignals", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "fameUsed", "poolParty", "poolSeen", "record"];
 // What a player sees when something has to wait for the GM's computer (Jason, 2026-12-15).
 const WAITS = (what) => `${what} goes through as soon as the GM's computer is back.`;
 
