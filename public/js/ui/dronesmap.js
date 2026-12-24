@@ -46,7 +46,7 @@ export function setUpDroneMap({ map, combat, board }) {
   const ctime = () => combat.state.time || 0;
   const squash = () => map.squash || 1;
   const sprites = new Map(); // "ownerId:n" (and "hunter:ownerId", "cargo:ownerId") → sprite
-  const living = () => combat.state.units.filter((u) => u.pos && !u.defeated && !u.left);
+  const living = () => combat.state.units.filter((u) => u.pos && !u.defeated && !u.left && !map.hides?.(u));
   const unit = (id) => combat.state.units.find((u) => u.id === id);
 
   function makeSprite(size = SIZE) {
@@ -268,7 +268,7 @@ export function setUpDroneMap({ map, combat, board }) {
     const seen = new Set();
     for (const [ownerId, f] of Object.entries(s.status === "setup" ? {} : s.drones || {})) {
       const owner = unit(ownerId);
-      const up = owner && !owner.defeated && !owner.left && owner.pos;
+      const up = owner && !owner.defeated && !owner.left && owner.pos && !map.hides?.(owner);
       let k = 0;
       for (const d of f.flock || []) {
         const key = `${ownerId}:${d.n}`;

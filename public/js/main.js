@@ -49,6 +49,7 @@ import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/print
 import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import * as UN from "./engine/unseen.js"; // Unseen Movement (Ghostwalker)
+import * as FOG from "./engine/fog.js"; // Fog of war (large maps)
 import { updateWatches } from "./fight/actionwatches.js";
 import { PRACTICE_RULES, makeTrainingDummy } from "./engine/practice.js";
 import { scarecrowAttack, scarecrowShowing } from "./ui/scarecrowattack.js";
@@ -1222,6 +1223,12 @@ export const viewUnitId = () => {
   const id = app.view === "gm" ? FIGHTER_IDS.find((x) => setup[x].team === "npc") || FIGHTER_IDS[0] : app.view;
   return combat.unit(id) ? id : combat.state.units[0]?.id;
 };
+// Fog of war (engine/fog.js): what a player's screen leaves out. The GM's own view shows everyone.
+const playerEyes = () => Boolean(guest) || app.view !== "gm";
+const fogHides = (u) => playerEyes() && FOG.hidden(combat, u);   // not on this screen's map
+const fogKnows = (u) => !playerEyes() || FOG.known(combat, u);   // on this screen's Turn Puck
+const fogLine = (entry) => !(entry.fog && playerEyes());         // a history line this screen reads
+map.hides = fogHides;
 // Where the player for this fighter should look, for "waiting for..." text.
 function whoAnswers(unit) {
   const boss = puppetBoss(unit.id), remote = remotePlayer(boss || unit.id);
@@ -1234,7 +1241,8 @@ const viewName = () => (app.view === "gm" ? "GM view" : `${combat.unit(app.view)
 function focusUnit() {
   const p = combat.state.pending;
   if (p?.type === "decision" && controls(combat.unit(p.unitId))) return combat.unit(p.unitId);
-  return combat.unit(viewUnitId());
+  const u = combat.unit(viewUnitId());
+  return u && !fogKnows(u) ? combat.state.units.find(fogKnows) || u : u;
 }
 const phaseLabel = { decision: "Decision", preparation: "Preparation", execution: "Execution", recovery: "Recovery", defeated: "Down" };
 
@@ -1501,7 +1509,8 @@ function arenaPickerHTML() {
   return `<div class="arena-picker"><span class="sub">Arena</span>
     <div class="arena-opts">${ARENA_PRESETS.map(opt).join("")}
       <span class="arena-opt custom ${preset ? "" : "on"}"><b>Custom</b><span><input type="number" data-arena-cols min="${ARENA_LIMITS.cols[0]}" max="${ARENA_LIMITS.cols[1]}" value="${board.cols}" aria-label="Arena width in hexes"> × <input type="number" data-arena-rows min="${ARENA_LIMITS.rows[0]}" max="${ARENA_LIMITS.rows[1]}" value="${board.rows}" aria-label="Arena height in hexes"></span></span></div>
-    <small class="sub">Bigger arenas zoom the map out; it zooms back in as fighters close in. Changing it puts everyone back on their starting side.</small></div>`;
+    <small class="sub">Bigger arenas zoom the map out; it zooms back in as fighters close in. Changing it puts everyone back on their starting side.</small>
+    ${FOG.isLargeArena(board) ? `<div class="arena-opts"><button type="button" class="arena-opt ${combat.state.arena.fog ? "on" : ""}" data-fog aria-pressed="${Boolean(combat.state.arena.fog)}"><b>Fog of war: ${combat.state.arena.fog ? "on" : "off"}</b></button></div>` : ""}</div>`;
 }
 
 // GM map tools (setup): terrain heights (3D arenas only) and walls, doors,
@@ -1864,6 +1873,7 @@ function bindActionBox(box) {
   box.querySelector("[data-clear-objects]")?.addEventListener("click", () => {
     if (confirm("Remove every map object?")) { combat.clearMapObjects(); app.sig = ""; }
   });
+  box.querySelector("[data-fog]")?.addEventListener("click", () => { combat.setFog(!combat.state.arena.fog); app.sig = ""; });
   box.querySelectorAll("[data-arena]").forEach((n) => n.addEventListener("click", () => {
     const [cols, rows] = n.dataset.arena.split("x").map(Number);
     setArena({ cols, rows });
@@ -2119,7 +2129,9 @@ function renderRings(dt, show = null) {
       ? { ...u, defeated: u.defeated && !show.stillStanding, character: { ...u.character, hp: show.hp, armorView: show.armor || [] } }
       : u))
     : combat.state.units;
-  const focusId = show?.turning ? show.targetId : ringFocusId();
+  units = units.filter(fogKnows);
+  let focusId = show?.turning ? show.targetId : ringFocusId();
+  if (!units.some((u) => u.id === focusId) && units.length) focusId = units[0].id;
   const index = Math.max(0, units.findIndex((u) => u.id === focusId));
   const target = rotationFor(index, units.length);
   if (ring.rotation == null) ring.rotation = target;
@@ -2268,7 +2280,19 @@ function renderMapSeen(now) {
   const frameAll = s.status === "setup" || app.wholeArena;
   // Black Market weapons: someone Erased leaves nothing on the map; a mine shows only to its owner (and the GM).
   const own = ownSeenId();
-  map.render(UN.seenUnits(s.units.filter((u) => !u.bm?.erased), own), now, { unseenMarks: s.units.filter((u) => u.id === own && UN.isUnseen(u)).map((u) => ({ pos: u.unseen.pos })), selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], strikes: s.status === "running" ? (s.strikes || []).map((x) => ({ ...x, left: Math.max(0, x.at - s.time) })) : [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
+  // Fog of war: whoever just went out of sight stays a moment longer, fading.
+  const fog = FOG.fogOn(s), fogAt = (app.fogAt ||= new Map()), gone = new Set(), dim = new Set();
+  if (fog) for (const u of s.units) {
+    if (!fogHides(u)) { fogAt.set(u.id, now); if (FOG.dormant(combat, u)) dim.add(u.id); }
+    else gone.add(u.id);
+  }
+  map.render(UN.seenUnits(s.units.filter((u) => !u.bm?.erased && !(gone.has(u.id) && now - (fogAt.get(u.id) ?? -1e9) > 420)), own), now, { unseenMarks: s.units.filter((u) => u.id === own && UN.isUnseen(u)).map((u) => ({ pos: u.unseen.pos })), selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], strikes: s.status === "running" ? (s.strikes || []).map((x) => ({ ...x, left: Math.max(0, x.at - s.time) })) : [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
+  if (fog || app.fogDrawn) for (const [id, t] of map.tokens) {
+    if ((t.fogBorn ??= now) === now) continue; // new on the map: they fade in
+    const o = gone.has(id) ? "0" : dim.has(id) ? "0.4" : "1";
+    if (t.g.style.opacity !== o) t.g.style.opacity = o;
+  }
+  app.fogDrawn = fog;
   objectsView.render(s.objects || [], { time: s.time || 0, pcs: s.units.filter((u) => u.character.team === "pc" && u.pos && !u.defeated && !u.bm?.erased), opened: s.openedDoors || {}, selectedId: app.view === "gm" ? app.objTarget : null });
   const allBtn = $("arenaAll");
   if (allBtn) {
@@ -2592,7 +2616,7 @@ $("viewGm").addEventListener("click", () => setView("gm"));
 // ---------- history, banner, effects ----------
 const history = new HistoryCard($("historyLines"));
 if (savedFight) {
-  for (const entry of combat.state.log.slice(-10)) history.push(entry);
+  for (const entry of combat.state.log.filter(fogLine).slice(-10)) history.push(entry);
   $("pauseBanner").classList.toggle("hidden", !combat.state.paused);
 }
 const telemetry = new Telemetry($("telemetry"));
@@ -2604,7 +2628,7 @@ const telemetry = new Telemetry($("telemetry"));
 //   damage  a hit lands: shockwave (punch) or sparks (gun)
 export function playAttackFx(event) {
   // Unseen Movement: effects on a hidden fighter show where this screen sees them
-  const pos = (id) => { const u = combat.unit(id); return u && UN.isUnseen(u) && u.id !== ownSeenId() ? u.unseen.pos : u?.pos; };
+  const pos = (id) => { const u = combat.unit(id); return u && UN.isUnseen(u) && u.id !== ownSeenId() ? u.unseen.pos : u && fogHides(u) ? null : u?.pos; };
   if (event.type === "swing" && event.from && event.to) {
     map.lunge(event.attackerId, event.to, 10);
     // Katana (and the Mech's Laser Sword): a bright slash and a "schwing".
@@ -2734,7 +2758,8 @@ export const damageShow = new DamageShow({
 combat.on((event) => {
   fightMusicEvent(event);
   if (event.type === "begin" && !guest) shareGmAudio(); // the GM's music switches go out with the fight
-  if (event.type === "log") history.push(event.entry);
+  if (event.type === "log" && fogLine(event.entry)) history.push(event.entry);
+  if (event.type === "log" ? !fogLine(event.entry) : playerEyes() && FOG.secretEvent(combat, event)) { app.sig = ""; return; } // fog of war: they can't see or hear it
   // Sounds: a punch hit plays swoop + bash back to back; a dodge or miss is
   // just the swoop. Guns: a crack when the shot fires, a thwack on a hit, a
   // ricochet whine on a miss.
@@ -2751,7 +2776,7 @@ combat.on((event) => {
   if (event.type === "damage") {
     map.flash(event.targetId);
     // A calm early-game critical (20 or less) doesn't burst on the map.
-    if (event.critical && event.amount > 20) map.burst(combat.unit(event.targetId).pos);
+    if (event.critical && event.amount > 20) { const T = combat.unit(event.targetId); if (!fogHides(T)) map.burst(T.pos); }
     const ringEl = $("ring");
     ringEl.classList.remove("ring-hit"); void ringEl.getBoundingClientRect(); ringEl.classList.add("ring-hit");
   }
@@ -2783,9 +2808,10 @@ function renderTelemetry() {
   const s = combat.state;
   const ph = (u) => (u.defeated ? "DN" : (u.ready ? "RDY" : u.phase.slice(0, 3).toUpperCase()));
   const tag = (u) => u.id[0].toUpperCase() + u.id[1];
-  const atb = s.units.map((u) => `${tag(u)}=${u.atb.toFixed(1)}`).join(" ");
-  const phases = s.units.map(ph).join("/");
-  const hp = s.units.map((u) => `${u.character.hp.stability}o${u.character.hp.core}x`).join("/");
+  const units = s.units.filter(fogKnows); // fog of war
+  const atb = units.map((u) => `${tag(u)}=${u.atb.toFixed(1)}`).join(" ");
+  const phases = units.map(ph).join("/");
+  const hp = units.map((u) => `${u.character.hp.stability}o${u.character.hp.core}x`).join("/");
   telemetry.update(`ATB ${atb} · PH ${phases} · Q[${s.queue.join(",")}] · HP ${hp} · FRM ${app.frameMs.toFixed(1)}ms · T ${s.time.toFixed(3)}`);
 }
 
@@ -3187,7 +3213,7 @@ async function startGuest(name) {
       combat.state = { ...msg.state, log: msg.log || [] };
       followArena();
       history.clear();
-      for (const entry of combat.state.log.slice(-10)) history.push(entry);
+      for (const entry of combat.state.log.filter(fogLine).slice(-10)) history.push(entry);
       afterRemoteState();
       app.sig = "";
       // Reconnecting with a seat we already hold: straight back into the game.
@@ -3435,7 +3461,7 @@ function startWatch() {
       combat.state = { ...msg.state, log: msg.log || [] };
       followArena();
       history.clear();
-      for (const entry of combat.state.log.slice(-10)) history.push(entry);
+      for (const entry of combat.state.log.filter(fogLine).slice(-10)) history.push(entry);
       afterRemoteState();
       app.sig = "";
     },

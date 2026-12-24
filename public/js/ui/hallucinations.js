@@ -140,7 +140,7 @@ function intel() {
 function enemies() {
   const mine = combat.unit(mySeat());
   if (!mine) return [];
-  return combat.state.units.filter((u) => u.pos && !u.defeated && combat.isEnemy(mine, u));
+  return combat.state.units.filter((u) => u.pos && !u.defeated && combat.isEnemy(mine, u) && !map.hides?.(u));
 }
 const tokenEl = (id) => document.querySelector(`#map .token[data-unit="${CSS.escape(String(id))}"]`);
 // #67 and #79: hidden until it's found, one at a time (headUp). It's active only from then on: others can play meanwhile.

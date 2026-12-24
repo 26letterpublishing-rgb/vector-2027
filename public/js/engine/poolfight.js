@@ -6,6 +6,7 @@
 //   14  the party's checks under 14 have a chance of +14
 //   9   an enemy its owner defeats is thrown at a random other enemy: 100 damage per Rating; those kills count too
 import { computeDamage, attributeRating } from "./rules.js";
+import { dormant } from "./fog.js";
 import { attributeKeys } from "./config.js";
 import { hexCenter } from "./hexgrid.js";
 import { BALL_2, BALL_4, BALL_7, BALL_9, BALL_13, LUCK, POOL, luckOf, luckyOn, ownsBall } from "./poolballs.js";
@@ -93,7 +94,7 @@ export function takeFling(combat) {
   if (!s.flings.length) delete s.flings;
   const body = combat.unit(f.unitId), owner = combat.unit(f.by);
   if (!body?.pos || !body.defeated || !owner) return;
-  const targets = s.units.filter((u) => u.id !== body.id && !u.defeated && !u.left && u.pos && combat.isEnemy(owner, u));
+  const targets = s.units.filter((u) => u.id !== body.id && !u.defeated && !u.left && u.pos && combat.isEnemy(owner, u) && !dormant(combat, u));
   if (!targets.length) return;
   const target = targets[Math.floor(combat.rng() * targets.length) % targets.length];
   const from = { ...body.pos }, here = combat.hexOf(target), old = combat.hexOf(body);

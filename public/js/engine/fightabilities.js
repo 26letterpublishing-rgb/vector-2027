@@ -18,6 +18,7 @@ import { ownSprite, shapeshift, canShapeshiftTo } from "./creation.js";
 import { hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
 import { asSeen } from "./unseen.js";
+import { withoutDormant } from "./fog.js";
 import { PACKAGE, STRIKE_SECONDS, sendStrike } from "./strikes.js";
 import { SH_RULES, quickOpposed } from "./huntercombat.js";
 import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
@@ -49,7 +50,8 @@ const seenHex = (combat, viewer, u) => asSeen(combat, viewer.id, () => combat.he
 const owns = (c, id) => (c?.abilities || []).some((a) => (a.id || a.name) === id);
 
 // What this fighter can set off now: [{ id, label, text, enabled, note?, targets? }].
-export function fightAbilityOptions(combat, unitId) {
+export function fightAbilityOptions(combat, unitId) { return withoutDormant(combat, combat.unit(unitId), () => fightAbilityOptionsSeen(combat, unitId)); }
+function fightAbilityOptionsSeen(combat, unitId) {
   const unit = combat.unit(unitId);
   if (!unit || unit.defeated || combat.state.status !== "running") return [];
   const out = [];

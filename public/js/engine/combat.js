@@ -55,6 +55,7 @@ import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket weapon buf
 import * as ST from "./strikes.js"; // Special Delivery and the Kamikaze Drone: 5 s on their way to a marked hex
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import * as UN from "./unseen.js"; // Unseen Movement (Ghostwalker)
+import * as FOG from "./fog.js"; // Fog of war (large maps)
 import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
 import * as CS from "./calledshot.js"; // Called Shot (Melee 3 / Firearms 3)
 import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Dice, Inverted Outcome, Lucky Glitch, Probability Bend
@@ -145,9 +146,17 @@ export class Combat {
     this.board.objectHeights = {};
     this.state.objects = [];
     this.state.openedDoors = {};
-    this.state.arena = { floor: this.state.arena?.floor, cols, rows, heights: this.board.heights, walls: this.board.walls, objectHeights: this.board.objectHeights, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
+    this.state.arena = { floor: this.state.arena?.floor, fog: Boolean(this.state.arena?.fog), cols, rows, heights: this.board.heights, walls: this.board.walls, objectHeights: this.board.objectHeights, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
     for (const unit of this.state.units) unit.pos = null;
     this.emit({ type: "arena", cols, rows });
+    return true;
+  }
+
+  // GM, setup only: fog of war on this map (engine/fog.js; it only works on a large one).
+  setFog(on) {
+    if (this.state.status !== "setup") return false;
+    this.state.arena = { ...this.state.arena, fog: Boolean(on) };
+    this.emit({ type: "fog", on: Boolean(on) });
     return true;
   }
 
@@ -440,8 +449,9 @@ export class Combat {
     return true;
   }
   // GM, setup only: a saved encounter's map (engine/encounterfile.js): raised hexes, walls, objects, Mechs.
-  applyLayout({ heights = {}, walls = [], objects = [], mechs = [] } = {}) {
+  applyLayout({ heights = {}, walls = [], objects = [], mechs = [], fog = false } = {}) {
     if (this.state.status !== "setup") return false;
+    this.setFog(fog);
     this.board.heights = Object.fromEntries(Object.entries(heights).filter(([k]) => { const [col, row] = k.split(",").map(Number); return inBoard(this.board, { col, row }); }));
     this.board.walls = walls.map((w, i) => ({ id: `w${i + 1}`, a: { ...w.a }, b: { ...w.b }, type: w.type }));
     this.board.wallSeq = this.board.walls.length;
@@ -1029,6 +1039,11 @@ export class Combat {
       const u = event.type === "fire" ? this.unit(event.unitId) : this.state.units.find((x) => x.id === event.targetId || x.character?.id === event.targetId);
       if (u?.unseen) UN.reveal(this, u, event.type === "fire" ? "fire" : "damage");
     }
+    // Fog of war: anyone hurt is found
+    if ((event.type === "damage" && event.amount > 0) || event.type === "drone-damage" || event.type === "fire") {
+      const id = event.targetId || event.unitId, hurt = this.state.units.find((x) => x.id === id || x.character?.id === id);
+      if (hurt && FOG.dormant(this, hurt)) hurt.found = true;
+    }
     for (const listener of this.listeners) listener(event);
   }
 
@@ -1074,7 +1089,7 @@ export class Combat {
   }
 
   log(text, { detail = [], kind = "info", unitId = null } = {}) {
-    const entry = { id: ++this.state.seq, t: this.state.time, text, detail, kind, unitId };
+    const entry = { id: ++this.state.seq, t: this.state.time, text, detail, kind, unitId, ...(FOG.secretLine(this, unitId, text) ? { fog: true } : {}) };
     this.state.log.push(entry);
     if (this.state.log.length > 400) this.state.log.shift();
     this.emit({ type: "log", entry });
@@ -1133,6 +1148,7 @@ export class Combat {
     s.freeze = null; // Counterattack's time freeze
     this.gearLog = []; // engine/fightgear.js
     for (const unit of s.units) delete unit.left;
+    FOG.forget(this); FOG.look(this); // Fog of war: who the party can see from the start
     // Cyborg Ninja: Blade Deflect starts at +8, Natural Square Armor is whole again.
     for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); refillExtra(unit.character); }
     // A Spear thrown last fight is back with its owner.
@@ -1369,6 +1385,7 @@ export class Combat {
     undoGear((id) => this.unit(id)?.character || null, gear);
     this.emit({ type: "gear-reset", log: gear });
     for (const unit of s.units) delete unit.left; // someone the GM took out is back for the rematch
+    FOG.forget(this);
     s.openedDoors = {}; // a rematch: every door the GM placed is closed again
     s.queue = [];
     s.resolutions = [];
@@ -1455,6 +1472,7 @@ export class Combat {
 
     const skipId = pending?.expired ? pending.unitId : null;
     // Slow Panic (mini Ability): 0.1× instead of 0.2× while their window is expired.
+    FOG.look(this); // Fog of war
     let dt = realSeconds * clockScale * (skipId ? this.expiredSpeed(skipId) : 1);
     for (let guard = 0; guard < 64 && dt > 0; guard += 1) {
       const next = this.nextEventDelay(skipId);
@@ -1464,6 +1482,7 @@ export class Combat {
       this.syncCarried();
       s.time += step;
       dt -= step;
+      FOG.look(this); // Fog of war
       if (s.freeze && s.time >= s.freeze.until - EPS) this.endFreeze();
       this.tickMechs(); // background reloads that finish now
       this.tickFire(); // people On Fire burn
@@ -1490,7 +1509,7 @@ export class Combat {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
         const speed = this.fillSpeed(unit);
-        if (!unit.ready && !unit.hold && speed > 0) best = Math.min(best, frozen + Math.max(0, (CONFIG.atbThreshold - unit.atb) / speed));
+        if (!unit.ready && !unit.hold && speed > 0 && !FOG.dormant(this, unit)) best = Math.min(best, frozen + Math.max(0, (CONFIG.atbThreshold - unit.atb) / speed));
       } else if (PHASES.includes(unit.phase)) {
         best = Math.min(best, frozen + Math.max(0, this.phaseDuration(unit) - unit.elapsed));
       }
@@ -1692,7 +1711,7 @@ export class Combat {
       const dt = dtAll - Math.min(dtAll, this.staggerLeft(unit));
       if (dt <= 0) continue;
       if (unit.phase === "decision") {
-        if (!unit.ready && !unit.hold) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + this.fillSpeed(unit) * dt);
+        if (!unit.ready && !unit.hold && !FOG.dormant(this, unit)) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + this.fillSpeed(unit) * dt);
       } else if (PHASES.includes(unit.phase)) {
         unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
         if (unit.action?.id === "move" && unit.phase === "execution") { const prev = unit.pos && { ...unit.pos }; this.updateMovePosition(unit); UN.moveStep(this, unit, prev); }
@@ -1710,7 +1729,7 @@ export class Combat {
 
   dueUnits(skipId) {
     return this.activeUnits(skipId).filter((unit) => {
-      if (unit.phase === "decision") return !unit.ready && !unit.hold && unit.atb >= CONFIG.atbThreshold - EPS;
+      if (unit.phase === "decision") return !unit.ready && !unit.hold && unit.atb >= CONFIG.atbThreshold - EPS && !FOG.dormant(this, unit);
       if (PHASES.includes(unit.phase)) return unit.elapsed >= this.phaseDuration(unit) - EPS;
       return false;
     });
@@ -1948,7 +1967,7 @@ export class Combat {
 
   // ---------- choosing an action ----------
   // Unseen Movement: what you can pick, you pick as you see the map (hidden characters on their old spot).
-  availableActions(unitId) { return UN.asSeen(this, unitId, () => this.availableActionsSeen(unitId)); }
+  availableActions(unitId) { return FOG.withoutDormant(this, this.unit(unitId), () => UN.asSeen(this, unitId, () => this.availableActionsSeen(unitId))); }
   availableActionsSeen(unitId) {
     const unit = this.unit(unitId);
     if (!unit || unit.defeated) return [];
@@ -2713,6 +2732,7 @@ export class Combat {
     return result;
   }
   chooseSeen(unitId, choice) {
+    if (FOG.aimsAtDormant(this, this.unit(unitId), choice)) return { ok: false, error: "You can't see them." };
     const s = this.state;
     const unit = this.unit(unitId);
     if (s.paused) return { ok: false, error: "The GM has paused the game." };
@@ -3334,7 +3354,7 @@ export class Combat {
   // are equally near, they turn to the one needing the least rotation.
   faceNearestEnemy(unit) {
     if (unit.detainedBy || unit.detaining) { this.facePair(unit); return; }
-    const enemies = this.state.units.filter((u) => u.id !== unit.id && this.isEnemy(unit, u) && !u.defeated && u.pos);
+    const enemies = this.state.units.filter((u) => u.id !== unit.id && this.isEnemy(unit, u) && !u.defeated && u.pos && !FOG.dormant(this, u));
     if (!enemies.length || !unit.pos) return;
     const scored = enemies.map((e) => ({
       heading: headingDegrees(unit.pos, e.pos),

@@ -8,6 +8,7 @@ import { allHexes, boardSize, hexCenter, hexCorners, hexAt, hexDistance, inBoard
 import { PHASE_COLORS } from "./stopwatch.js";
 import { nearestWall, snapPoint } from "../engine/walls.js";
 import { MECHS } from "../engine/config.js";
+import { isLargeArena } from "../engine/fog.js";
 import { catalogItem } from "../engine/shop.js";
 import { tintPicture } from "./itemart.js";
 import { sheetFrames } from "./sprites.js";
@@ -77,11 +78,10 @@ const CAMERA_GLIDE_SEC = 0.45; // time constant of the glide (~1 s to settle)
 // times the Small board's width (so hexes stay big enough to tap), not the
 // whole arena. The mini-map can be tapped to look elsewhere.
 const PICK_ZOOM_MAX = 3;
-// Arenas with more hexes than this (bigger than 32 x 16) use a fast flat map
+// Arenas with more than 512 hexes (bigger than 32 x 16; engine/fog.js isLargeArena) use a fast flat map
 // (Jason, 2026-11-28: tilting 2,048 blocks ran at 4-6 fps): no 3D blocks, no
 // tilt (the damage show stays flat too), the grid drawn as one shape that
 // fades in instead of sprouting, and a single hover outline.
-const FLAT_ABOVE_HEXES = 512;
 // Terrain: each level lifts a hex's top this many map units and gives it a
 // taller side, visible even when the map isn't tilted.
 const LEVEL_LIFT = 9;
@@ -303,7 +303,7 @@ export class HexMap {
     if (html !== this.lastMini) { this.miniMap.innerHTML = html; this.lastMini = html; }
   }
 
-  get flat() { return this.board.cols * this.board.rows > FLAT_ABOVE_HEXES; }
+  get flat() { return isLargeArena(this.board); }
 
   // Big arenas: every hex in one <path>, plus a small layer for the few
   // highlighted hexes and one hover outline.

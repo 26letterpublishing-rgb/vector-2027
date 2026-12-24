@@ -8206,3 +8206,10 @@ Jason's list, 1 ball each (engine/poolballs.js, engine/poolfight.js). "Higher th
 - 13 and 14: \*every check's final total, never damage; \*two owners don't give two chances; \*a reroll is a new chance; \*names and looks are my picks.
 - **15, 15 Minutes of Fame** (over 114%, 15 Critical Successes): a button on the Abilities tab, once per session, 15 real minutes. \*It keeps running while the game is paused.
 - **16, Sweet Sixteen** (over 115%): Mastery! for every Attribute, whole party. \*They keep it even if the owner dies.
+
+## Fog of war on large maps (Jason, 2026-12-24)
+Jason, after the preview: "Add it" (03 Other Resources/Fog of War Preview.html; engine/fog.js). Only on maps bigger than 32 × 16, where hexes can't be raised. "Don't add a bunch of extra details anywhere that explain how it works except for in the GM manual": the app has only the switch, on the fight's setup screen under Arena.
+- An NPC no PC has seen waits at 0%, off the players' map and Turn Puck. Their Decision meter starts when a PC first sees them.
+- The five rules he approved: the party shares sight; a found NPC who goes out of view fades but keeps taking turns and stays on the puck; any damage wakes an NPC; the GM always sees everyone (the waiting ones dimmed); one switch per map, off by default.
+- \*Allied NPCs are never hidden and don't scout for the party. \*Smoke blocks sight here too. \*PCs who are down don't see. \*An encounter file remembers the switch. \*The switch can't be changed mid-fight.
+- \*Players can't target an NPC they haven't found, and their history, map effects, sounds, and data line leave out what they can't see. A line about someone out of sight still shows if it names a PC.

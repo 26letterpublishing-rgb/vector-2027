@@ -126,7 +126,7 @@ export function buildEncounter({ pcs, npcs, mode = "teams", arena = null, floor 
       if (hex) hexes[character.id] = { ...hex };
     }
     arena = loaded.arena;
-    layout = { name: loaded.name, heights: loaded.heights, walls: loaded.walls, objects: loaded.objects, mechs: loaded.mechs, hexes };
+    layout = { name: loaded.name, heights: loaded.heights, walls: loaded.walls, objects: loaded.objects, mechs: loaded.mechs, hexes, fog: Boolean(loaded.fog) };
   }
   return { fighters, seats, mode: mode === "ffa" ? "ffa" : "teams", arena: clampArena(arena || {}), floor: typeof floor === "string" ? floor : "plain", ...(layout ? { layout } : {}) };
 }

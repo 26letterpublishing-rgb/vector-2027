@@ -6,6 +6,7 @@
 import { clampArena, hexAt, inBoard } from "./hexgrid.js";
 import { OBJECT_TYPES } from "./mapobjects.js";
 import { MECHS } from "./config.js";
+import { fogOn } from "./fog.js";
 
 export const ENCOUNTER_FILE_KIND = "vector-encounter";
 export const ENCOUNTER_FILE_VERSION = 1;
@@ -34,6 +35,7 @@ export function exportEncounter(combat, { name = "", floor = "plain" } = {}) {
     saved: new Date().toISOString(),
     arena: { cols: board.cols, rows: board.rows },
     floor: s.arena?.floor || floor,
+    fog: fogOn(s),
     mode: combat.freeForAll ? "ffa" : "teams",
     heights: { ...(board.heights || {}) },
     walls: (board.walls || []).map((w) => ({ a: { ...w.a }, b: { ...w.b }, type: w.type })),
@@ -82,7 +84,7 @@ export function parseEncounterFile(text) {
     ok: true,
     encounter: {
       name: clean(raw.name) || "Encounter",
-      arena, floor: clean(raw.floor, 30) || "plain", mode: raw.mode === "ffa" ? "ffa" : "teams",
+      arena, floor: clean(raw.floor, 30) || "plain", mode: raw.mode === "ffa" ? "ffa" : "teams", fog: raw.fog === true,
       heights, walls, objects, mechs, npcs,
     },
   };
