@@ -348,9 +348,10 @@ const VEC = {
 // I and a Y drawn to match. (Used by ui/music.js; it doesn't touch the menu logo's memory.)
 const VEC_I = "M4 0 L48 -4 L38 48 L34 100 L-6 104 L2 46 Z";
 const VEC_Y = "M-8 -14 L26 0 L46 42 L66 -2 L104 -18 L70 58 L58 102 L46 138 L36 104 L38 68 Z";
+// The word runs from -24 to 661: centered, with room for the V's tip on a phone even when the card pumps to 114%.
 export function vectorVictory() {
   const id = `vecCut${++vecIds}`, p = (d) => `<path fill-rule="evenodd" d="${d}"/>`, at = (x, inner) => `<g transform="translate(${x} 0)">${inner}</g>`;
-  return `<svg class="ko-logo" viewBox="-14 -52 690 176" role="img" aria-label="Victory" fill="${LOGO_PAL.solid}">
+  return `<svg class="ko-logo" viewBox="-48 -52 733 176" role="img" aria-label="Victory" fill="${LOGO_PAL.solid}">
     <defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-40" y="-40" width="200" height="200">
     <rect x="-40" y="-40" width="200" height="200" fill="#fff"/><path d="${VEC.VCUT}" fill="#000"/></mask></defs>
     <g transform="skewX(-10)">
