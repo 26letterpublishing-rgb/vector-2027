@@ -8222,3 +8222,6 @@ Jason: "After an NPC is downed, does their pie piece stay in the Turn Puck? I do
 - Jason on the green word over the yellow burst: "Add a stroke and/or change the yellow color". The word has a dark outline; the burst and rays are \*violet (blue and white were offered). The word also fits a phone now, even as it pumps.
 - "Can you change the victory music to when the "red drop" happens in the theme song? ... just a portion", then "I like red drop full", without the "4 tiny beats that lead to the next section". It's assets/music/victory-drop.m4a: 1:19.36 to 1:27.74 of the Vector Theme. VICTORY lands on the drop, and it ends on the next big hit. Closing the card early fades it out\*. The old fanfare plays only if the file can't load\*.
 - "The Y in victory is a bit too far away": moved in.
+
+## The drift after a Sprint has no walking animation (Jason, 2026-12-24)
+"Sprint causes a drift on their next action. Don't animate the character moving during the drift." They still slide the same distance, but hold their standing picture.

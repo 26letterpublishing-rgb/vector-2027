@@ -923,9 +923,8 @@ export class HexMap {
       token.g.classList.toggle("selected", unit.id === selectedId);
       token.g.classList.toggle("freeze-owner", unit.id === frozenId);
 
-      // Sprint: still running during the next action's Recovery (the coast).
-      const coasting = unit.phase === "recovery" && unit.action?.coast?.started && !unit.action.coast.stopped;
-      const moving = (unit.action?.id === "move" && unit.phase === "execution") || coasting;
+      // A Sprint's drift during the next action's Recovery slides them standing still: no steps (Jason, 2026-12-24).
+      const moving = unit.action?.id === "move" && unit.phase === "execution";
       let frame = FRAME.stand;
       // Prone (Tackle or the Prone action): lying down, still in the fight.
       token.g.classList.toggle("prone", Boolean(unit.prone) && !unit.defeated);
