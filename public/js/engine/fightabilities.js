@@ -204,7 +204,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
           text += `Nerve Read takes ${take} Poise. `;
           combat.emit({ type: "poise", unitId: picked.id, left: combat.poiseLeft(picked), what: "nerve-read" });
         }
-        if (combat.poiseLeft(picked) > 0) {
+        if (combat.poiseLeft(picked) > 0 && !them.poiseManual) { // ("Turn off Poise": nothing is spent by itself)
           picked.poiseUsed = (picked.poiseUsed || 0) + 1;
           text += `${them.name} spends 1 Poise and shrugs it off`;
           combat.emit({ type: "poise", unitId: picked.id, left: combat.poiseLeft(picked), what: "stagger" });

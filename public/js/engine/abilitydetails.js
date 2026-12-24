@@ -121,7 +121,7 @@ export const GAME_WORDS = [
   ["Critical", /\b[Cc]ritical(ly)?\b/, "One side rolled at least twice what it needed. A critical hit does double damage."],
   ["Stagger", /\bStagger(s|ed)?\b/, "Their clock stops, so everything they're doing takes longer."],
   ["Interrupt", /\binterrupt(s|ed)?\b/, "The action is canceled before it happens."],
-  ["Poise", /\bPoise\b/, "Points you spend to shrug off things that would stop you. Full again every fight."],
+  ["Poise", /\bPoise\b/, "Points you spend to shrug off things that would stop you. Full again every fight, and 1 comes back every 30 seconds of fight time."],
   ["Amp", /\bAmp\b/, "Makes every damage bonus on the hit stronger."],
   ["Vector Score", /\bVector Score\b/, "How often the Network fails to predict what you'll do."],
   ["Aim", /\bAim(s|ing)?\b/, "Extra time spent lining up a shot, for a better chance to hit."],

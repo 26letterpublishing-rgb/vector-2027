@@ -14,6 +14,7 @@ import { canRest } from "../engine/rest.js";
 import { wornArmor } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { armorChipsHTML } from "../ui/cartmart.js";
+import { poiseMax } from "../engine/abilities.js";
 import { extraLeft } from "../engine/extrastability.js";
 import { sixOver } from "../engine/sixball.js";
 import { markIconSVG } from "../ui/rings.js";
@@ -50,6 +51,17 @@ export function thresholdChoices(c) {
 // Small "how it's worked out" lines under each vital (Jason: the system's
 // nuances should be on the sheet for players who look for them).
 export const calc = (html) => `<small class="calc">${html}</small>`;
+
+// The GM's view of an NPC in a fight: Poise left, and a tiny button that stops the NPC from spending it by itself
+// (Jason, 2026-12-24: "a veeery tiny toggle the GM can click 'Turn off Poise'... tactically spend poise in epic boss battles").
+export function npcPoiseHTML(c) {
+  const unit = !guest && c.team === "npc" ? combat.state.units.find((u) => u.character === c) : null;
+  const max = unit ? poiseMax(c) : 0;
+  if (!max) return "";
+  const left = combat.poiseLeft(unit);
+  return `<div class="npc-poise"><span>Poise <b>${"◆".repeat(left)}${"◇".repeat(Math.max(0, max - left))}</b></span>
+    <button type="button" data-poise-toggle title="${c.poiseManual ? "You're asked each time. Turn on: they spend it by themselves again." : "They spend it by themselves. Turn off: you're asked each time instead."}">${c.poiseManual ? "Turn on Poise" : "Turn off Poise"}</button></div>`;
+}
 
 export function vitalsHTML(c) {
   const lostS = CONFIG.stabilityMarks - c.hp.stability;
@@ -156,6 +168,7 @@ export function vitalsHTML(c) {
   const moveText = shows("moveText");
   return `${armorBlock}
     ${hpBox}
+    ${npcPoiseHTML(c)}
     ${tier >= 7 ? deathSaveBoxHTML(c) : ""}
     ${exertionBox}
     ${decisionBox}

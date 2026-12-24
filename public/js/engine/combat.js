@@ -23,7 +23,7 @@ import {
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
 import { tallyDown, tallyCrit, tallyHit } from "./record.js";
-import { THE_ONE, usesPracticeRoll, newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, NPC_GUN_STAGGER, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
+import { THE_ONE, usesPracticeRoll, newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, POISE_BACK_SECONDS, NPC_GUN_STAGGER, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
@@ -1476,11 +1476,12 @@ export class Combat {
     let dt = realSeconds * clockScale * (skipId ? this.expiredSpeed(skipId) : 1);
     for (let guard = 0; guard < 64 && dt > 0; guard += 1) {
       const next = this.nextEventDelay(skipId);
-      if (next > dt) { this.progress(dt, skipId); this.syncCarried(); s.time += dt; FT.tickTricks(this); break; }
+      if (next > dt) { this.progress(dt, skipId); this.syncCarried(); s.time += dt; this.recoverPoise(dt); FT.tickTricks(this); break; }
       const step = Math.max(next, 0);
       this.progress(step, skipId);
       this.syncCarried();
       s.time += step;
+      this.recoverPoise(step);
       dt -= step;
       FOG.look(this); // Fog of war
       if (s.freeze && s.time >= s.freeze.until - EPS) this.endFreeze();
@@ -5078,6 +5079,20 @@ export class Combat {
     if (effects.includes("knockdown")) this.knockProne(target);
   }
 
+  // "Poise points recovered for all characters at the rate of 1 per 30 in-game seconds" (Jason, 2026-12-24). Each
+  // fighter's 30 s run while they have a point missing, and never go past their usual number*. The downed don't recover*.
+  recoverPoise(seconds) {
+    for (const unit of this.state.units) {
+      if (!(unit.poiseUsed > 0) || unit.defeated) { unit.poiseClock = 0; continue; }
+      unit.poiseClock = (unit.poiseClock || 0) + seconds;
+      while (unit.poiseClock >= POISE_BACK_SECONDS - EPS && unit.poiseUsed > 0) {
+        unit.poiseClock -= POISE_BACK_SECONDS;
+        unit.poiseUsed -= 1;
+        if (poiseMax(unit.character) > 0) this.emit({ type: "poise", unitId: unit.id, left: this.poiseLeft(unit), what: "back" });
+      }
+    }
+  }
+
   // Poise points this unit has left this fight.
   poiseLeft(unit) {
     return unit ? Math.max(0, poiseMax(unit.character) - (unit.poiseUsed || 0)) : 0;
@@ -5884,14 +5899,14 @@ function newUnit(character) {
 }
 
 // What counts for the whole fight: leaving and coming back doesn't give it again.
-const ONCE_A_FIGHT = ["used", "poiseUsed", "luckyUsed", "fusionUsed", "doses", "eyeShots", "filledOnce", "shotAt", "cursed"];
+const ONCE_A_FIGHT = ["used", "poiseUsed", "poiseClock", "luckyUsed", "fusionUsed", "doses", "eyeShots", "filledOnce", "shotAt", "cursed"];
 function freshCombatFields() {
   // hands: guns in hand (uids). Every fight starts with guns holstered.
   // staggerUntil: combat time a Stagger ends; poiseUsed: Poise points spent this fight.
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, planSwitch: false, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0, unseen: null, imageOf: null,
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, planSwitch: false, hands: [], staggerUntil: null, poiseUsed: 0, poiseClock: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0, unseen: null, imageOf: null,
     // Holds, carried bodies, and what the Abilities keep for one fight.
     detaining: null, detainedBy: null, carrying: null, carriedBy: null, asleep: false, sleepUntil: null, empUntil: 0, mark: null, predicted: null, openingArmed: false, overwriteAmp: null, attackedBy: {}, taggedBy: null, counterReady: false, turnPaid: false };
 }

@@ -8242,3 +8242,7 @@ Jason: "Let's also make it so NPCs with ratings of 7 or higher can Stagger with 
 - One attack Staggers each target once, however many of its bursts are criticals\* (3-round bursts and other multi-shot attacks too). \*Spending Poise on it covers the whole attack.
 - \*Staggers from a different attack, or another NPC, still add up as before.
 - \*The Thunderclap Sonic Shotgun already Staggers on every hit, so a critical adds nothing.
+
+## Poise comes back, and the GM's "Turn off Poise" (Jason, 2026-12-24)
+- "Poise points recovered for all characters at the rate of 1 per 30 in-game seconds": "Add it". \*In fight time. \*Each fighter's 30 s run while they have a point missing, never past their usual number (a point given by Talk Them Through stays). \*Someone who is down doesn't recover.
+- "a veeery tiny toggle the GM can click "Turn off Poise" which would make it so that the NPC doesn't automatically spend poise anymore. That way the GM could tactically spend poise in epic boss battles." It's under HP on that NPC's Vitals, beside their Poise (only the GM sees it). \*While it's off, the GM gets the same Poise question a player gets, the damage multiplier one included. \*It's per NPC, and it stays off after Reset Combat. \*Call Out can't ask, so its Stagger lands while it's off.

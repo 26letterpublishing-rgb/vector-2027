@@ -64,7 +64,7 @@ export const SKILL_ABILITIES = {
   poise: {
     title: "Poise Under Pressure", skill: "Composure", attr: "DEX", requires: {},
     balls: { 2: 1, 3: 4, 4: 8, 5: 16, 6: 32 },
-    text: "1 Poise point per 2 levels of Composure, full again every fight. Spend one to ignore a Stagger or an interrupt, or after a failed Dodge to cancel the damage multiplier from your stopwatch phase.",
+    text: "1 Poise point per 2 levels of Composure, full again every fight. You get 1 back every 30 seconds of fight time. Spend one to ignore a Stagger or an interrupt, or after a failed Dodge to cancel the damage multiplier from your stopwatch phase.",
   },
 };
 SKILL_ABILITIES.momentum = {
@@ -772,6 +772,7 @@ export const CARNAGE_POINTS = 5;
 // Weapon Mastery: one size bigger, but never past d12 (Jason: "Avoid having d20's the max").
 export const masteryUp = (sides) => (sides >= 12 ? sides : sides + 2);
 export const STAGGER_SECONDS = 2;
+export const POISE_BACK_SECONDS = 30; // a spent Poise point comes back after this much fight time, for everyone (Jason, 2026-12-24)
 export const NPC_GUN_STAGGER = 7; // NPCs of this Rating or higher Stagger with critical Firearms hits too (Jason, 2026-12-24)
 export const MOMENTUM_PER_HEX = 0.25;
 
@@ -788,7 +789,8 @@ export function poiseMax(character) {
   return composed ? base * 2 : base;
 }
 // How an NPC answers a Poise prompt by itself*: it spends to shrug off Staggers, interrupts, knockdowns and Tackles
-// (no stun locks) and keeps its Poise on a stopwatch-phase damage multiplier.
+// (no stun locks) and keeps its Poise on a stopwatch-phase damage multiplier. "Turn off Poise" (Jason, 2026-12-24;
+// character.poiseManual, the GM's tiny button on the NPC's Vitals): it stops doing that and the GM is asked instead.
 export function npcPoiseAnswer(step, offer = []) {
   if (step === "poise-tackle") return { spend: true };
   if (step === "poise-hit") return { ignore: [...offer] };

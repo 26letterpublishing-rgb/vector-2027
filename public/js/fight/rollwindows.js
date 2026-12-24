@@ -300,7 +300,7 @@ export function openPoisePrompt(p) {
   const base = {
     kind: "poise", urgent: true,
     key: `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`,
-    kicker: "Poise Under Pressure",
+    kicker: T.team === "npc" ? "Poise" : "Poise Under Pressure",
     cancelLabel: "Keep my Poise",
   };
   if (p.step === "poise-tackle") {
@@ -382,8 +382,8 @@ export function syncPrompts() {
     if (!autoSkip("defense", combat.unit(p.targetId).character, { showstopper, trick: hasDefenderTrick(p) }, () => combat.chooseExertion(0)) && promptKey() !== keyFor("defense")) openDefensePrompt(p);
   } else if (p?.type === "resolution" && p.step === "damage-confirm" && controls(combat.unit(p.attackerId)) && !paused) {
     if (!autoSkip("damage", combat.unit(p.attackerId).character, { power: !p.blast && Boolean(combat.damagePowerFor(p)) }, () => combat.confirmDamageRoll(0)) && promptKey() !== keyFor("damage")) openDamagePrompt(p);
-  } else if (p?.type === "resolution" && ["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step) && controls(combat.unit(p.targetId)) && !paused && combat.unit(p.targetId)?.character?.team === "npc" && !guest) {
-    // NPCs answer their own Poise prompts (no window for the GM).
+  } else if (p?.type === "resolution" && ["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step) && controls(combat.unit(p.targetId)) && !paused && combat.unit(p.targetId)?.character?.team === "npc" && !combat.unit(p.targetId).character.poiseManual && !guest) {
+    // NPCs answer their own Poise prompts (no window for the GM), unless the GM pressed "Turn off Poise" (then the GM is asked, below).
     const key = `npcpoise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`;
     if (app.autoRolledKey !== key) { app.autoRolledKey = key; if (isPromptOpen()) closePrompt(); combat.answerPoise(npcPoiseAnswer(p.step, p.poiseOffer)); app.sig = ""; }
   } else if (p?.type === "resolution" && ["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step) && controls(combat.unit(p.targetId)) && !paused) {

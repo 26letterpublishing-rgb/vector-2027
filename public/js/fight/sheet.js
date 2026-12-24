@@ -317,6 +317,12 @@ export function renderSheet() {
         .catch(() => showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4")),
     });
   });
+  // The GM's "Turn off Poise" for this NPC (fight/vitals.js).
+  $("sheetBody").querySelector("[data-poise-toggle]")?.addEventListener("click", () => {
+    if (c.poiseManual) delete c.poiseManual; else c.poiseManual = true;
+    app.sig = "";
+    renderSheet();
+  });
   // HP: tap to show (or hide) Threshold and Core penalty.
   const hpBox = $("sheetBody").querySelector("[data-hp-toggle]");
   const toggleHp = () => { app.hpOpen = !app.hpOpen; renderSheet(); };

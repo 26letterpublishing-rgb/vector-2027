@@ -21,6 +21,11 @@
 .exertion-unit.inactive { opacity: .24; }
 .exertion-unit.filled .exertion-charge { border-color: #effff9; background: linear-gradient(180deg, #e9fff7 0%, #6ae9be 17%, #149a74 58%, #07523f 100%); box-shadow: inset 0 2px 4px rgba(255,255,255,.78), inset 0 -5px 9px rgba(0,48,38,.48), 0 0 10px rgba(62,230,161,.5); }
 
+/* The GM's view of an NPC: Poise left and the tiny "Turn off Poise" (fight/vitals.js). */
+.npc-poise { display: flex; justify-content: space-between; align-items: center; padding: 3px 4px 0; color: var(--muted); font-size: 10.5px; }
+.npc-poise b { color: #7dd3fc; letter-spacing: 1px; }
+.npc-poise button { padding: 2px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 9.5px; text-decoration: underline; cursor: pointer; }
+
 /* Live meters */
 .vital-meter { position: relative; height: 12px; margin-top: 8px; border-radius: 6px; background: #13201a; border: 1px solid #23372c; overflow: hidden; }
 .vital-meter > div { position: absolute; inset: 0; transform-origin: left; }

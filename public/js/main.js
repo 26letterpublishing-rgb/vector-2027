@@ -2803,6 +2803,7 @@ combat.on((event) => {
   if (event.type === "reset" || event.type === "begin") damageShow.cancel();
   if (event.type === "reset" || event.type === "begin") clearKept("fight:");
   if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = FIGHTER_IDS[0]; placeStartingHexes(); }
+  if (event.type === "poise" && !guest && $("cabinet").classList.contains("open") && app.sheetTab === "vitals") renderSheet(); // an NPC's Poise row
   if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("cabinet").classList.contains("open")) renderSheet();
   app.sig = "";
 });
