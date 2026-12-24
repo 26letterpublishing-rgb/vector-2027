@@ -126,6 +126,21 @@ export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null, wi
     <text x="50" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#f5a742">${name}</text>`;
 }
 
+// Where a hit lands (INT 20 Insight; ui/forecast.js): the dial with a white pin for now and a blue one for the hit, no words on it.
+// timing: their action, or null for the Decision dial (a full circle is their next turn; from and at are then 0 to 1).
+// from: now, or null when they aren't on this dial yet. at: when it lands.
+export function pinnedWatchSVG({ timing, from, at }) {
+  const segs = timing && segments(timing);
+  const dial = timing ? stopwatchSVG({ timing, elapsed: from || 0 })
+    : stopwatchSVG({ timing: { recovery: 1 }, elapsed: from || 0 }).replaceAll(COLORS.recovery, "#4ade80");
+  const deg = (v) => (timing ? elapsedDegrees(segs, v) : v * 360);
+  const path = (points) => points.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join("");
+  const pin = (d, tip, half, far, fill) => `<path d="${path([pt(d, tip), pt(d - half, far), pt(d + half, far)])}Z" fill="${fill}" stroke="#06121a" stroke-width="1.2" stroke-linejoin="round"/>`;
+  const land = deg(at), line = path([pt(land, INNER), pt(land, 43)]);
+  return `<svg class="fc-watch" viewBox="-13 -13 126 126" aria-hidden="true">${dial}${from == null ? "" : pin(deg(from), 46, 8, 61, "#fff")}
+    <g class="fc-pin"><path d="${line}" stroke="#06121a" stroke-width="7"/><path d="${line}" stroke="#28d7ff" stroke-width="4"/>${pin(land, 43, 10, 62, "#28d7ff")}</g></svg>`;
+}
+
 // 26px conic-gradient dial for action buttons.
 export function miniDialStyle(timing) {
   const segs = segments(timing);

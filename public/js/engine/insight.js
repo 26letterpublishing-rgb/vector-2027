@@ -24,6 +24,9 @@
 //   tier 12 INT 14            the chance of each type of Ability at the next Milestone
 //   tier 13 INT 15            how many Abilities each XP purchase would add to the pool
 //   tier 14 INT 16            how many different Abilities are in their Milestone pool right now
+//   tier 15 INT 18            rough chances before a roll: hit, miss and a critical either way (engine/forecast.js)
+//   tier 16 INT 20            where in the target's action the hit would land (engine/forecast.js)
+// (Jason, 2026-12-24. An INT over 16 needs INT Mastery.)
 // The INTs also live in SHEET_REVEAL and ABILITIES_REVEAL (config.js).
 import { attributeRating } from "./rules.js";
 
@@ -42,7 +45,12 @@ export const INSIGHT_LEVELS = [
   { tier: 12, int: 14, name: "Milestone forecast", text: "You can now see how likely your next Milestone is to offer each type of Ability." },
   { tier: 13, int: 15, name: "Ability growth", text: "You can now see how many Abilities each Attribute or Skill purchase would add to your pool." },
   { tier: 14, int: 16, name: "Unlearned Ability number", text: "You can now see how many different Abilities are in your pool right now: every one a Milestone could offer you." },
+  { tier: 15, int: 18, name: "Rough chances", text: "Before you roll, you can now see roughly how likely you are to hit, miss, or land a critical either way." },
+  { tier: 16, int: 20, name: "Perfect timing", text: "When you choose a target, you can now see what they'll be doing when your hit lands, marked on their stopwatch. It doesn't show if they'd get a turn first." },
 ];
+// Rough chances (INT 18) and Perfect timing (INT 20).
+export const CHANCES_TIER = 15;
+export const TIMING_TIER = 16;
 
 export const MAX_TIER = INSIGHT_LEVELS.length;
 const tierAt = (int) => INSIGHT_LEVELS.filter((level) => int >= level.int).length;

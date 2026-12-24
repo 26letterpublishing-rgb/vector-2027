@@ -1,0 +1,23 @@
+/* The INT 18 and INT 20 Insights in the roll windows (ui/forecast.js): kept small (Jason, 2026-12-24). */
+.fc-box { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 5px 10px 5px 6px; border-radius: 8px; line-height: 1.25; color: #edf6ff; }
+.fc-timing { border: 1px solid var(--phase); background: rgba(8, 13, 19, .6); background: color-mix(in srgb, var(--phase) 12%, transparent); font-size: 15px; font-weight: 700; }
+.fc-timing b { font-size: 17px; }
+.fc-timing p { display: flex; gap: 14px; margin: 3px 0 0; font-size: 12px; color: #cfdde6; }
+.fc-timing span { display: flex; align-items: center; gap: 5px; }
+.fc-timing i { flex: none; width: 9px; height: 9px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.fc-timing i.now { background: #fff; }
+.fc-timing i.hit { background: #28d7ff; }
+.fc-watch { width: 70px; height: 70px; flex: none; display: block; }
+.fc-watch text { display: none; }
+.fc-pin { animation: fcPin 1.3s ease-in-out infinite; }
+@keyframes fcPin { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .fc-pin { animation: none; } }
+.fc-odds { border: 1px solid rgba(40, 215, 255, .4); background: rgba(40, 215, 255, .06); }
+.fc-pie { width: 56px; height: 56px; margin: 0 4px; flex: none; display: block; }
+.fc-nums { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; white-space: nowrap; }
+.fc-nums div { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; }
+.fc-nums b { margin-left: auto; padding-left: 3px; font-size: 16px; color: #fff; }
+.fc-nums .minor { font-size: 12px; font-weight: 600; color: #b9cad5; }
+.fc-nums .minor b { font-size: 13px; }
+.fc-nums i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+.fc-nums p { grid-column: 1 / -1; margin: 1px 0 0; color: #91a8b8; font-size: 11px; font-weight: 400; white-space: normal; }

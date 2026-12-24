@@ -26,6 +26,9 @@ import { sound } from "./sound.js";
 import { flipCoin } from "./coinflip.js";
 import { escapeHtml } from "./history.js";
 import { openPrompt, openPhysicalDice, openManualTotal, isPromptOpen, promptKey } from "./rollprompt.js";
+import { CHANCES_TIER, insightTier } from "../engine/insight.js";
+import { checkChances } from "../engine/forecast.js";
+import { oddsHTML } from "./forecast.js";
 import { showRollConfirm, REROLL_COST } from "./rollconfirm.js";
 import { keptRoll, keptThrow, keepThrow, forgetRoll } from "./keptroll.js";
 import { checkTrickOptions, markTrick, maxFaces, invertTotal, WEIGHTED_DICE, PROBABILITY_BEND, LUCKY_GLITCH, INVERTED_OUTCOME, INVERT_COST } from "../engine/dicetricks.js"; // Dice tricks
@@ -993,6 +996,9 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     if (kept?.throws.length) { useExertion(kept.extra); rollForMe(); return; }
     openPrompt({
       kind: "check", key: `check:${check.id}`, urgent: false,
+      // INT 18 Insight: the chances, unless the Difficulty is a secret (they'd give it away).
+      forecast: ({ exertion: spend }) => (check.dc > 0 && !check.secret && insightTier(c) >= CHANCES_TIER
+        ? oddsHTML(checkChances(c, { attr: check.attr, dice: own, skill: skillLv, dc: check.dc }, { exertion: spend, inFight: inFight() }), { good: "Pass", bad: "Fail", foot: "Rough chances" }) : ""),
       extraHTML: canCoin ? `<div class="vector-roll-actions"><button class="secondary" type="button" data-prompt-extra>🪙 Coin Flip (${coinFlipsLeft(c, session)} left)</button></div>` : "",
       onExtra: coin,
       kicker: check.kicker || (check.self ? "Your self-check · the GM sees the result" : "The GM asks for a check"), title, target: check.kicker ? check.text || "" : check.self ? "" : check.text || "",

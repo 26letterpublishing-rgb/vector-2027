@@ -61,6 +61,7 @@ export function openPrompt(config) {
         <div><p class="eyebrow">${config.kickerHTML ?? escapeHtml(config.kicker)}</p><h2>${escapeHtml(config.title)}</h2>
           ${config.target ? `<p class="vector-modal-target">${escapeHtml(config.target)}</p>` : ""}</div>
       </header>
+      ${config.forecast ? `<div data-forecast></div>` : ""}
       ${config.timingHTML != null ? `<div class="sw-row prompt-timing" data-prompt-timing>${config.timingHTML}</div>` : ""}
       ${lines || config.note ? `<div class="vector-roll-summary">${lines}${config.note ? `<div class="note">${escapeHtml(config.note)}</div>` : ""}</div>` : ""}
       ${targetSelect}${config.extraHTML || ""}${core}${option}
@@ -89,6 +90,14 @@ export function openPrompt(config) {
       block.classList.toggle("negated", pushing);
       node.querySelector("[data-core-amount]").textContent = pushing ? "±0" : `−${config.core.penalty}`;
     }
+  };
+  // The INT 18 and INT 20 Insights (ui/forecast.js): config.forecast({ exertion, targetId }) → HTML, "" for nothing. Kept up to date with
+  // every choice in the window, and with the clock (it runs on, slowly, once a Command Window has expired).
+  const showForecast = () => {
+    const box = node.querySelector("[data-forecast]");
+    if (!box) return;
+    const html = config.forecast({ exertion: staged, targetId: node.querySelector("[data-target]")?.value || config.selectedTarget || null }) || "";
+    if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
   };
   meter?.addEventListener("click", (event) => {
     const unit = event.target.closest("[data-exertion-spend]");
@@ -128,6 +137,11 @@ export function openPrompt(config) {
   current = { node, kind: config.kind, key: config.key };
   // Extra controls (e.g. Fire Gun's Aim and hands) wire themselves up here.
   config.onMount?.(node);
+  if (config.forecast) {
+    showForecast();
+    for (const type of ["click", "change", "input"]) node.addEventListener(type, () => setTimeout(() => { if (node.isConnected) showForecast(); }));
+    const timer = setInterval(() => (node.isConnected ? showForecast() : clearInterval(timer)), 400);
+  }
   node.querySelector("button.complete")?.focus({ preventScroll: true });
   return current;
 }

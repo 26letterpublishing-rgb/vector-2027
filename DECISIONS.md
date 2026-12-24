@@ -8147,3 +8147,12 @@ Jason: "Unlocked when a player has earned 100 XP with 2 balls. 150 XP = 4 balls.
 ## Approving a rest dismisses the other requests it covers (Jason, 2026-12-24)
 Jason: "If the GM gets multiple requests for rest, after one is approved, it dismisses all Rest request for an equal or lesser time length." Replaces the old rule, where one approval marked every waiting rest request as approved, longer ones too.
 - A longer request keeps waiting for its own answer. \*Dismissed ones leave the inbox; every player already gets "You rested 6 hours". \*Denying one dismisses nothing.
+
+## Two new Insights: INT 18 and INT 20 (Jason, 2026-12-24)
+Jason: at INT 18 "show the player the rough % chance to hit, fail, crit success, and crit failure before they roll dice", counting "exploding dice, die fusion, current modifiers"; at INT 20 "'Hits during recovery' or 'hits during execution'. If the NPC/Character is able to take an action before the players action would resolve, this information simply wouldn't show", with "a preview of the enemies stopwatch, with a marker showing at what point the hit lands". A pie chart for the chances; both kept small. Previewed and approved ("Add them"). Rules: `engine/forecast.js`; look: `ui/forecast.js`, `css/forecast.css`.
+- They're Insight layers 15 and 16, so they open like the rest: one per session or Milestone. INT stops at 16 without INT Mastery. \*Names: "Rough chances" and "Perfect timing".
+- The chances show while choosing a target (Melee, Fire Gun, blades, Tackle, Detain, Disarm, Laser Sword) and again in the To-Hit window, where they follow the Exertion picked. \*Rockets, grenades, objects, and Drones: only in the To-Hit window. \*The Mech's Minigun too (it has up to 3 targets).
+- \*With the INT 20 line showing, the chances are for the moment it lands; without it, for what the target is doing now. \*Several shots: the first one.
+- \*GM checks with a Difficulty show them too; Secret Difficulty hides them. \*Tackle, Detain, and Disarm say Success and Fail; checks say Pass and Fail.
+- \*A hit that lands after their action is over shows a green dial instead: a full circle is their next turn.
+- \*Not counted: Exertion on the Dodge, rerolls, and a Signal Hunter's Predictive Model (it would give the surprise away). \*NPCs never show either, on the GM's screen.

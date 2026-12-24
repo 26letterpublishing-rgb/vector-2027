@@ -9,6 +9,7 @@ import { openPrompt } from "../ui/rollprompt.js";
 import { setUpDroneMap } from "../ui/dronesmap.js";
 import { app, board, combat, map } from "../main.js";
 import { coreInfo, usePhysicalDice } from "./rollwindows.js";
+import { rollForecast } from "./forecast.js"; // INT 18 Insight
 
 export { DRONE_HEX_ACTIONS, DRONE_ACTION_NAMES };
 export const isDroneHexPick = (id) => DRONE_HEX_ACTIONS.includes(id);
@@ -125,6 +126,7 @@ export function openDroneToHitPrompt(p) {
     kicker: `${p.profile?.name || "Gun"} fires · roll To-Hit`,
     title: `${A.name} → ${owner?.name || "a"}'s Drone`,
     target: "The Drone's Defense is rolled for it: 4D8 + 4",
+    forecast: ({ exertion }) => rollForecast(p, exertion),
     lines: [["To-Hit", combat.rollDescription()], ["vs Drone", "4D8 · keep 2 · +4"]],
     note: `The first hit breaks its Shield. After that a hit of ${DRONE_RULES.shell}+ destroys it; smaller hits bounce off.`,
     exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,

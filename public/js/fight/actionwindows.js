@@ -13,6 +13,7 @@ import { bindCalled, calledRowHTML, updateCalled } from "./calledui.js"; // Call
 import { weaponAmp } from "../engine/bmweapons.js"; // Black Market weapons: the Amp line
 import { escapeHtml } from "../ui/history.js";
 import { closePrompt, openPrompt } from "../ui/rollprompt.js";
+import { chooseForecast } from "./forecast.js"; // INT 18 and INT 20 Insights
 import { sound } from "../ui/sound.js";
 import { $, ENCOUNTER, app, board, combat, controls, guest, map, readRoster, swRowHTML, writeRoster } from "../main.js";
 import { rosterFor } from "./partysync.js";
@@ -51,6 +52,11 @@ export function openAttackPrompt(unitId) {
     key: `attack:${unitId}`,
     kicker: "Melee Attack",
     title: `Punch → ${T.name}`,
+    forecast: ({ targetId }) => {
+      const st = combat.strikeFor(unit, strike.pick.strike);
+      const profile = combat.withStrike(combat.punchProfile(c, combat.heightAdvantage(unit, combat.unit(targetId))), st);
+      return chooseForecast(unitId, targetId, profile, combat.previewTiming(unitId, "punch", null, { strike: strike.pick.strike, called: called.called }));
+    },
     timingHTML: swRowHTML(timing, "Punch"),
     target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
@@ -202,6 +208,7 @@ export function openTacklePrompt(unitId) {
     key: `attack:${unitId}`,
     kicker: "Tackle",
     title: `Tackle → ${T.name}`,
+    forecast: ({ targetId }) => chooseForecast(unitId, targetId, combat.tackleProfile(c), combat.previewTiming(unitId, "tackle")),
     timingHTML: swRowHTML(timing, "Tackle"),
     target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
@@ -264,6 +271,7 @@ export function openWrestlePrompt(unitId, kind) {
     key: `attack:${unitId}`,
     kicker: name,
     title: `${name} → ${T.name}`,
+    forecast: ({ targetId }) => chooseForecast(unitId, targetId, kind === "detain" ? combat.detainProfile(1) : combat.disarmProfile(unit, combat.unit(targetId)), combat.previewTiming(unitId, kind)),
     timingHTML: swRowHTML(timing, name),
     target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines,
@@ -359,6 +367,7 @@ export function openLaserPrompt(unitId, dashHex) {
     key: `attack:${unitId}`,
     kicker: dashHex ? "Mech · Laser Sword · Dash" : "Mech · Laser Sword",
     title: reach.length ? `Laser Sword → ${reach[0].character.name}` : "Laser Sword",
+    forecast: ({ targetId }) => (targetId ? chooseForecast(unitId, targetId, combat.swordProfile(c, { dash: Boolean(dashHex), high: combat.heightAdvantage(unit, combat.unit(targetId)) }), timing) : ""),
     timingHTML: swRowHTML(timing, dashHex ? "Laser Sword · Dash" : "Laser Sword"),
     target: reach.length ? `Reach: 2 hexes${dashHex ? ` from where you land (hex ${dashHex.col + 1},${dashHex.row + 1})` : ""}.` : dashHex ? "No one within 2 hexes of that landing spot. Pick another." : "No one within 2 hexes. Dash to reach farther.",
     lines: [
@@ -582,6 +591,14 @@ export function openFirePrompt(unitId) {
     key: `attack:${unitId}`,
     kicker: "Fire Gun",
     title: `${gunInfo().name}`,
+    forecast: () => {
+      const plan = combat.firePlan(unit, pick);
+      if (!plan.ok) return "";
+      const w = plan.gun.weapon;
+      // Several shots: the first one, on the target chosen here.
+      const shots = plan.group ? plan.group.length : plan.suppress ? plan.suppress.ids.length : plan.auto ? w.auto?.bursts : plan.fan ? plan.gun.mag : w.volley?.bursts;
+      return chooseForecast(unitId, plan.target.id, plan.profile, plan.timing, shots || 1);
+    },
     timingHTML: "", // filled in by update() with the live timing
     // One target: it's chosen for you, but the window still names it
     // (Jason, 2026-11-28). Several: a Target picker shows instead.
@@ -688,6 +705,10 @@ export function openSlashPrompt(unitId) {
     kind: "attack",
     key: `attack:${unitId}`,
     kicker: `Melee · ${w.name}`,
+    forecast: () => {
+      const plan = combat.slashPlan(unit, pick);
+      return plan.ok ? chooseForecast(unitId, plan.target.id, plan.profile, plan.timing, plan.gun.weapon.flurry?.stabs || 1) : "";
+    },
     title: `${blade.color ? `${colorName(blade.color)} ` : ""}${w.name}`,
     timingHTML: "",
     target: option.targets.length === 1 ? `Target: ${combat.unit(option.targets[0]).character.name}` : null,

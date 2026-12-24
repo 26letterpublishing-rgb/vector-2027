@@ -3,7 +3,7 @@
 //
 // Plain dice are worked out exactly. Dice Explosions!, Die Fusion and the Brutal Abilities are played out many times with a fixed
 // seed (the same character always reads the same), through the fight's own dice run.
-import { addThrow, brutalOf, hasAbility, newDiceRun } from "./abilities.js";
+import { addThrow, brutalOf, hasAbility, luckySevens, newDiceRun } from "./abilities.js";
 import { biggerDie, knucklesOn } from "./combat.js";
 import { DEATH_SAVE, deathSaveDice, deathSaveDifficulty, deathSaveWait } from "./deathsave.js";
 import { keepHighestTwo } from "./dice.js";
@@ -31,15 +31,15 @@ function exact(sides, score) {
   walk(0, []);
   return out;
 }
-function played(sides, character, owner, opts, score) {
+function played(sides, character, owner, opts, score, runs = RUNS) { // owner: one Attribute, or one for each die
   let seed = 20271;
   const rng = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const out = new Map();
-  for (let n = 0; n < RUNS; n += 1) {
-    const run = newDiceRun(sides, sides.map(() => owner), opts);
+  for (let n = 0; n < runs; n += 1) {
+    const run = newDiceRun(sides, Array.isArray(owner) ? owner : sides.map(() => owner), opts);
     for (let guard = 0; run.pending && guard < 40; guard += 1) addThrow(run, character, run.pending.sides.map((d) => 1 + Math.floor(rng() * d)));
-    const t = score(run.values);
-    out.set(t, (out.get(t) || 0) + 1 / RUNS);
+    const t = score(run.values, run.sevens);
+    out.set(t, (out.get(t) || 0) + 1 / runs);
   }
   return out;
 }
@@ -50,6 +50,43 @@ export function checkSpread(character, attr) {
   const fuse = hasAbility(character, "fusion", attr), boom = hasAbility(character, "explode", attr);
   const score = (rolled) => sum(keepHighestTwo(rolled));
   return remember(`check:${attr}:${sides}:${fuse}:${boom}`, () => (fuse || boom ? played(sides, character, attr, {}, score) : exact(sides, score)));
+}
+// The same for any mix of dice (Aim's Perception dice, Exertion's d12s), each with the Attribute it belongs to; dropHighest: caught in
+// Recovery. Lucky 7's counts. No dice left: the total is null (a flat 0, whatever the modifiers).
+const POOL_RUNS = 6000; // a new pool each time Exertion or Aim changes, so fewer runs: within about 1 point
+export function poolSpread(character, sides, owners, { dropHighest = false } = {}) {
+  const has = (what, i) => Boolean(owners[i]) && hasAbility(character, what, owners[i]);
+  const sevens = luckySevens(character, 1) > 0;
+  const tricks = sides.map((_, i) => `${has("fusion", i) ? "f" : ""}${has("explode", i) ? "x" : ""}`);
+  return remember(`pool:${sides}:${owners}:${tricks}:${sevens}:${dropHighest}`, () => {
+    if (!sevens && !tricks.some(Boolean)) return topTwo(sides, dropHighest);
+    return played(sides, character, owners, {}, (rolled, count) => {
+      const left = [...rolled].sort((a, b) => b - a).slice(dropHighest ? 1 : 0);
+      return left.length ? sum(keepHighestTwo(left)) + luckySevens(character, count) : null;
+    }, POOL_RUNS);
+  });
+}
+// Plain dice, exactly: only the three highest matter.
+function topTwo(sides, dropHighest) {
+  let states = new Map([["0,0,0", 1]]);
+  for (const d of sides) {
+    const next = new Map();
+    for (const [key, p] of states) {
+      const top = key.split(",").map(Number);
+      for (let v = 1; v <= d; v += 1) {
+        const k = [...top, v].sort((a, b) => b - a).slice(0, 3).join(",");
+        next.set(k, (next.get(k) || 0) + p / d);
+      }
+    }
+    states = next;
+  }
+  const out = new Map();
+  for (const [key, p] of states) {
+    const [a, b, c] = key.split(",").map(Number);
+    const t = !dropHighest ? (sides.length ? a + b : null) : sides.length > 1 ? b + c : null;
+    out.set(t, (out.get(t) || 0) + p);
+  }
+  return out;
 }
 export const averageOf = (spread) => [...spread].reduce((t, [v, p]) => t + v * p, 0);
 export const chanceOf = (spread, need) => Math.min(1, [...spread].reduce((t, [v, p]) => t + (v >= need ? p : 0), 0));

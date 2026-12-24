@@ -10,6 +10,7 @@ import { attributeDice, coreInfo, corePenalty, rollingDice } from "../engine/rul
 import { autoRollOn, rollWindowHasChoice } from "../ui/autoroll.js";
 import { escapeHtml } from "../ui/history.js";
 import { closePrompt, isPromptOpen, openPrompt, promptKey } from "../ui/rollprompt.js";
+import { rollForecast } from "./forecast.js"; // INT 18 Insight
 import { PHASE_NAMES } from "./actionwindows.js";
 import { openDroneToHitPrompt, openDroneDamagePrompt } from "./drones.js"; // Drone Shepherd (fight/drones.js)
 import { defenderTricksHTML, bindDefenderTricks, hasDefenderTrick, syncInvertPrompt } from "./dicetricks.js"; // Dice tricks (fight/dicetricks.js)
@@ -102,6 +103,7 @@ export function openToHitPrompt(p) {
       kicker: `${p.profile.name} · roll to throw`,
       title: `${A.name} → hex ${p.targetHex.col + 1}, ${p.targetHex.row + 1}`,
       target: `No Dodge. ${need}+ lands on the hex · a miss bounces 1 hex (2 if you miss by 4+)`,
+      forecast: ({ exertion }) => rollForecast(p, exertion, need),
       lines: [["Throw", combat.rollDescription()]],
       note: "It lands, then goes off when the fuse runs out (an Impact Grenade goes off as it lands).",
       exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
@@ -122,6 +124,7 @@ export function openToHitPrompt(p) {
       kicker: `${pf.kind === "gun" ? `${pf.name} fires` : pf.kind === "melee" ? `${pf.name} strikes` : "Punch"} · roll To-Hit`,
       title: `${A.name} → the ${pf.objectName}`,
       target: `It can't Dodge. ${need}+ hits · ${need * 2}+ is a critical`,
+      forecast: ({ exertion }) => rollForecast(p, exertion, need),
       lines: [["To-Hit", combat.rollDescription()]],
       note: "On a hit the damage rolls itself, and the object's △ Triangles take it.",
       exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
@@ -141,6 +144,7 @@ export function openToHitPrompt(p) {
       kicker: `${p.profile.name} fires · roll To-Hit`,
       title: `${A.name} → hex ${p.targetHex.col + 1}, ${p.targetHex.row + 1}`,
       target: `No Dodge. ${need}+ lands on the hex · ${need * 2}+ is a critical · ${p.profile.mech ? "a miss veers 2-4 hexes" : `a miss drifts 1 hex (2 if you miss by ${ROCKET_RULES.driftFarMiss}+)`}`,
+      forecast: ({ exertion }) => rollForecast(p, exertion, need),
       lines: [["To-Hit", combat.rollDescription()]],
       note: "The rocket then flies to where it lands, and explodes.",
       exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
@@ -164,6 +168,7 @@ export function openToHitPrompt(p) {
     key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
     kicker: hold ? `${hold.name} · roll ${hold.toHitAttr} + ${hold.skill}` : tackle ? "Tackle · roll STR + Brawn" : p.profile?.kind === "gun" ? `${p.profile.name} fires${p.profile.burst ? " a burst" : ""} · roll To-Hit` : p.profile?.kind === "melee" ? `${p.profile.name} slashes · roll To-Hit` : "Punch lands · roll To-Hit",
     title: `${A.name} → ${target.character.name}`,
+    forecast: ({ exertion }) => rollForecast(p, exertion),
     target: dummy ? `Always dodges ${PRACTICE_RULES.dummyDodge}. No roll.` : `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
       [hold ? hold.name : tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
