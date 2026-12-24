@@ -272,6 +272,9 @@ export class DamageShow {
     if (!this.show) this.next();
   }
 
+  // This character's hit is showing or still to come.
+  has(unitId) { return this.show?.event.targetId === unitId || this.queue.some((e) => e.targetId === unitId); }
+
   // Run fn now if nothing is showing, otherwise once the show is over.
   whenClear(fn) {
     if (this.active) this.after.push(fn);

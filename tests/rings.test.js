@@ -2,7 +2,7 @@
 // spin angle and whether or not the character has HP left.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ringSVG, rotationFor } from "../public/js/ui/rings.js";
+import { ringSVG, rotationFor, staysOnPuck } from "../public/js/ui/rings.js";
 import { makeDuelFighter } from "../public/js/engine/rules.js";
 
 function units({ johnDefeated = false } = {}) {
@@ -35,4 +35,22 @@ test("a defeated character's slice keeps its wall, resting and raised", () => {
     const svg = ringSVG(units({ johnDefeated: true }), { rotation, raise: { john: raise } });
     assert.ok(wallCount(svg, "john") >= 1, `defeated wall missing (raise ${raise})`);
   }
+});
+
+test("A downed NPC leaves the Turn Puck; PCs, sleepers, and anyone waiting on a death save stay", () => {
+  const combat = { state: { deathChoices: ["ally"] }, sleeping: (u) => Boolean(u.asleep) };
+  const u = (id, team, more = {}) => ({ id, defeated: true, character: { team }, ...more });
+  assert.equal(staysOnPuck(combat, u("op", "npc")), false);
+  assert.equal(staysOnPuck(combat, u("op", "npc", { defeated: false })), true);
+  assert.equal(staysOnPuck(combat, u("john", "pc")), true);
+  assert.equal(staysOnPuck(combat, u("op", "npc", { asleep: true })), true);
+  assert.equal(staysOnPuck(combat, u("ally", "npc")), true, "the GM still has to decide");
+  assert.equal(staysOnPuck(combat, u("op", "npc", { deathSave: { at: 1 } })), true);
+});
+
+test("Slice sizes: equal sizes match the plain count, and a closing slice gives its room to the others", () => {
+  for (const n of [1, 2, 5]) for (let i = 0; i < n; i += 1) assert.ok(Math.abs(rotationFor(i, Array(n).fill(1)) - rotationFor(i, n)) < 1e-9);
+  assert.ok(Math.abs(rotationFor(1, [1, 1, 0]) - rotationFor(1, 2)) < 1e-9);
+  assert.equal(ringSVG(units(), { sizes: { john: 1, op: 1 } }), ringSVG(units()));
+  assert.ok(!/NaN|Infinity/.test(ringSVG(units(), { sizes: { john: 1, op: 0.03 } })));
 });

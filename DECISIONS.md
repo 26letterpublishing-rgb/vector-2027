@@ -8213,3 +8213,7 @@ Jason, after the preview: "Add it" (03 Other Resources/Fog of War Preview.html; 
 - The five rules he approved: the party shares sight; a found NPC who goes out of view fades but keeps taking turns and stays on the puck; any damage wakes an NPC; the GM always sees everyone (the waiting ones dimmed); one switch per map, off by default.
 - \*Allied NPCs are never hidden and don't scout for the party. \*Smoke blocks sight here too. \*PCs who are down don't see. \*An encounter file remembers the switch. \*The switch can't be changed mid-fight.
 - \*Players can't target an NPC they haven't found, and their history, map effects, sounds, and data line leave out what they can't see. A line about someone out of sight still shows if it names a PC.
+
+## Downed NPCs leave the Turn Puck (Jason, 2026-12-24)
+Jason: "After an NPC is downed, does their pie piece stay in the Turn Puck? I don't think it should." Once their hit has been shown, their piece closes and the others fill the gap. Someone revived comes back.
+- \*PCs' pieces stay (gray, as before). \*An NPC who is asleep (they can wake up) or waiting on a death save stays until that's settled. \*If nobody would be left, the puck keeps everyone.

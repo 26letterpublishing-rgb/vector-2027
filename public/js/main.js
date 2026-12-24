@@ -41,7 +41,7 @@ import { MapObjectsView } from "./ui/mapobjectsview.js";
 import { exportEncounter, encounterFileName, mergeStartHexes } from "./engine/encounterfile.js";
 import { downloadJSON } from "./ui/printsheet.js";
 import { OBJECT_TYPES, OBJECT_TO_HIT, PICKER, breakable as objectBreakable, objectHexes } from "./engine/mapobjects.js";
-import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
+import { ringSVG, rotationFor, staysOnPuck, markIconSVG, isUrgent } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
@@ -2111,7 +2111,7 @@ function updateLive() {
 // One ring holds every participant. Hovering (mouse) or tapping (touch/click)
 // a slice spins it to the front and raises it to show every HP mark; tapping
 // it again, or tapping another slice, lowers it.
-export const ring = { hoverId: null, pinnedId: null, rotation: null, raise: {} };
+export const ring = { hoverId: null, pinnedId: null, rotation: null, raise: {}, size: {} };
 
 function ringFocusId() {
   const id = ring.pinnedId || ring.hoverId;
@@ -2130,10 +2130,21 @@ function renderRings(dt, show = null) {
       : u))
     : combat.state.units;
   units = units.filter(fogKnows);
+  // Downed NPCs leave the puck once their hit has been shown: their slice closes and the others fill the gap.
+  const stays = new Set(units.filter((u) => staysOnPuck(combat, u) || damageShow.has(u.id)).map((u) => u.id));
+  if (!stays.size) units.forEach((u) => stays.add(u.id)); // (never an empty puck)
+  const still = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const u of units) {
+    const goal = stays.has(u.id) ? 1 : 0, cur = ring.size[u.id] ?? goal;
+    const next = still ? goal : cur + (goal - cur) * Math.min(1, dt * 8);
+    ring.size[u.id] = Math.abs(goal - next) < 0.02 ? goal : next;
+  }
+  units = units.filter((u) => ring.size[u.id] > 0);
+  for (const key of ["pinnedId", "hoverId"]) if (ring[key] && !stays.has(ring[key])) ring[key] = null;
   let focusId = show?.turning ? show.targetId : ringFocusId();
-  if (!units.some((u) => u.id === focusId) && units.length) focusId = units[0].id;
+  if (!stays.has(focusId) && units.length) focusId = units.find((u) => stays.has(u.id))?.id || units[0].id;
   const index = Math.max(0, units.findIndex((u) => u.id === focusId));
-  const target = rotationFor(index, units.length);
+  const target = rotationFor(index, units.map((u) => ring.size[u.id]));
   if (ring.rotation == null) ring.rotation = target;
   let delta = ((target - ring.rotation + 540) % 360) - 180; // shortest way round
   ring.rotation += Math.abs(delta) < 0.05 ? delta : delta * Math.min(1, dt * 7);
@@ -2178,7 +2189,7 @@ function renderRings(dt, show = null) {
     units = units.map((u) => ({ ...u, phase: "decision", ready: false, atb: CONFIG.atbThreshold * Math.min(1, t) }));
     if (t >= 1) tutActive = units[0]?.id;
   }
-  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent, active: tutActive || active, now: performance.now(), lifts: ring.lift });
+  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent, active: tutActive || active, now: performance.now(), lifts: ring.lift, sizes: ring.size });
   if (svg !== app.ringSvg) { $("ring").innerHTML = svg; app.ringSvg = svg; }
   // The ring grows while the show is on, and jolts each time a mark breaks.
   const wrap = $("ring").closest(".ring-wrap");

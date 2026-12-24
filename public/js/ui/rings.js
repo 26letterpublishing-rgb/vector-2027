@@ -183,11 +183,22 @@ export const activePulse = (nowMs) => (1 - Math.cos((2 * Math.PI * nowMs) / (PUL
 export const ACTIVE_LIFT = 4;
 
 // active: the unit choosing now; now: performance.now() for its pulse.
-export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {}, active = null, now = 0, lifts = {} } = {}) {
-  const n = Math.max(1, units.length);
-  const span = 360 / n;
-  const layers = units.map((unit, i) => {
-    const a = -90 + i * span + rotation;
+// A downed NPC leaves the Turn Puck (Jason, 2026-12-24). PCs stay, and so does anyone asleep (they can wake up) or
+// waiting on a death save.
+export function staysOnPuck(combat, unit) {
+  if (!unit.defeated || unit.character.team === "pc") return true;
+  return combat.sleeping(unit) || Boolean(unit.deathSave) || (combat.state.deathChoices || []).includes(unit.id);
+}
+
+// sizes: how open each slice is (1 = a full share); one that is leaving shrinks to 0 and the others close the gap.
+export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {}, active = null, now = 0, lifts = {}, sizes = {} } = {}) {
+  const share = (u) => sizes[u.id] ?? 1;
+  const unitSpan = 360 / Math.max(0.001, units.reduce((sum, u) => sum + share(u), 0) || 1);
+  let turned = 0;
+  const layers = units.map((unit) => {
+    const span = share(unit) * unitSpan;
+    const a = -90 + turned + rotation;
+    turned += span;
     return { unit, a, b: a + span, r: raise[unit.id] || 0, lift: lifts[unit.id] || 0 };
   });
 
@@ -260,7 +271,7 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
       face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="#fff" fill-opacity="${(glow * 0.5).toFixed(3)}" pointer-events="none"/>`;
     }
     if (unit.ready && !unit.defeated) face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="none" stroke="#fff" stroke-width="1.6"/>`;
-    if (n > 1) {
+    if (units.length > 1) {
       for (const edge of [a, b]) {
         const [sx, sy] = P(edge, RX, RY, top);
         face += `<line x1="${CX}" y1="${f(CY + top)}" x2="${f(sx)}" y2="${f(sy)}" stroke="#0b100e" stroke-width="1.2"/>`;
@@ -275,7 +286,7 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
     if (main && (!unit.defeated || r > 0.5)) {
       const center = (a + b) / 2;
       const centerFront = ((center % 360) + 360) % 360;
-      const pitch = Math.min(11.5, (span * 0.88) / 10);
+      const pitch = Math.min(11.5, ((b - a) * 0.88) / 10);
       const scale = Math.max(0.5, pitch / 11.5) * 1.55;
       const angleFor = (j) => centerFront + 4.5 * pitch - j * pitch;
       if (r > 0.5) {
@@ -371,8 +382,12 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
     ${raised.map((s) => s.wall + s.face + s.icons).join("")}`;
 }
 
-// Rotation that brings slice `index` of `count` to the front centre.
+// Rotation that brings slice `index` of `count` to the front centre. (`count` can be a list of slice sizes instead.)
 export function rotationFor(index, count) {
+  if (Array.isArray(count)) {
+    const span = 360 / (count.reduce((a, b) => a + b, 0) || 1);
+    return 180 - (count.slice(0, index).reduce((a, b) => a + b, 0) + (count[index] ?? 1) / 2) * span;
+  }
   const span = 360 / Math.max(1, count);
   return 180 - index * span - span / 2;
 }
