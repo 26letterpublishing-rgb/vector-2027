@@ -5,10 +5,10 @@ import { newDiceRun, addThrow, checkBonus } from "./abilities.js";
 import { checkTotal } from "./dice.js";
 import { rollingDice, skillLevel, corePenalty } from "./rules.js";
 
-export function autoCheck(rng, character, attribute, skill, { modifier = 0, discardHighest = false } = {}) {
+export function autoCheck(rng, character, attribute, skill, { modifier = 0, discardHighest = false, luck = null } = {}) { // luck: the 13 and 14 Balls (engine/poolfight.js)
   const sides = rollingDice(character, attribute);
   const run = newDiceRun(sides, sides.map(() => attribute));
   for (let guard = 0; run.pending && guard < 40; guard += 1) addThrow(run, character, run.pending.sides.map((s) => 1 + Math.floor(rng() * s)));
   const check = checkTotal({ results: run.values, skill: skill ? skillLevel(character, skill) : 0, corePenalty: corePenalty(character), discardHighest, modifier: modifier + checkBonus(character, run.values, { inFight: true, sevens: run.sevens }) });
-  return { ...check, results: run.values };
+  return { ...(luck ? luck(check) : check), results: run.values };
 }

@@ -347,6 +347,10 @@ export function renderSheet() {
     if (!lobbyClient) { b.disabled = true; return; }
     b.addEventListener("click", () => { b.disabled = true; lobbyClient.shakeEight(); });
   });
+  $("sheetBody").querySelectorAll("[data-fame]").forEach((b) => { // 15 Minutes of Fame
+    if (!lobbyClient) { b.disabled = true; return; }
+    b.addEventListener("click", () => { b.disabled = true; lobbyClient.startFame(); });
+  });
   $("sheetBody").querySelectorAll("[data-revered]").forEach((b) => { // Revered Advancement: the same way
     if (!lobbyClient) { b.remove(); return; }
     b.addEventListener("click", () => { b.disabled = true; lobbyClient.reveredAdvancement(); });

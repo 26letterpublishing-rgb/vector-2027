@@ -12,6 +12,8 @@
 //   *Predictive Model: pick the enemy any time in the fight, as long as they haven't attacked you yet.
 import { ownsAbility } from "./abilities.js";
 import { autoCheck } from "./autocheck.js";
+import { fameOn } from "./poolballs.js";
+import { autoLuck } from "./poolfight.js";
 
 export const SH_RULES = { habitsMax: 5, mark: 2, markCritical: 2.5, callOut: 2, callOutCritical: 4 };
 
@@ -72,8 +74,8 @@ export function killWindow(combat, attacker, target, targetPhase) {
 // A quick opposed roll: one side's Attribute + Skill vs the other's.
 // combat (optional): each side's Stims count too.
 export function quickOpposed(rng, a, [aAttr, aSkill], b, [bAttr, bSkill], combat = null) {
-  const roll = (c, attr, skill) => autoCheck(rng, c, attr, skill, { modifier: combat ? combat.stimRollMod(combat.unit(c.id), null) : 0 });
+  const roll = (c, attr, skill) => autoCheck(rng, c, attr, skill, { modifier: combat ? combat.stimRollMod(combat.unit(c.id), null) : 0, luck: combat ? autoLuck(combat, combat.unit(c.id)) : null });
   const mine = roll(a, aAttr, aSkill), theirs = roll(b, bAttr, bSkill);
   const success = mine.total > theirs.total;
-  return { mine: mine.total, theirs: theirs.total, success, criticalDefense: !success && theirs.total >= 2 * Math.max(1, mine.total), critical: success && mine.total >= 2 * Math.max(1, theirs.total), a: `${aAttr} + ${aSkill}`, b: `${bAttr} + ${bSkill}` };
+  return { mine: mine.total, theirs: theirs.total, success, criticalDefense: !success && (fameOn(b) || theirs.total >= 2 * Math.max(1, mine.total)), critical: success && (fameOn(a) || mine.total >= 2 * Math.max(1, theirs.total)), a: `${aAttr} + ${aSkill}`, b: `${bAttr} + ${bSkill}` };
 }

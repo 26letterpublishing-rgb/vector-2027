@@ -7,7 +7,7 @@ import { THE_ONE, addThrow, brutalOf, hasAbility, luckySevens, newDiceRun, ownsA
 import { biggerDie, knucklesOn } from "./combat.js";
 import { DEATH_SAVE, deathSaveDice, deathSaveDifficulty, deathSaveWait } from "./deathsave.js";
 import { keepHighestTwo } from "./dice.js";
-import { rollingDice, skillLevel } from "./rules.js";
+import { attributeDice, rollingDice, skillLevel } from "./rules.js";
 
 const RUNS = 20000;
 const cache = new Map(); // key → Map(total → chance)
@@ -104,7 +104,7 @@ export function averageDamage(character, sides, mult = 1) {
   return [...spread].reduce((t, [v, p]) => t + Math.floor(v * mult + 1e-9) * p, 0);
 }
 // The dice a Punch rolls for damage (Third-Eye Knuckles: one size bigger).
-export const punchDice = (character) => (knucklesOn(character) ? rollingDice(character, "STR").map(biggerDie) : rollingDice(character, "STR"));
+export const punchDice = (character) => (knucklesOn(character) ? attributeDice(character, "STR").map(biggerDie) : [...attributeDice(character, "STR")]);
 
 // This character's next death saves, if they keep having to make them: [{ difficulty, wait, chance }].
 export function deathSavesAhead(character, count = 5) {

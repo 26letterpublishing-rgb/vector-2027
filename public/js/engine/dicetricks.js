@@ -20,6 +20,7 @@ import { ownsAbility, luckSnowball } from "./abilities.js";
 import { addRecord } from "./record.js";
 import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
 import { checkVerdict } from "./dice.js";
+import { fameOn } from "./poolballs.js";
 import { applyKeywordEffects } from "./story.js";
 
 export const SECOND_GUESS = "ce:second-guess";
@@ -81,8 +82,8 @@ export function bendResults(results, sides, die, face) {
 }
 // A GM check's total after Inverted Outcome: a critical success becomes a critical failure (half the Difficulty,
 // rounded down) and a critical failure a critical success (double it)*. null: not a critical.
-export function invertTotal(total, dc) {
-  const v = checkVerdict(total, dc);
+export function invertTotal(total, dc, fame = false) {
+  const v = checkVerdict(total, dc, fame);
   if (v.critical === "success") return Math.floor(dc / 2);
   if (v.critical === "fail") return dc * 2;
   return null;
@@ -116,7 +117,7 @@ export function hostCheckTricks(c, entry, msg, total, session = null) {
     notes.push(TRICKS[id].label);
   }
   if (msg?.invert && entry.dc) {
-    const flipped = invertTotal(total, entry.dc);
+    const flipped = invertTotal(total, entry.dc, fameOn(c));
     if (flipped != null && canInvert(c, session)) {
       markTrick(c, INVERTED_OUTCOME, session);
       const spent = spendRev(c, INVERT_COST);
@@ -295,7 +296,7 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
   if (!c || !entry || entry.playerId === pid) return error("That roll can't be changed now.");
   if (entry.inverted || now - (entry.doneAt || 0) > INVERT_WINDOW_MS) return error("Too late: that roll has already settled.");
   if (!canInvert(c, session)) return error(trickLeft(c, INVERTED_OUTCOME, session) ? "1 Reverence needed." : "Inverted Outcome is used up this session.");
-  const flipped = invertTotal(entry.total, entry.dc);
+  const flipped = invertTotal(entry.total, entry.dc, entry.critical === "success");
   if (flipped == null) return error("That roll isn't a critical.");
   markTrick(c, INVERTED_OUTCOME, session);
   const spent = spendRev(c, INVERT_COST);

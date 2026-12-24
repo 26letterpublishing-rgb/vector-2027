@@ -5,6 +5,7 @@ import { SPRINT, STRIKE_RULES, clampStrike, isPlainStrike, ownsAbility, savedStr
 import { Combat, diceText, fmt, rocketFlightSeconds } from "../engine/combat.js";
 import { ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GRENADES, GRENADE_RULES, GUN_RULES, MECH_WEAPONS, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
 import { hexCenter, hexDistance } from "../engine/hexgrid.js";
+import { BALL_3, ownsBall } from "../engine/poolballs.js";
 import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, corePenalty, damageAttrMult, npcMultMod } from "../engine/rules.js";
 // "(GM +5)" after a damage multiplier the GM changed on this NPC.
 const gmModText = (c, pf) => { const m = npcMultMod(c, pf); return m == null ? "" : ` (GM ${m > 0 ? "+" : "−"}${fmt(Math.abs(m), 1)})`; };
@@ -62,7 +63,7 @@ export function openAttackPrompt(unitId) {
   const called = { called: null };
   const refreshCalled = (node) => {
     const who = combat.unit(node.querySelector("[data-target]")?.value || target.id);
-    updateCalled(node, called, { character: c, kind: "punch", target: who, dice: rollingDice(c, "STR"), attr: "STR", extra: (() => { const st = combat.strikeFor(unit, strike.pick.strike); return st ? strikeEffects(st).damage : 1; })() });
+    updateCalled(node, called, { character: c, kind: "punch", target: who, dice: attributeDice(c, "STR"), attr: "STR", extra: (() => { const st = combat.strikeFor(unit, strike.pick.strike); return st ? strikeEffects(st).damage : 1; })() });
     const t = combat.previewTiming(unitId, "punch", null, { strike: strike.pick.strike, called: called.called });
     const top = node.querySelector("[data-prompt-timing]");
     if (top) top.innerHTML = swRowHTML(t, [called.called ? "Called Shot" : "", strike.pick.strike?.name || "Punch"].filter(Boolean).join(" · "));
@@ -80,9 +81,9 @@ export function openAttackPrompt(unitId) {
     timingHTML: swRowHTML(timing, "Punch"),
     target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
-      ["To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Melee ${c.skills.Melee} + Punch +${ACTIONS.punch.toHitAdvantage}${high ? ` + High ground +${high}` : ""}${core}`],
-      ["vs Dodge", `REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills.Dodge}`],
-      ["Damage", `STR ${diceText(rollingDice(c, "STR"))} × ${fmt(strMult, 1)}${gmModText(c, { kind: "punch" })}`],
+      ["To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(rollingDice(c, "DEX"))} + Melee ${c.skills.Melee} + Punch +${ACTIONS.punch.toHitAdvantage}${high ? ` + High ground +${high}` : ""}${core}`],
+      ["vs Dodge", `REA ${diceText(rollingDice(T, "REA"))}${keep2(rollingDice(T, "REA"))} + Dodge ${T.skills.Dodge}`],
+      ["Damage", `STR ${diceText(attributeDice(c, "STR"))} × ${fmt(strMult, 1)}${gmModText(c, { kind: "punch" })}`],
       ["Timing", `Prep ${fmt(timing.preparation.seconds, 2)}s · Exec ${fmt(timing.execution.seconds, 2)}s · Rec ${fmt(timing.recovery.seconds, 2)}s`],
     ],
     note: `The punch lands ${fmt(timing.preparation.seconds + timing.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion). The target's phase may change by then.`,
@@ -229,8 +230,8 @@ export function openTacklePrompt(unitId) {
     timingHTML: swRowHTML(timing, "Tackle"),
     target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
-      ["Tackle", `STR ${diceText(rollingDice(c, "STR"))}${keep2(attributeDice(c, "STR"))} + Brawn ${c.skills.Brawn || 0}`],
-      ["vs", `DEX ${diceText(rollingDice(T, "DEX"))}${keep2(attributeDice(T, "DEX"))} + Composure ${T.skills.Composure || 0}`],
+      ["Tackle", `STR ${diceText(rollingDice(c, "STR"))}${keep2(rollingDice(c, "STR"))} + Brawn ${c.skills.Brawn || 0}`],
+      ["vs", `DEX ${diceText(rollingDice(T, "DEX"))}${keep2(rollingDice(T, "DEX"))} + Composure ${T.skills.Composure || 0}`],
       ["Win", "You both go prone, and both actions are interrupted"],
       ["Critical", "Only they go prone (and are interrupted)"],
       ["Critical fail", "You go prone"],
@@ -267,16 +268,16 @@ export function openWrestlePrompt(unitId, kind) {
   const grip = Math.max(lv(T, "Composure"), lv(T, "Break Free")) + DISARM_RULES.defenseBonus;
   const ease = g ? (g.weapon.disarmEase || 0) - (g.weapon.disarmResist || 0) : 0;
   const lines = kind === "detain" ? [
-    ["1. Grab", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Brawn ${lv(c, "Brawn")}`],
-    ["vs", `DEX ${diceText(rollingDice(T, "DEX"))}${keep2(attributeDice(T, "DEX"))} + Dodge ${lv(T, "Dodge")}`],
-    ["2. Hold", `STR ${diceText(rollingDice(c, "STR"))}${keep2(attributeDice(c, "STR"))} + Brawn ${lv(c, "Brawn")}`],
-    ["vs", `STR ${diceText(rollingDice(T, "STR"))}${keep2(attributeDice(T, "STR"))} + Break Free ${lv(T, "Break Free")}`],
+    ["1. Grab", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(rollingDice(c, "DEX"))} + Brawn ${lv(c, "Brawn")}`],
+    ["vs", `DEX ${diceText(rollingDice(T, "DEX"))}${keep2(rollingDice(T, "DEX"))} + Dodge ${lv(T, "Dodge")}`],
+    ["2. Hold", `STR ${diceText(rollingDice(c, "STR"))}${keep2(rollingDice(c, "STR"))} + Brawn ${lv(c, "Brawn")}`],
+    ["vs", `STR ${diceText(rollingDice(T, "STR"))}${keep2(rollingDice(T, "STR"))} + Break Free ${lv(T, "Break Free")}`],
     ["Win both", "They're held: their action is interrupted and they can only try to Break Free (rolled each time their Decision meter fills)"],
     ["While holding", "You can only Keep Holding or Release (any time)"],
     ["Other attackers", `Hit you both: no Dodge, ${DETAIN_RULES.holderShare * 100}% to you, ${DETAIN_RULES.heldShare * 100}% to them`],
   ] : [
-    ["Disarm", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Disarm ${lv(c, "Disarm")}${ease ? ` ${ease > 0 ? "+" : ""}${ease} (${escapeHtml(g.weapon.name)})` : ""}`],
-    ["vs", `REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${lv(T, "Dodge")} + ${grip} (the higher of Composure or Break Free, +${DISARM_RULES.defenseBonus})`],
+    ["Disarm", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(rollingDice(c, "DEX"))} + Disarm ${lv(c, "Disarm")}${ease ? ` ${ease > 0 ? "+" : ""}${ease} (${escapeHtml(g.weapon.name)})` : ""}`],
+    ["vs", `REA ${diceText(rollingDice(T, "REA"))}${keep2(rollingDice(T, "REA"))} + Dodge ${lv(T, "Dodge")} + ${grip} (the higher of Composure or Break Free, +${DISARM_RULES.defenseBonus})`],
     ["Critical", `You take their ${escapeHtml(g?.weapon.name || "weapon")} into your hands (double their total)`],
     ["Anything less", "They keep it"],
   ];
@@ -326,7 +327,7 @@ export function openMinigunPrompt(unitId) {
     timingHTML: swRowHTML(timing, "Minigun"),
     target: "Tick 1 to 3 targets that fit inside one 60° cone (the Mech turns to aim).",
     lines: [
-      ["To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Ordnance ${c.skills.Ordnance || 0} · 3 targets +1 · 2 targets +3 · 1 target +5 · no Aim`],
+      ["To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(rollingDice(c, "DEX"))} + Ordnance ${c.skills.Ordnance || 0} · 3 targets +1 · 2 targets +3 · 1 target +5 · no Aim`],
       ["Bursts", "Three 0.5 s bursts, each its own To-Hit vs Dodge (3 targets: one each · 2: 1st, 2nd, 1st · 1: all three)"],
       ["Damage", "Each burst that hits: 5 separate 1d6 × PER hits (each meets armor on its own)"],
       ["Ammo", `${option.mag}/${w.magazine} · 10 a burst · reloads itself 60 s after it runs dry`],
@@ -379,7 +380,7 @@ export function openLaserPrompt(unitId, dashHex) {
     timingHTML: swRowHTML(timing, dashHex ? "Laser Sword · Dash" : "Laser Sword"),
     target: reach.length ? `Reach: 2 hexes${dashHex ? ` from where you land (hex ${dashHex.col + 1},${dashHex.row + 1})` : ""}.` : dashHex ? "No one within 2 hexes of that landing spot. Pick another." : "No one within 2 hexes. Dash to reach farther.",
     lines: [
-      ["To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Ordnance ${c.skills.Ordnance || 0} + ${w.toHit}${dashHex ? ` + Dash ${w.dash.toHit}` : ""}`],
+      ["To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(rollingDice(c, "DEX"))} + Ordnance ${c.skills.Ordnance || 0} + ${w.toHit}${dashHex ? ` + Dash ${w.dash.toHit}` : ""}`],
       ["Damage", `${dmg} · skips every △ Shield (□ Shells still block)`],
       ["Dash", dashHex ? `+${w.dash.seconds} s Preparation flying there, +${w.dash.toHit} To-Hit, double damage dice` : `+${w.dash.seconds} s Preparation: fly up to ${w.dash.hexes} hexes, then strike: +${w.dash.toHit} To-Hit and double damage dice`],
     ],
@@ -434,7 +435,7 @@ export function openFirePrompt(unitId) {
       ${gunsHTML}
       <div class="fire-row"><span class="fire-label">Holster</span><span class="fire-draw" data-draw-note></span></div>
       ${aimHTML}
-      <div class="fire-row" data-burst-row hidden><span class="fire-label">3-Round Burst<small>3 rounds · +2 To-Hit · Recovery ×3 · multipliers halved · hits 1-3 times</small></span><div class="fire-seg" data-burst></div></div>
+      <div class="fire-row" data-burst-row hidden><span class="fire-label">3-Round Burst<small>3 rounds · +2 To-Hit · Recovery ×3${ownsBall(c, BALL_3) ? "" : " · multipliers halved"} · hits 1-3 times</small></span><div class="fire-seg" data-burst></div></div>
       <div class="fire-row" data-supp-row hidden><span class="fire-label">Suppressing Fire<small data-supp-note></small></span><div class="fire-seg" data-supp></div></div>
       <div class="fire-row" data-split-row hidden><span class="fire-label">Split Full Auto<small>a 2nd target in the same 60° cone: bursts go 1st, 2nd, 1st</small></span><div class="fire-seg" data-split></div></div>
       <div class="fire-row" data-sweep-row hidden><span class="fire-label">Sweep<small data-sweep-note></small></span><div class="fire-seg" data-sweep></div></div>
@@ -574,8 +575,8 @@ export function openFirePrompt(unitId) {
       : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? (pf.mods.BRACE > 0 ? `Fired prone +${pf.mods.BRACE}` : `Not braced ${pf.mods.BRACE} (fire it prone)`) : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : "", pf.mods.SPREAD ? `Spread +${pf.mods.SPREAD}` : "", pf.mods.CLOSE ? `Too close ${pf.mods.CLOSE}` : "", pf.mods.SAME ? `Same hex ${pf.mods.SAME}` : "", pf.mods.BOTH ? `Both barrels ${pf.mods.BOTH}` : "", pf.mods.FAN ? `Fan ${pf.mods.FAN}` : "", pf.mods.NOON ? `High Noon +${pf.mods.NOON}` : "", pf.mods.TRIPOD ? `Tripod +${pf.mods.TRIPOD}` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
-    sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""}${keep2([...attributeDice(c, "DEX"), ...pf.extraDice])} + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
-      + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""}${keep2([...rollingDice(c, "DEX"), ...pf.extraDice])} + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
+      + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(rollingDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
       + line("Damage", plan.called ? `${diceText(pf.damageDice)} only (Called Shot: no multipliers)` : `${diceText(pf.damageDice)} × ${fmt(damageAttrMult(c, "PER", pf), 1)} PER${gmModText(c, pf)}`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
       + bmLines(c, g, plan, line)
@@ -697,8 +698,8 @@ export function openSlashPrompt(unitId) {
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     const t = plan.timing;
     const strikeBit = plan.profile.strike ? ` · ${plan.profile.strike.name || "Strike"} ${plan.profile.strike.toHit >= 0 ? "+" : ""}${plan.profile.strike.toHit}` : "";
-    sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Melee ${c.skills.Melee || 0} · ${w.name} +${w.toHit}${plan.profile.mods.HIGH ? ` · High ground +${plan.profile.mods.HIGH}` : ""}${strikeBit} = ${plan.profile.modifier >= 0 ? "+" : ""}${plan.profile.modifier}`)
-      + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(rollingDice(c, "DEX"))} + Melee ${c.skills.Melee || 0} · ${w.name} +${w.toHit}${plan.profile.mods.HIGH ? ` · High ground +${plan.profile.mods.HIGH}` : ""}${strikeBit} = ${plan.profile.modifier >= 0 ? "+" : ""}${plan.profile.modifier}`)
+      + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(rollingDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
       + line("Damage", plan.called ? `${diceText(plan.profile.damageDice)} only (Called Shot: no multipliers)` : `${diceText(plan.profile.damageDice)} × ${fmt(damageAttrMult(c, "STR", plan.profile), 1)} STR${gmModText(c, plan.profile)}${plan.profile.strike && plan.profile.strike.damage !== 1 ? ` × ${fmt(plan.profile.strike.damage, 1)} ${plan.profile.strike.name || "strike"}` : ""} · a critical adds ×${w.critExtra}`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
       + `<div class="note">The blade lands ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. Its long Recovery (${fmt(t.recovery.seconds, 2)}s) is when hits on you count ×2.</div>`;
@@ -782,7 +783,7 @@ export function openRocketPrompt(unitId, hex) {
     const caught = plan.inBlast.length
       ? plan.inBlast.map((v) => `${combat.unit(v.id).character.name}${v.id === unitId ? " (you!)" : ""} ${Math.round(v.share * 100)}%`).join(" · ")
       : "no one right now";
-    sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""}${keep2([...attributeDice(c, "DEX"), ...pf.extraDice])} + ${pf.skill} ${c.skills[pf.skill] || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""}${keep2([...rollingDice(c, "DEX"), ...pf.extraDice])} + ${pf.skill} ${c.skills[pf.skill] || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
       + line("Needs", `${pf.targetNumber}+ to land on the hex (no Dodge). Miss: drifts 1 hex (2 if you miss by ${ROCKET_RULES.driftFarMiss}+). ${pf.targetNumber * 2}+: critical ×2`)
       + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * per * (per - 1), 1)} PER, rolled once for the whole blast`)
       + line("Blast now", caught)
@@ -864,7 +865,7 @@ export function openThrowPrompt(unitId, hex, back = false) {
     const lands = t.preparation.seconds + t.execution.seconds + flight;
     const fuseLeft = back ? option.grenades.find((x) => x.recId === pick.recId)?.left ?? 0 : GRENADE_RULES.fuse;
     const caught = plan.inBlast.length ? plan.inBlast.map((v) => `${combat.unit(v.id).character.name}${v.id === unitId ? " (you!)" : ""} ${Math.round(v.share * 100)}%`).join(" · ") : "no one right now";
-    sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Athletics ${c.skills.Athletics || 0}${pf.mods.PRONE ? ` · prone ${pf.mods.PRONE}` : ""}`)
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(rollingDice(c, "DEX"))} + Athletics ${c.skills.Athletics || 0}${pf.mods.PRONE ? ` · prone ${pf.mods.PRONE}` : ""}`)
       + line("Needs", `${pf.targetNumber}+ to land on the hex (6, +1 per 2 hexes: ${plan.distance} away). Miss: it bounces 1 hex (2 if you miss by ${GRENADE_RULES.driftFarMiss}+).`)
       + line("Range", `${plan.range} hex${plan.range === 1 ? "" : "es"}${back ? " (half, throwing it back)" : ""} · it arcs over people`)
       + (g.damageDice.length ? line("Damage", `${diceText(g.damageDice)} × ${fmt(1 + 0.1 * str * (str - 1), 1)} STR, rolled once for the whole blast`) : "")

@@ -24,6 +24,35 @@ export const FLAT = new Set(["magic-8-ball"]);
 export const ballOrder = (kind) => (FLAT.has(kind) ? 5 : 0);
 
 export const RARE = {
+  // The pool balls 2 to 16 and the Cue (Jason, 2026-12-24): painted plain (ui/ballskins.js); what flies off hints at the power.
+  // Scanner rings close in, lose it, and break up.
+  "pool-cue": { skin: 26, plain: true, off: (p, t) => { for (const s of [0, 0.5]) { const k = fr(t * 0.45 + s), C = [0.35, 1, 0.6]; if (k < 0.7) p(RING, 0, 0, 1.05, 3.4 - 2 * (k / 0.7), C, 0.75 * Math.min(1, k * 5)); else { const q = (k - 0.7) / 0.3; for (let i = 0; i < 14; i += 1) { const a = i * TAU / 14 + s; p(BIT, Math.cos(a) * (1.15 + q * 0.5 * rnd(i)), Math.sin(a) * (1.15 + q * 0.5 * rnd(i + 9)) - q * 0.3, 1.05, 0.11, C, 1 - q); } } } p(HALO, 0, 0, -1.05, 2.3, WHITE, 0.5); } },
+  // Two knocks, one right after the other.
+  "pool-2": { skin: 27, plain: true, size: (t) => { const k = fr(t / 1.7) * 1.7, h = (at) => Math.exp(-(((k - at) / 0.06) ** 2)); return 1 + 0.09 * (h(0.15) + h(0.45)); }, off: (p, t) => { const k = fr(t / 1.7) * 1.7, C = [0.35, 0.6, 1]; for (const at of [0.15, 0.45]) { const q = (k - at) / 0.6; if (q > 0 && q < 1) { p(RING, 0, 0, 1.05, 1.1 + q * 2.3, C, 1 - q); for (let i = 0; i < 7; i += 1) { const a = i * TAU / 7 + at * 9; p(DOT, Math.cos(a) * (1 + q * 1.1), Math.sin(a) * (1 + q * 1.1), 1.05, 0.22, WHITE, 1 - q); } } } p(HALO, 0, 0, -1.05, 2.5, C, 0.7); } },
+  // Three shots in a row, all at full strength.
+  "pool-3": { skin: 28, plain: true, off: (p, t) => { const k = fr(t / 1.9) * 1.9; p(HALO, 0, 0, -1.05, 2.4, EMBER, 0.6); [[-0.95, 0.55], [0, 1.15], [0.95, 0.55]].forEach(([x, y], i) => { const q = (k - 0.15 - i * 0.16) / 0.3; if (q > 0 && q < 1) { p(STAR, x, y, 1.1, 2 * (1 - q * 0.6), GOLD, 1 - q); for (let j = 0; j < 4; j += 1) p(DOT, x * (1 + q * (0.5 + j * 0.3)), y * (1 + q * (0.5 + j * 0.3)), 1.1, 0.18, EMBER, 1 - q); } }); } },
+  // A camera's corner marks, framing it.
+  "pool-4": { skin: 29, plain: true, off: (p, t) => { const d = 1.28 + 0.07 * Math.sin(t * 2.2); p(HALO, 0, 0, -1.05, 2.6, VIOLET, 0.8); for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let i = 0; i < 4; i += 1) { p(BIT, sx * (d - i * 0.1), sy * d, 1.05, 0.11, WHITE, 0.95); p(BIT, sx * d, sy * (d - i * 0.1), 1.05, 0.11, WHITE, 0.95); } if (fr(t * 0.8) < 0.55) p(DOT, d - 0.25, d - 0.25, 1.1, 0.36, VIOLET, 1); } },
+  // Five sparks circle, and one more drops in.
+  "pool-5": { skin: 30, plain: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, EMBER, 0.7); orbit(p, t, [1, 0.72, 0.25], 5, 1.4, 1.7, 0.45, 0.36); const k = fr(t * 0.55); p(STAR, 0, 2.1 - 1.1 * k * k, 1.1, 0.5 + 1.2 * k, WHITE, k < 0.9 ? k : (1 - k) * 10); } },
+  // Seven lights go out one by one, then all come back at once.
+  "pool-7": { skin: 31, plain: true, off: (p, t) => { const k = fr(t / 4.2) * 9, C = [1, 0.35, 0.42]; p(HALO, 0, 0, -1.05, 2.5, C, 0.55); for (let i = 0; i < 7; i += 1) { const a = Math.PI / 2 - i * TAU / 7; p(DOT, Math.cos(a) * 1.35, Math.sin(a) * 1.35, 1.05, 0.42, i >= Math.floor(k) || k > 7.6 ? [1, 0.8, 0.7] : C, i >= Math.floor(k) || k > 7.6 ? 1 : 0.18); } if (k > 7.6) { const q = (k - 7.6) / 1.4; p(RING, 0, 0, 1.05, 3.6 - 2.4 * q, WHITE, 1 - q); } } },
+  // One gets knocked away, then the next, then the next.
+  "pool-9": { skin: 32, plain: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, GOLD, 0.7); for (let i = 0; i < 3; i += 1) { const u = t / 1.5 + i / 3, k = fr(u), n = Math.floor(u) * 3 + i, a = rnd(n) * TAU, d = 0.9 + k * 1.5; for (let j = 0; j < 6; j += 1) p(DOT, Math.cos(a) * (d - j * 0.11 * k), Math.sin(a) * (d - j * 0.11 * k), 1.05, 0.4 * (1 - j / 7), j ? GOLD : WHITE, (1 - k) * (1 - j / 7)); if (k < 0.2) p(STAR, Math.cos(a), Math.sin(a), 1.1, 1.5, WHITE, 1 - k * 5); } } },
+  // A light running an endless figure eight around it.
+  "pool-10": { skin: 33, plain: true, off: (p, t) => { const C = [0.4, 0.68, 1]; p(HALO, 0, 0, -1.05, 2.4, C, 0.7); for (let i = 0; i < 26; i += 1) { const a = t * 2.4 - i * 0.075; p(DOT, Math.sin(a) * 1.75, Math.sin(a) * Math.cos(a) * 1.5, Math.cos(a) > 0 ? 1.1 : -1.1, 0.4 * (1 - i / 28), i < 3 ? WHITE : C, 1 - i / 26); } } },
+  // An amplifier's level bars, eleven of them, and the last one is over the top.
+  "pool-11": { skin: 34, plain: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, [1, 0.45, 0.2], 0.6); for (let i = 0; i < 11; i += 1) { const a = Math.PI * (1 - (i + 0.5) / 11), n = 1 + Math.floor((0.5 + 0.5 * Math.sin(t * 5 + i * 1.3) * Math.sin(t * 2.1 + i)) * 3.2) + (i === 10 ? 2 : 0); for (let j = 0; j < n; j += 1) p(BIT, Math.cos(a) * (1.18 + j * 0.15), Math.sin(a) * (1.18 + j * 0.15), 1.05, 0.12, j < 2 ? GREEN : j < 4 ? GOLD : EMBER, 1); } } },
+  // A clock's twelve marks, the hand stepping round.
+  "pool-12": { skin: 35, plain: true, off: (p, t) => { const n = Math.floor(t * 1.4) % 12, k = fr(t * 1.4); p(HALO, 0, 0, -1.05, 2.4, VIOLET, 0.65); for (let i = 0; i < 12; i += 1) { const a = Math.PI / 2 - i * TAU / 12, on = i === n; p(DOT, Math.cos(a) * 1.35, Math.sin(a) * 1.35, 1.05, on ? 0.62 - 0.2 * k : i % 3 ? 0.2 : 0.32, on ? WHITE : [0.8, 0.62, 1], 1); } } },
+  // A roll breaks apart and falls: thirteen shards.
+  "pool-13": { skin: 38, plain: true, off: (p, t) => { const C = [1, 0.5, 0.15], k = fr(t / 2.4), q = Math.max(0, (k - 0.25) / 0.75); p(HALO, 0, 0, -1.05, 2.4, C, 0.6); for (let i = 0; i < 13; i += 1) { const a = Math.PI / 2 - i * TAU / 13; p(BIT, Math.cos(a) * (1.3 + q * 0.35 * rnd(i)), Math.sin(a) * 1.3 - q * q * (1 + rnd(i + 5)) * 1.1, 1.05, 0.16, q ? [0.75, 0.3, 0.2] : C, q ? 1 - q : Math.min(1, k * 6)); } } },
+  // Fourteen sparks climb and burst at the top.
+  "pool-14": { skin: 39, plain: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.5, GREEN, 0.7); for (let i = 0; i < 14; i += 1) { const u = t * 0.5 + i / 14, k = fr(u), x = (rnd(i * 3 + Math.floor(u)) - 0.5) * 2.6; if (k < 0.8) p(DOT, x, -1.4 + k * 3.6, 1.05, 0.26, GREEN, Math.min(1, k * 5)); else p(STAR, x, 1.48, 1.1, 1.1 * Math.sin((k - 0.8) / 0.2 * Math.PI), WHITE, 1); } } },
+  // Flashbulbs.
+  "pool-15": { skin: 36, plain: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.8, GOLD, 0.8); for (let i = 0; i < 5; i += 1) { const u = t * 0.9 + i / 5, k = fr(u), n = Math.floor(u) * 13 + i * 7, an = rnd(n) * TAU, d = 1.15 + rnd(n + 1) * 0.35; p(STAR, Math.cos(an) * d, Math.sin(an) * d, 1.1, 1.7 * Math.sin(Math.PI * Math.min(1, k * 2.2)), WHITE, 1); } rise(p, t, GOLD, 6, 0.6, 2.3, 0.2); } },
+  // All eight Attribute colors.
+  "pool-16": { skin: 37, plain: true, off: (p, t) => { const A = ["#ff6673", "#45d7ff", "#6de293", "#e09aff", "#6f8cff", "#ffd24a", "#ff8fd0", "#ffa04d"].map(hex); p(HALO, 0, 0, -1.05, 2.7, A[Math.floor(t * 1.2) % 8], 0.7); orbit(p, t, (i) => A[i], 8, 1.45, 1.5, 0.95, 0.42); } },
   // The Existential 6 Ball: plain green, cold, and only half real. Every 6 seconds it's gone for a moment.
   "existential-6-ball": { skin: 25, size: (t) => { const k = fr(t / 6); return k > 0.9 && k < 0.955 ? 0.001 : 1; },
     off: (p, t) => { const k = fr(t / 6), away = k > 0.9 && k < 0.955, C = [0.55, 1, 0.82], a = t * 0.9, d = 0.16 + 0.12 * Math.sin(t * 0.7);
@@ -133,7 +162,7 @@ const time = { value: 0 };
 export function ballMaterial(kind, own, map) {
   if (FLAT.has(kind)) return new THREE.MeshBasicMaterial({ map, transparent: true });
   const rare = RARE[kind], m = new THREE.MeshPhysicalMaterial({ map: rare?.clear ? null : map, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
-  if (!rare) return m;
+  if (!rare || rare.plain) return m;
   if (rare.clear) Object.assign(m, { transparent: true, depthWrite: false, roughness: 0.02 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uT: time, uLook: { value: rare.skin }, uOwn: { value: new THREE.Vector3(...hex(own)) } });

@@ -16,7 +16,8 @@ import { bmArtURL } from "../ui/blackmarket.js";
 import { escapeHtml } from "../ui/history.js";
 import { REROLL_COST } from "../ui/rollconfirm.js";
 import { MAGIC_8, eightActive, revCost } from "../engine/magic8.js";
-import { eightCardHTML } from "../ui/magic8card.js";
+import { BALL_15, poolActive } from "../engine/poolballs.js";
+import { eightCardHTML, fameCardHTML } from "../ui/magic8card.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
 import { armorSeconds } from "./equipment.js";
 import { calc, feeds, percent, viewerInt, viewerTier } from "./vitals.js";
@@ -103,7 +104,7 @@ export function actionsHTML(c) {
   const impact = punch.preparation.seconds + punch.execution.seconds;
   const str = attributeRating(c, "STR");
   const dexDice = diceText(rollingDice(c, "DEX"));
-  const strDice = diceText(rollingDice(c, "STR"));
+  const strDice = diceText(attributeDice(c, "STR"));
   const melee = c.skills.Melee ?? 0;
   const mult = 1 + 0.1 * str * (str - 1);
   const adv = ACTIONS.punch.toHitAdvantage;
@@ -258,7 +259,8 @@ export function abilitiesHTML(c) {
   const watchOf = (a) => watchHTML(abilityWatch(c, a.id || a.name, combat.session ?? null), times);
   const unlearned = tier >= 14 ? lottery(c).length : null;
   // The Magic 8 Ball's awards, on everyone's tab while they last.
-  const awards = eightActive(c).map((a) => `<div class="eight-now"><b>Magic 8 Ball</b><small>${escapeHtml(a.text)}</small></div>`).join("");
+  const awards = eightActive(c).map((a) => `<div class="eight-now"><b>Magic 8 Ball</b><small>${escapeHtml(a.text)}</small></div>`).join("")
+    + poolActive(c).map((a) => `<div class="eight-now"><b>${escapeHtml(a.name)}</b><small>${escapeHtml(a.text)}</small></div>`).join("");
   if (!list.length && !waiting && tier < 10) return awards ? `<div class="vital">${awards}</div>` : "";
   const card = (a) => {
     const info = abilityInfo(a.id || a.name);
@@ -266,6 +268,7 @@ export function abilitiesHTML(c) {
     // Jidōhanbaiki: the card is a button that opens the machine.
     const machine = info.kind === "jidohanbaiki";
     if (info.kind === MAGIC_8) return eightCardHTML(c, info, a.milestone); // tap to shake
+    if (info.kind === BALL_15) return fameCardHTML(c, info, a.milestone); // tap to start
     return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
   // 10 or more (Jason, 2026-12-01): dropdown sections. Inside each, names
@@ -277,7 +280,7 @@ export function abilitiesHTML(c) {
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
     const key = `ab:${a.id || a.name}`;
     const machine = info.kind === "jidohanbaiki";
-    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}${info.kind === MAGIC_8 ? `<button type="button" class="chip-btn" data-eight ${c.eightUsed ? "disabled" : ""}>${c.eightUsed ? "Used this session" : "Shake it"}</button>` : ""}</details>`;
+    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}${info.kind === MAGIC_8 ? `<button type="button" class="chip-btn" data-eight ${c.eightUsed ? "disabled" : ""}>${c.eightUsed ? "Used this session" : "Shake it"}</button>` : ""}${info.kind === BALL_15 ? `<button type="button" class="chip-btn" data-fame ${c.fameUsed ? "disabled" : ""}>${c.fameUsed ? "Used this session" : "Start"}</button>` : ""}</details>`;
   };
   const rank = (a) => { const i = ATTRIBUTES.indexOf(abilityInfo(a.id || a.name).attr); return i < 0 ? ATTRIBUTES.length : i; };
   const name = (a) => abilityInfo(a.id || a.name).name || a.name || "";

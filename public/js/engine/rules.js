@@ -293,7 +293,7 @@ export function rangePenalty(distance, range) {
 // The PER dice that aiming adds to the To-Hit pool: one per Aim, largest first.
 export function aimDice(character, aims) {
   const n = Math.min(GUN_RULES.maxAimDice, Math.max(0, Math.floor(aims) || 0));
-  return rollingDice(character, "PER").sort((a, b) => b - a).slice(0, n);
+  return [...attributeDice(character, "PER")].sort((a, b) => b - a).slice(0, n);
 }
 
 // One die size up: d4→d6→d8→d10→d12→d20 (a d20 stays a d20).
@@ -304,7 +304,7 @@ export function dieUp(sides) {
 // The dice an Attribute actually rolls: its own. (Until 2026-12-22 Mastery! made each one a size bigger; now it lets
 // a player buy d12s with XP, engine/advancement.js.)
 export function rollingDice(character, attr) {
-  return [...attributeDice(character, attr)];
+  return [...attributeDice(character, attr), ...(owns(character, "pool-5") ? [12] : [])]; // the 5 Ball: +1d12 (never on damage: those use attributeDice)
 }
 
 // A gun's own draw and reload times (Quickdraw, faster reloads).
@@ -404,7 +404,14 @@ export function travelSeconds(character, distanceHexes) {
 
 // side = { total, isPC, attributeRating, skillLevel, dice (results used), cha }
 // coinFlip() returns true when the attacker wins the flip.
+// fame (either side): 15 Minutes of Fame, the 15 Ball: their success is a critical one.
 export function resolveOpposed(attacker, defender, coinFlip = () => Math.random() < 0.5) {
+  const out = opposedResult(attacker, defender, coinFlip);
+  if (out.winner === "attacker" && attacker.fame) out.critical = true;
+  if (out.winner === "defender" && defender.fame) out.criticalFailure = true;
+  return out;
+}
+function opposedResult(attacker, defender, coinFlip) {
   const a = attacker.total;
   const d = defender.total;
   if (a !== d) {

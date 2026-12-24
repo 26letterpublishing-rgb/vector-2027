@@ -44,6 +44,7 @@ import { defaultDifficulty } from "./engine/story.js";
 import { clockMs, formatPlayTime, cleanStartDate, formatGameDate, gameDate } from "./engine/playclock.js";
 import { TRUE_VALUES_AT, NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_FROM, CLEAR_AT, SESSION_RISE, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
 import { clearDrafts } from "./ui/drafts.js";
+import { CUE, ownsBall } from "./engine/poolballs.js";
 import { doubleTap } from "./ui/doubletap.js";
 
 const creditChangeText = (d) => (d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "no change");
@@ -304,7 +305,7 @@ function networkHTML(ui) {
   const rows = party.map(({ pid, c }) => {
     const n = c.network;
     const look = scoreLook(n.vectorScore);
-    const num = (key, value, cls = "") => `<td><input type="number" class="${cls}" min="${key === "vectorScore" ? SCORE_MIN : 0}" max="${key === "vectorScore" ? SCORE_MAX : 10}" value="${value}" data-net="${pid}" data-key="${key}" aria-label="${escapeHtml(c.name)} ${key}"></td>`;
+    const num = (key, value, cls = "") => `<td><input type="number" ${ownsBall(c, CUE) && key !== "vectorScore" ? 'disabled title="Locked at 0 by their Cue Ball" ' : ""}class="${cls}" min="${key === "vectorScore" ? SCORE_MIN : 0}" max="${key === "vectorScore" ? SCORE_MAX : 10}" value="${value}" data-net="${pid}" data-key="${key}" aria-label="${escapeHtml(c.name)} ${key}"></td>`;
     return `<tr><td><div class="who">${spriteHTML(c.sprite, 28)}<b>${escapeHtml(c.name)}</b></div></td>
       ${NETWORK_STATS.map((s) => num(s.key, n.ratings[s.key])).join("")}
       ${num("elimination", n.elimination)}

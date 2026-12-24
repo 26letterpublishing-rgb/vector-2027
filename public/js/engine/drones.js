@@ -12,6 +12,8 @@
 //
 // Combat.prototype gets `droneMethods` (combat.js, at the bottom); combat.js calls them from
 // small hooks marked "Drone Shepherd (engine/drones.js)".
+import { fameOn } from "./poolballs.js";
+import { autoLuck } from "./poolfight.js";
 import { withEightAmp } from "./magic8.js"; // the Magic 8 Ball's ×2 Amp
 import { attributeRating, skillLevel, corePenalty, rollingDice, resolveOpposed, computeDamage, phaseSeconds, travelSeconds, gunTiming } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
@@ -317,14 +319,14 @@ export const droneMethods = {
     let defText;
     if (this.inMech(T)) {
       const need = this.mechDefense(T);
-      outcome = { winner: atk.total >= need ? "attacker" : "defender", critical: atk.total >= need * 2, criticalFailure: atk.total * 2 <= need };
+      outcome = { winner: atk.total >= need ? "attacker" : "defender", critical: this.critAt(owner.character, atk.total, need), criticalFailure: atk.total * 2 <= need };
       defText = `Mech ${need}`;
     } else {
       const fake = { type: "resolution", attackerId: owner.id, targetId: T.id, targetPhase: phase, profile: { kind: "gun" }, defense: {} };
-      const def = autoCheck(this.rng, T.character, "REA", "Dodge", { modifier: this.dodgeModifier(fake), discardHighest: this.dropsHighDie(T, phase) });
+      const def = autoCheck(this.rng, T.character, "REA", "Dodge", { modifier: this.dodgeModifier(fake), discardHighest: this.dropsHighDie(T, phase), luck: autoLuck(this, T) });
       outcome = resolveOpposed(
-        { total: atk.total, isPC: owner.character.team === "pc", attributeRating: 0, skillLevel: 0, dice: atk.remaining, cha: 0 },
-        { total: def.total, isPC: T.character.team === "pc", attributeRating: attributeRating(T.character, "REA"), skillLevel: skillLevel(T.character, "Dodge"), dice: def.remaining, cha: attributeRating(T.character, "CHA") },
+        { total: atk.total, isPC: owner.character.team === "pc", attributeRating: 0, skillLevel: 0, dice: atk.remaining, cha: 0, fame: fameOn(owner.character) },
+        { total: def.total, isPC: T.character.team === "pc", attributeRating: attributeRating(T.character, "REA"), skillLevel: skillLevel(T.character, "Dodge"), dice: def.remaining, cha: attributeRating(T.character, "CHA"), fame: fameOn(T.character) },
         () => this.rng() < 0.5,
       );
       defText = `Dodge ${def.total}`;
@@ -405,8 +407,8 @@ export const droneMethods = {
     const roll = (dice) => dice.map((s) => 1 + Math.floor(this.rng() * s));
     const def = checkTotal({ results: roll(DRONE_RULES.checkDice), modifier: DRONE_RULES.checkBonus });
     const outcome = resolveOpposed(
-      { total: check.total, isPC: A.team === "pc", attributeRating: attributeRating(A, pf.toHitAttr), skillLevel: skillLevel(A, pf.skill), dice: check.remaining || [], cha: attributeRating(A, "CHA") },
-      { total: def.total, isPC: owner.character.team === "pc", attributeRating: 0, skillLevel: 0, dice: def.remaining, cha: 0 },
+      { total: check.total, isPC: A.team === "pc", attributeRating: attributeRating(A, pf.toHitAttr), skillLevel: skillLevel(A, pf.skill), dice: check.remaining || [], cha: attributeRating(A, "CHA"), fame: fameOn(A) },
+      { total: def.total, isPC: owner.character.team === "pc", attributeRating: 0, skillLevel: 0, dice: def.remaining, cha: 0, fame: fameOn(owner.character) },
       () => this.rng() < 0.5,
     );
     p.defense = { exertion: 0, results: def.remaining, check: def, fixed: true };

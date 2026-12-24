@@ -18,6 +18,7 @@ import { attributeRating, rollingDice, corePenalty } from "./rules.js";
 import { checkTotal } from "./dice.js";
 import { hexDistance, sameHex } from "./hexgrid.js";
 import { quickOpposed } from "./huntercombat.js";
+import { autoLuck } from "./poolfight.js";
 
 export const FT_RULES = { signalJamSeconds: 15, staticPerNull: 3, touchReach: 1, takeoverRange: 10, takeoverSeconds: 10 };
 
@@ -41,7 +42,7 @@ export function rollOverwrite(combat, unit) {
   const sides = rollingDice(c, "NUL"), run = newDiceRun(sides, sides.map(() => "NUL"));
   for (let guard = 0; run.pending && guard < 40; guard += 1) addThrow(run, c, run.pending.sides.map((s) => 1 + Math.floor(combat.rng() * s)));
   const results = run.values;
-  const r = checkTotal({ results, corePenalty: corePenalty(c), modifier: checkBonus(c, results, { inFight: true, sevens: run.sevens }) });
+  const r = autoLuck(combat, unit)(checkTotal({ results, corePenalty: corePenalty(c), modifier: checkBonus(c, results, { inFight: true, sevens: run.sevens }) }));
   unit.overwriteAmp = Math.round((1 + OVERWRITE_PER_POINT * r.total) * 100) / 100;
   return { total: r.total, results, amp: unit.overwriteAmp };
 }

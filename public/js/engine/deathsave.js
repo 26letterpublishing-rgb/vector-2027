@@ -19,6 +19,8 @@
 
 import { rollingDice, skillLevel, gunTiming, corePenalty } from "./rules.js";
 import { checkTotal, checkVerdict } from "./dice.js";
+import { fameOn, luckyTotal } from "./poolballs.js";
+import { noteTPK, tellLuck, withLuck } from "./poolfight.js";
 import { sameHex } from "./hexgrid.js";
 import { ownsAbility, replayRun, checkBonus } from "./abilities.js";
 
@@ -43,7 +45,8 @@ export function deathSaveWait(c) {
 export const deathSaveDice = (c) => rollingDice(c, "WIL");
 // modifier: Stims (Overclock); Jason, 2026-12-23.
 export function deathSaveTotal(c, results, sevens = undefined, modifier = 0) {
-  return checkTotal({ results, skill: skillLevel(c, "Resist Death") * DEATH_SAVE.skillTimes, modifier: modifier + checkBonus(c, results, { inFight: true, sevens }) }).total;
+  const { total } = checkTotal({ results, skill: skillLevel(c, "Resist Death") * DEATH_SAVE.skillTimes, modifier: modifier + checkBonus(c, results, { inFight: true, sevens }) });
+  return luckyTotal(c, total, `death|${c.id}|${c.deathSaves || 0}|${results.join()}|${total}`); // the 14 Ball
 }
 
 // The dice as thrown: one throw [5, 3], or several when dice exploded [[6, 3], [4]]. Die Fusion and Dice Explosions! of
@@ -55,6 +58,7 @@ export const deathSaveMethods = {
   askDeathChoice(unit) {
     const c = unit.character;
     if (c.team !== "pc" || c.deceased || this.state.status !== "running") return;
+    if (noteTPK(this)) return; // the 7 Ball: the fight is about to start over
     const list = (this.state.deathChoices ||= []);
     if (!list.includes(unit.id)) list.push(unit.id);
     this.emit({ type: "death-choice", unitId: unit.id });
@@ -145,8 +149,8 @@ export const deathSaveMethods = {
     const run = replay(unit.character, "INT", spec.sides, results);
     if (!run) return { ok: false, error: "Those dice don't match the roll." };
     const target = this.unit(spec.targetId);
-    const { total } = checkTotal({ results: run.values, skill: spec.medical, modifier: spec.modifier + checkBonus(unit.character, run.values, { inFight: true, sevens: run.sevens }), corePenalty: spec.corePenalty });
-    const v = checkVerdict(total, spec.difficulty);
+    const { total } = tellLuck(this, unit, withLuck(this, unit, checkTotal({ results: run.values, skill: spec.medical, modifier: spec.modifier + checkBonus(unit.character, run.values, { inFight: true, sevens: run.sevens }), corePenalty: spec.corePenalty }), "aid"));
+    const v = checkVerdict(total, spec.difficulty, fameOn(unit.character));
     this.snowball(unit, v.critical === "success");
     const change = v.critical === "success" ? FIRST_AID.critical : v.critical === "fail" ? FIRST_AID.criticalFail : v.success ? FIRST_AID.success : 0;
     target.deathSave.aid = (target.deathSave.aid || 0) + change;
@@ -175,7 +179,7 @@ export const deathSaveMethods = {
     c.deathSaves = rolled(c) + 1;
     unit.deathSave = null;
     const ok = total >= spec.difficulty;
-    this.snowball(unit, checkVerdict(total, spec.difficulty).critical === "success"); // Luck Snowball counts it (Jason, 2026-12-23)
+    this.snowball(unit, checkVerdict(total, spec.difficulty, fameOn(c)).critical === "success"); // Luck Snowball counts it (Jason, 2026-12-23)
     this.log(`${c.name}'s death save: WIL ${run.values.join("+")}${run.values.length >= 3 ? " (best two)" : ""}${run.fused.length ? ", Die Fusion" : ""}${run.throws.length > 1 ? ", Dice Explosion" : ""} + Resist Death ${spec.resistDeath} × 2${spec.modifier ? ` ${spec.modifier > 0 ? "+" : "−"} Stims ${Math.abs(spec.modifier)}` : ""} = ${total} vs ${spec.difficulty}: ${ok ? "they hang on. Still down, but alive." : "it fails."}`, { kind: ok ? "action" : "defeat", unitId });
     this.emit({ type: "death-save", unitId, total, difficulty: spec.difficulty, ok, throws: run.throws.map((t) => ({ sides: [...t.sides], values: [...t.results] })) }); // the dice: the stream overlay throws them again
     if (!ok) this.die(unit, "save");

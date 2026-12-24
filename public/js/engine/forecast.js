@@ -8,6 +8,8 @@ import { checkBonus, checkOwners, earlyDecisionPhases, ownsAbility } from "./abi
 import { CONFIG } from "./config.js";
 import { DRONE_RULES } from "./drones.js";
 import { checkVerdict } from "./dice.js";
+import { fameOn, luckSpread, luckyOn } from "./poolballs.js";
+import { luckFor } from "./poolfight.js";
 import { poolSpread } from "./odds.js";
 import { PRACTICE_RULES, isDummy } from "./practice.js";
 import { attributeRating, corePenalty, resolveOpposed, rollingDice, skillLevel } from "./rules.js";
@@ -21,10 +23,10 @@ const offsetOf = (check, dropHighest = false) => check(dropHighest ? [BIG, BIG] 
 const totals = (spread, offset) => [...spread].map(([t, p]) => [t == null ? 0 : Math.max(0, t + offset), p]);
 
 // Against a number: a critical at double it, a critical failure at half of it.
-export function againstNumber(rolls, need) {
+export function againstNumber(rolls, need, fame = false) {
   const out = none();
   for (const [total, p] of rolls) {
-    const v = checkVerdict(total, need);
+    const v = checkVerdict(total, need, fame);
     out[v.success ? "hit" : "miss"] += p;
     if (v.critical === "success") out.crit += p;
     if (v.critical === "fail") out.critFail += p;
@@ -54,7 +56,7 @@ function attackRolls(combat, p, exertion) {
   const sides = [...own, ...extra, ...Array(exertion).fill(CONFIG.exertion.dieSides)];
   const owners = checkOwners({ attribute: pf.toHitAttr, count: own.length, extra: extra.length ? { attribute: pf.extraAttr, count: extra.length } : null, exertion });
   const mine = { ...p, typedTotal: null, attack: { ...p.attack, exertion, negateCore: exertion > 0 && corePenalty(A) > 0 } }; // (any Exertion ignores the Core penalty)
-  return totals(poolSpread(A, sides, owners), offsetOf((r) => combat.attackCheck(A, mine, r)));
+  return luckSpread(totals(poolSpread(A, sides, owners), offsetOf((r) => combat.attackCheck(A, mine, r, 0, true))), luckFor(combat, combat.unit(p.attackerId)));
 }
 
 // p: the pending attack, or one made up for a target that's only being chosen ({ attackerId, targetId, profile, targetPhase }).
@@ -64,32 +66,32 @@ export function attackChances(combat, p, { exertion = 0, need = null, later = nu
   const attacker = combat.unit(p.attackerId), target = combat.unit(p.targetId);
   const pf = combat.profileOf(p);
   const rolls = attackRolls(combat, p, exertion);
-  if (need != null) return againstNumber(rolls, need);
-  const side = (c, attr, skill, total) => ({ total, isPC: c.team === "pc", attributeRating: attributeRating(c, attr), skillLevel: skillLevel(c, skill), dice: [], cha: attributeRating(c, "CHA") });
+  if (need != null) return againstNumber(rolls, need, fameOn(attacker.character));
+  const side = (c, attr, skill, total) => ({ total, isPC: c.team === "pc", attributeRating: attributeRating(c, attr), skillLevel: skillLevel(c, skill), dice: [], cha: attributeRating(c, "CHA"), fame: fameOn(c) });
   const mine = (total) => side(attacker.character, pf.toHitAttr, pf.skill, total);
   // Shoot Drone: its Defense is rolled for it.
   if (p.droneTarget) {
     const isPC = combat.unit(p.droneTarget.ownerId)?.character.team === "pc";
     const dice = DRONE_RULES.checkDice;
-    return opposed(rolls, totals(poolSpread(null, dice, dice.map(() => null)), DRONE_RULES.checkBonus), mine, (total) => ({ total, isPC, attributeRating: 0, skillLevel: 0, dice: [], cha: 0 }));
+    return opposed(rolls, totals(poolSpread(null, dice, dice.map(() => null)), DRONE_RULES.checkBonus), mine, (total) => ({ total, isPC, attributeRating: 0, skillLevel: 0, dice: [], cha: 0, fame: fameOn(combat.unit(p.droneTarget.ownerId)?.character) }));
   }
-  if (isDummy(target)) return againstNumber(rolls, PRACTICE_RULES.dummyDodge);
+  if (isDummy(target)) return againstNumber(rolls, PRACTICE_RULES.dummyDodge, fameOn(attacker.character));
   // No Dodge at all: a surprise shot, or someone caught in a hold (Combat.noDodge).
   const held = !pf.wrestle && !pf.rocket && combat.detainPair(target) && !combat.detainPair(target).includes(attacker);
   if (held || (pf.ambush && (!target.filledOnce || pf.ambushAlways) && !combat.inMech(target))) return { ...none(), hit: 1 };
-  if (combat.inMech(target) && pf.kind !== "tackle") return againstNumber(rolls, combat.mechDefense(target));
+  if (combat.inMech(target) && pf.kind !== "tackle") return againstNumber(rolls, combat.mechDefense(target), fameOn(attacker.character));
 
   const T = target.character, def = combat.defenseOf(p);
   const theirs = { ...p, typedTotal: null, defense: { exertion: 0 } };
   const drop = combat.dropsHighDie(target, p.targetPhase);
-  let offset = offsetOf((r) => combat.defenseCheck(theirs, r), drop);
+  let offset = offsetOf((r) => combat.defenseCheck(theirs, r, 0, true), drop);
   // Guard Up drops as it goes on: what it's worth when this lands, not now.
   if (later) {
     const then = { ...target, phase: later.phase, elapsed: later.elapsed, action: later.phase === "decision" ? null : target.action };
     offset += combat.guardBonus(then) - combat.guardBonus(target) + combat.phaseDodgeFor(then, later.phase) - combat.phaseDodgeFor(target, later.phase);
   }
   const own = rollingDice(T, def.attribute);
-  const dodges = totals(poolSpread(T, own, own.map(() => def.attribute), { dropHighest: drop }), offset);
+  const dodges = luckSpread(totals(poolSpread(T, own, own.map(() => def.attribute), { dropHighest: drop }), offset), luckFor(combat, target));
   return opposed(rolls, dodges, mine, (total) => side(T, def.attribute, def.skill, total));
 }
 
@@ -98,7 +100,7 @@ export function checkChances(character, { attr, dice = rollingDice(character, at
   const own = dice;
   const sides = [...own, ...Array(exertion).fill(CONFIG.exertion.dieSides)];
   const offset = skill + checkBonus(character, [], { inFight, sevens: 0 }) - (exertion > 0 ? Math.min(0, corePenalty(character)) : corePenalty(character));
-  return againstNumber(totals(poolSpread(character, sides, checkOwners({ attribute: attr, count: own.length, exertion })), offset), dc);
+  return againstNumber(luckSpread(totals(poolSpread(character, sides, checkOwners({ attribute: attr, count: own.length, exertion })), offset), { good: luckyOn(character) }), dc, fameOn(character));
 }
 
 // What someone will be doing `seconds` of combat time from now, if nothing interrupts them:

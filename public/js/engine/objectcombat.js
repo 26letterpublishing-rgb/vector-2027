@@ -225,7 +225,7 @@ export const objectMethods = {
     const o = this.mapObject(p.objectTarget);
     const need = pf.targetNumber || OBJECT_TO_HIT;
     const total = check.total;
-    const outcome = { winner: total >= need ? "attacker" : "defender", tieStep: null, critical: total >= need * 2, criticalFailure: total * 2 <= need };
+    const outcome = { winner: total >= need ? "attacker" : "defender", tieStep: null, critical: this.critAt(A, total, need), criticalFailure: total * 2 <= need };
     p.defense = { exertion: 0, results: [], check: { total: need, remaining: [] }, fixed: true };
     p.outcome = outcome;
     const name = o ? OBJECT_TYPES[o.type].name : "object";

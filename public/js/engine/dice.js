@@ -42,13 +42,14 @@ export function keepHighestTwo(results) {
 // A check against a target number (Jason, 2026-12-01): success at the number or more; a critical
 // success at double it or more; a critical failure at half of it or less. With no target number
 // (a self-imposed check) there's no success, failure or critical.
-export function checkVerdict(total, dc) {
+// fame: 15 Minutes of Fame (the 15 Ball), every success is a critical one.
+export function checkVerdict(total, dc, fame = false) {
   if (!dc) return { success: null, critical: null };
-  return { success: total >= dc, critical: total >= dc * 2 ? "success" : total <= dc / 2 ? "fail" : null };
+  return { success: total >= dc, critical: total >= dc * 2 || (fame && total >= dc) ? "success" : total <= dc / 2 ? "fail" : null };
 }
 // secret: the Difficulty isn't told.
-export const verdictText = (total, dc, secret = false) => {
-  const v = checkVerdict(total, dc);
+export const verdictText = (total, dc, secret = false, fame = false) => {
+  const v = checkVerdict(total, dc, fame);
   if (v.success == null) return null;
   const word = v.critical === "success" ? "Critical success" : v.critical === "fail" ? "Critical failure" : v.success ? "Success" : "Failed";
   return secret ? word : `${word} (needed ${dc})`;

@@ -1296,13 +1296,18 @@ export class HexMap {
     const size = R * 0.8;
     const arc = Math.min(R * 2.6, Math.hypot(b.x - a.x, b.y - a.y) * 0.35 + R * 0.6); // how high it goes
     const thrown = grenadeId.startsWith("object:") ? grenadeId.slice(7) : null; // Throw Object: a Chair, Crate or Propane Tank
+    const body = grenadeId.startsWith("body:") ? grenadeId.slice(5) : null; // the 9 Ball: a character (the sheet's first frame)
     const art = catalogItem(grenadeId) ? grenadeId : "frag-grenade";
     const g = el("g", { class: "fx-lob" });
     const img = el("image", { x: (-size / 2).toFixed(1), y: (-size / 2).toFixed(1), width: size.toFixed(1), height: size.toFixed(1), preserveAspectRatio: "xMidYMid meet" });
-    if (thrown) img.setAttribute("href", `assets/objects/${thrown}.svg`);
+    if (body) {
+      const big = R * 1.5, frame = el("svg", { x: (-big / 2).toFixed(1), y: (-big / 2).toFixed(1), width: big.toFixed(1), height: big.toFixed(1), viewBox: "0 0 64 64", overflow: "hidden" });
+      Object.entries({ x: 0, y: 0, width: 256, height: 64, href: `assets/sprites/${body}-256x64.png` }).forEach(([k, v]) => img.setAttribute(k, v));
+      frame.append(img); g.append(frame);
+    } else if (thrown) img.setAttribute("href", `assets/objects/${thrown}.svg`);
     else groundPicture(art, catalogItem(art)?.colors?.[0], img);
     const shadow = el("ellipse", { class: "fx-lob-shadow", rx: (size * 0.32).toFixed(1), ry: (size * 0.12).toFixed(1) });
-    g.append(img);
+    if (!body) g.append(img);
     this.fxLayer.append(shadow, g);
     const start = performance.now();
     const spin = (Math.random() < 0.5 ? -1 : 1) * (540 + Math.random() * 360); // degrees over the flight

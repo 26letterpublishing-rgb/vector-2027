@@ -6,7 +6,7 @@ import { STAGGER_SECONDS, poiseMax, npcPoiseAnswer } from "../engine/abilities.j
 import { diceText, fmt } from "../engine/combat.js";
 import { CONFIG, ROCKET_RULES, TACKLE_RULES } from "../engine/config.js";
 import { hexCenter } from "../engine/hexgrid.js";
-import { attributeDice, coreInfo, corePenalty, rollingDice } from "../engine/rules.js";
+import { coreInfo, corePenalty, rollingDice } from "../engine/rules.js";
 import { autoRollOn, rollWindowHasChoice } from "../ui/autoroll.js";
 import { escapeHtml } from "../ui/history.js";
 import { closePrompt, isPromptOpen, openPrompt, promptKey } from "../ui/rollprompt.js";
@@ -172,7 +172,7 @@ export function openToHitPrompt(p) {
     target: dummy ? `Always dodges ${PRACTICE_RULES.dummyDodge}. No roll.` : `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
       [hold ? hold.name : tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
-      dummy ? ["vs Dummy", `${PRACTICE_RULES.dummyDodge}`] : [`vs ${defName}`, `${def.attribute} ${diceText(rollingDice(target.character, def.attribute))}${keep2(attributeDice(target.character, def.attribute))} + ${def.skill} ${target.character.skills[def.skill] || 0}`],
+      dummy ? ["vs Dummy", `${PRACTICE_RULES.dummyDodge}`] : [`vs ${defName}`, `${def.attribute} ${diceText(rollingDice(target.character, def.attribute))}${keep2(rollingDice(target.character, def.attribute))} + ${def.skill} ${target.character.skills[def.skill] || 0}`],
     ],
     note: hold ? { disarm: "Only a critical (double their roll) takes the weapon.", detain: hold.stage === 1 ? "Beat them to grab hold. Then one more roll to keep it: STR + Brawn." : "Beat them to hold them.", "break-free": "Beat their hold to get loose." }[hold.kind] : tackle ? "Beat them and you both go down (prone). Double them and only they go down. If they double you, you go down." : "Beat their Dodge to hit. Double it for a critical hit.",
     exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,

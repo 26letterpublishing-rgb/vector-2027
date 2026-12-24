@@ -411,7 +411,7 @@ function setUpGmMenu() {
       // (Reverence given during the fight stays theirs after Reset Combat.)
       const vitals = combat.unit(unitId).startVitals;
       if (vitals && rc.reverence !== undefined) { vitals.reverence = Math.max(0, (vitals.reverence || 0) + (rc.reverence || 0) - (c.reverence || 0)); if (rc.reverenceUnlocked && !c.reverenceUnlocked) vitals.reverenceUnlocked = true; }
-      for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder", "eight"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
+      for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder", "eight", "poolParty"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
       // Before the fight starts, or taken out of it: the GM Menu's Heal, Restore and Permanently Kill change the roster, so they come from there.
       if (combat.state.status === "setup" || combat.unit(unitId).left) {
         if (rc.hp) c.hp = { ...rc.hp };
@@ -631,7 +631,7 @@ export const roomCodeNow = () => guest?.code || host?.code || "";
 function windowHeld() {
   const p = combat.state.pending;
   if (!host || p?.type !== "decision") return false;
-  return justDropped(p.unitId, COMMAND_HOLD_SECONDS * 1000) || Boolean(host.status === "connecting" && remotePlayer(p.unitId));
+  return justDropped(p.puppet || p.unitId, COMMAND_HOLD_SECONDS * 1000) || Boolean(host.status === "connecting" && remotePlayer(p.unitId));
 }
 const keepKey = (p) => (guest || host ? `fight:${roomCodeNow()}:${pendingKey(p)}:${p.diceRun?.throws?.length || 0}:${combat.state.time.toFixed(4)}` : null);
 
@@ -641,10 +641,12 @@ function handleIntent(seat, { action, args = {} }) {
   const p = combat.state.pending;
   const answer = (result) => (result === false ? "Not available right now." : result?.ok === false ? result.error : null);
   let error = null;
+  // The 4 Ball: their player chooses this NPC's first action.
+  const me = p?.type === "decision" && p.puppet === seat && args.unitId === p.unitId ? p.unitId : seat;
   if (action === "choose") {
     const choice = args.choice || {};
-    if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (isDroneAction(choice.id)) error = answer(combat.choose(seat, cleanDroneChoice(choice))); // Drone Shepherd (fight/drones.js)
+    if (args.unitId !== me) error = "That is not your fighter.";
+    else if (isDroneAction(choice.id)) error = answer(combat.choose(me, cleanDroneChoice(choice))); // Drone Shepherd (fight/drones.js)
     else if (!["hit-object", "throw-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "first-aid", "wake", "purge-nanites", "double-or-nothing", "critical-mass"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
@@ -698,13 +700,13 @@ function handleIntent(seat, { action, args = {} }) {
         clean.reload = Boolean(choice.reload);
       }
       if (choice.dest && Number.isFinite(choice.dest.x) && Number.isFinite(choice.dest.y)) clean.dest = { x: choice.dest.x, y: choice.dest.y };
-      error = answer(combat.choose(seat, clean));
+      error = answer(combat.choose(me, clean));
     }
-  } else if (action === "hold") error = answer(combat.hold(seat));
+  } else if (action === "hold") error = answer(combat.hold(me));
   else if (action === "resumeHold") error = answer(combat.resumeHold(seat));
   else if (action === "releaseDetain") error = answer(combat.releaseDetain(seat));
   else if (action === "stopMove") error = answer(combat.stopMove(seat));
-  else if (action === "fightAbility") error = answer(useFightAbility(combat, seat, String(args.id || ""), { targetId: typeof args.targetId === "string" ? args.targetId : null, sprite: typeof args.sprite === "string" ? args.sprite : null }));
+  else if (action === "fightAbility") error = answer(useFightAbility(combat, me, String(args.id || ""), { targetId: typeof args.targetId === "string" ? args.targetId : null, sprite: typeof args.sprite === "string" ? args.sprite : null }));
   else if (action === "chooseExertion") {
     const who = p?.step === "attack-exertion" ? p.attackerId : p?.step === "defense-exertion" ? p.targetId : null;
     const spend = typeof args.spend === "number" ? Math.max(0, Math.floor(args.spend)) : Boolean(args.spend);
@@ -1202,9 +1204,14 @@ function onHexTap(hex) {
 // Unseen Movement: the one fighter whose real spot this screen may show. A phone: its own fighter. The GM's
 // computer: only a PC view the GM is playing here (no phone answers for them); the GM view never.
 export const ownSeenId = () => (guest ? guest.seat || null : app.view && app.view !== "gm" && !remotePlayer(app.view) ? app.view : null);
+// The 4 Ball: whose player is choosing this NPC's action right now (a unit id), or null.
+const puppetBoss = (unitId) => { const p = combat.state.pending; return p?.type === "decision" && p.unitId === unitId ? p.puppet || null : null; };
 export const controls = (unit) => {
   if (!unit) return false;
-  if (guest) return unit.id === guest.seat;
+  const boss = puppetBoss(unit.id);
+  if (guest) return (boss || unit.id) === guest.seat;
+  if (boss && remotePlayer(boss)) return false; // the 4 Ball: that player chooses this NPC's first action
+  if (boss) return app.view === "gm" || app.view === boss;
   if (remotePlayer(unit.id)) return false; // a phone player is answering for this fighter
   // GM view answers for the NPCs; each PC view answers for that one PC.
   return app.view === "gm" ? unit.character.team === "npc" : unit.id === app.view;
@@ -1217,7 +1224,8 @@ export const viewUnitId = () => {
 };
 // Where the player for this fighter should look, for "waiting for..." text.
 function whoAnswers(unit) {
-  const remote = remotePlayer(unit.id);
+  const boss = puppetBoss(unit.id), remote = remotePlayer(boss || unit.id);
+  if (guest && boss) return `Waiting for ${escapeHtml(combat.unit(boss).character.name)}'s player.`;
   if (remote) return `<b>${escapeHtml(remote.name)}</b> is answering on their device.`;
   if (guest) return unit.character.team === "pc" ? `Waiting for ${escapeHtml(unit.character.name)}'s player.` : "Waiting for the GM.";
   return `Switch to ${unit.character.team === "pc" ? `<b>${escapeHtml(unit.character.name)}'s view</b>` : "the <b>GM view</b>"}.`;
@@ -1724,7 +1732,7 @@ function decisionHTML(unit) {
   if (unit.carrying && !app.sel.actionId) hint = `You're carrying <b>${escapeHtml(combat.unit(unit.carrying)?.character.name || "")}</b>: Move at ${ownsAbility(unit.character, "pack-mule") ? "75%" : "half"} speed, or Put Down.`;
   if (unit.detaining) hint = `You're holding <b>${escapeHtml(combat.unit(unit.detaining)?.character.name || "")}</b>. <b>Keep Holding</b>, or <b>Release</b> them and choose another action.`;
   return `
-    <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? (combat.state.practice ? "∞" : "no limit") : ""}</span></div>
+    <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? (combat.state.practice ? "∞" : "no limit") : ""}</span></div>${p.puppet ? `<div class="status-line">The Fourth Wall: ${guest || app.view === p.puppet ? "you choose" : `${escapeHtml(combat.unit(p.puppet)?.character.name || "")} chooses`} ${escapeHtml(unit.character.name)}'s first action.</div>` : ""}
     <div class="turn-line" data-live="cmdline"><div></div></div>
     <div class="sw-row" data-preview-row data-unit="${escapeHtml(unit.id)}" data-shown="${previewId}">${previewRowHTML(unit, previewId)}</div>
     <div class="action-row">${buttons}${unit.character.holdLocked || unit.detainedBy || unit.detaining ? "" : app.holdArmed
@@ -2634,6 +2642,9 @@ export function playAttackFx(event) {
   if (event.type === "object-broken" && event.at) map.callout(event.at, "SMASH!", 900);
   // Grenades: the throw, a dropped grenade, a wall blown open.
   if (event.type === "throw" && event.from) map.lunge(event.attackerId, event.to, 6, 220);
+  if (event.type === "flung") { map.lob(event.from, event.to, 420, `body:${event.sprite}`); if (pos(event.targetId)) map.callout(pos(event.targetId), "NINE PINS!", 1200); } // the 9 Ball
+  if (event.type === "pool-luck" && pos(event.unitId)) map.callout(pos(event.unitId), event.by > 0 ? "14 BALL! +14" : "13 BALL! −13", 1300);
+  if (event.type === "seven-ball") showNotice("The 7 Ball breaks", "The fight starts over.", "#ffd24a", combat.unit(event.unitId)?.character.name || ""); // once the reset has cleared the screen
   if (event.type === "object-thrown") map.lob(event.from, event.to, 420, `object:${event.look}`); // Throw Object
   if (event.type === "grab" && pos(event.unitId)) map.callout(pos(event.unitId), "GOT IT!", 900);
   // Items (Jason, 2026-12-06): a callout for everyone; the GM gets the small

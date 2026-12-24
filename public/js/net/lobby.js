@@ -22,13 +22,13 @@ import { ATTRIBUTES, EVERY_SKILL, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { unlockForSession, resilienceIsWil } from "../engine/attrunlock.js";
 import { attributeRating, attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax, growExertion } from "../engine/rules.js";
-import { buy, addBigDice } from "../engine/advancement.js";
+import { buy, addBigDice, growRandomDie } from "../engine/advancement.js";
 import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
 const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
 import { cleanCharacter } from "../engine/charfile.js";
 import { countPoolWait } from "../engine/poolballs.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, realViewMs, isRunning, beatClock, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
-import { cleanLore, releaseLore } from "../engine/lorevideos.js";
+import { cleanLore, releaseLore, sessionsOver } from "../engine/lorevideos.js";
 import { streamSettings, saveStreamPlayers, setStreamId, streamShow, setStreamShow } from "../engine/streamlayout.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
@@ -61,12 +61,14 @@ import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsAc
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
 import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
 import { EIGHT, MAGIC_8, cleanEightRoom, eightAward, eightOn, revCost, revGain, spreadEight } from "../engine/magic8.js"; // the Magic 8 Ball
+import { BALL_12, BALL_15, POOL, cleanPoolRoom, fameOn, lockNetwork, ownsBall, spreadPool, checkLuck } from "../engine/poolballs.js"; // the other pool balls
 import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
 import { applyMazePrize } from "../engine/maze096.js"; // #89 the 096 maze (2026-12-22)
 import { applyEscapePrize } from "../engine/escape.js"; // #87 Escape the Network (2026-12-22)
 import { giveThing, NPC } from "../engine/give.js"; // Give (Charm 5)
 import { applyClawPrize, gainAbility } from "../engine/clawprize.js"; // #80 the claw machine (2026-12-21)
+const poolKey = (code) => `vector.pool.${code}`; // 15 Minutes of Fame and the 12 Ball's next die
 const eightKey = (code) => `vector.eight.${code}`; // the Magic 8 Ball's awards this session
 const SKULL_BITE = "The flaming skull bites you"; // the start of #47's GM Inbox line (ui/hallucinations.js)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
@@ -208,7 +210,7 @@ export class LobbyHost {
     // Cart Mart deliveries arrive on the play clock: check every second.
     this.clock = newClock();
     setInterval(() => { if (this.code && this.clockOf === this.code) beatClock(this.code, this.clock); }, 1000);
-    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.eightTick(); this.noteBirthdays(); } }, 1000);
+    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.eightTick(); this.poolTick(); this.noteBirthdays(); } }, 1000);
   }
 
   // ---- Play clock (Begin Session, Pause / Resume, Pass time) ----
@@ -351,7 +353,7 @@ export class LobbyHost {
   // the ones the latest Milestone added (the "NEW" sticker).
   // The Network's tasks: what isn't live yet, and an unclaimed task's details, stay on the GM's computer.
   // Black Market: no outcomes, no fakes, and a dealer's honesty only once the player knows it.
-  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, shUses: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c), superiorUsed: c.superiorSession != null && c.superiorSession === this.bmRoom?.session, eightUsed: c.eightSession != null && c.eightSession === this.bmRoom?.session }; }
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, shUses: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c), superiorUsed: c.superiorSession != null && c.superiorSession === this.bmRoom?.session, eightUsed: c.eightSession != null && c.eightSession === this.bmRoom?.session, fameUsed: c.fameSession != null && c.fameSession === this.bmRoom?.session }; }
   // Ghost Eyes (2026-12-06): real hidden information for the true hallucinations, only on a Ghost-Eyed player's device.
   ghostView(c) { return ghostIntel(c, { honesty: (n) => bmDealer(n)?.honesty || "", story: this.story, chapterOn: this.ghostChapterOn }); }
   // The GM's switch in the Script tab: hallucination #40 (the next chapter's title on a Cart Mart banner). Default on.
@@ -1043,7 +1045,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, eightKey, (c) => `vector.ghostChapter.${c}`, topDamageKey, gravesKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, eightKey, poolKey, (c) => `vector.ghostChapter.${c}`, topDamageKey, gravesKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -1205,6 +1207,46 @@ export class LobbyHost {
     }
   }
 
+  // ---- The other pool balls (Jason, 2026-12-24; engine/poolballs.js) ----
+  get poolRoom() { let raw = null; try { raw = JSON.parse(localStorage.getItem(poolKey(this.code)) || "null"); } catch { /* start over */ } return cleanPoolRoom(raw); }
+  set poolRoom(room) { this.keep(poolKey(this.code), JSON.stringify(cleanPoolRoom(room))); }
+  // 15 Minutes of Fame: 15 real minutes, once per session.
+  startFame(playerId, now = Date.now()) {
+    const c = this.characters[playerId];
+    if (!c || c.deceased || !ownsBall(c, BALL_15)) return;
+    if (c.fameSession === this.bmRoom.session) return this.send({ type: "shop-error", text: "15 Minutes of Fame is used up this session." }, playerId);
+    c.fameSession = this.bmRoom.session;
+    this.poolRoom = { ...this.poolRoom, fameUntil: now + POOL.fameMs };
+    this.save();
+    this.poolTick(now);
+    const name = this.nameOf(playerId), text = "For 15 minutes, every success your party rolls is a Critical Success.";
+    this.toInbox({ from: playerId, fromName: name, to: "gm", toName: "GM", text: `${name} started 15 Minutes of Fame. For 15 minutes, every success the party rolls is a Critical Success.` });
+    for (const pid of this.targets("all")) this.send({ type: "item-used", name: "15 Minutes of Fame", title: "15 Minutes of Fame", text: pid === playerId ? text : `${name} started it. ${text}`, counterfeit: false }, pid);
+  }
+  // Every second: what the party's balls give, the Cue Ball's lock, and the 12 Ball's free die every 12 in-game hours.
+  poolTick(now = Date.now(), rng = Math.random) {
+    const clock = this.clockNow, room = this.poolRoom;
+    let changed = spreadPool(this.characters, room, { sessions: sessionsOver(this.clock), days: clock / POOL.dayMs, damage: this.topDamage?.amount || 0 }, now);
+    const living = () => Object.entries(this.characters).filter(([, c]) => !c.deceased);
+    const grown = [];
+    if (!living().some(([, c]) => ownsBall(c, BALL_12))) { if (room.nextDie) this.poolRoom = { ...room, nextDie: null }; }
+    else if (!room.nextDie) this.poolRoom = { ...room, nextDie: clock + POOL.growMs };
+    else if (clock >= room.nextDie) {
+      const times = Math.floor((clock - room.nextDie) / POOL.growMs) + 1;
+      this.poolRoom = { ...room, nextDie: room.nextDie + times * POOL.growMs }; // before anything grows, so nothing grows twice
+      for (let i = 0; i < Math.min(times, 60); i += 1) { // *at most 30 days at once
+        const order = living().map(([pid, c]) => [rng(), pid, c]).sort((a, b) => a[0] - b[0]); // a random player who has a die that can grow
+        for (const [, pid, c] of order) { const die = growRandomDie(c, rng); if (die) { grown.push([pid, die]); changed = true; break; } }
+      }
+    }
+    if (changed) { this.save(); this.broadcast(); this.onChange(); }
+    for (const pid of new Set(grown.map(([p]) => p))) {
+      const text = grown.filter(([p]) => p === pid).map(([, d]) => `One of your ${d.key} dice grew from a d${d.from} to a d${d.to}.`).join(" ");
+      this.send({ type: "item-used", name: "The Twelfth Hour", title: "The Twelfth Hour", text, counterfeit: false }, pid);
+      this.toInbox({ from: "network", fromName: "Vector", to: "gm", toName: "GM", text: `The Twelfth Hour (${this.nameOf(pid)}): ${text.replace(/your /g, "their ")}` });
+    }
+  }
+
   // Superior Reverence: 3 Reverence buy a Milestone of their own (the usual three Abilities or XP).
   // Once per session (Jason, 2026-12-07: it was unlimited, and Luck Snowball fed it).
   superiorReverence(playerId, rng = Math.random) {
@@ -1308,6 +1350,7 @@ export class LobbyHost {
     }
     for (const s of NETWORK_STATS) if (ratings[s.key] != null) c.network.ratings[s.key] = clampRating(ratings[s.key]);
     if (elimination != null) c.network.elimination = clampRating(elimination);
+    lockNetwork(c); // the Cue Ball: they all stay at 0
     this.save();
     this.broadcast();
     this.onChange();
@@ -1497,6 +1540,7 @@ export class LobbyHost {
     if (message.type === "superior-reverence") return this.superiorReverence(playerId);
     if (message.type === "revered-advancement") return this.reveredAdvancement(playerId);
     if (message.type === "shake-eight") return this.shakeEight(playerId);
+    if (message.type === "start-fame") return this.startFame(playerId); // the 15 Ball
     if (message.type === "dt-invert") return invertCheck(this, playerId, { checkId: String(message.checkId || "") }); // Inverted Outcome on another player's check
     if (message.type === "sh-read-receipts") return this.readReceipts(playerId);
     if (message.type === "sh-leak") return this.leakScript(playerId);
@@ -1904,7 +1948,7 @@ export class LobbyHost {
     if (coin === "heads" || coin === "tails") {
       if (!entry.dc || !useCoinFlip(character, this.bmRoom.session)) return;
       const t = coinTotal(character, entry.dc, coin === "heads");
-      Object.assign(entry, { status: "done", results: [], coin, total: t, ...checkVerdict(t, entry.dc), doneAt: Date.now() });
+      Object.assign(entry, { status: "done", results: [], coin, total: t, ...checkVerdict(t, entry.dc, fameOn(character)), doneAt: Date.now() });
       entry.text = `${entry.text ? `${entry.text} ` : ""}(Coin Flip: ${coin})`;
       // Winning the toss: +1 Reverence (Jason, 2026-12-13)
       if (coin === "heads" && coinReverence(character)) this.send({ type: "message", text: "🪙 Heads: +1 Reverence." }, playerId);
@@ -1924,10 +1968,12 @@ export class LobbyHost {
       this.broadcast();
     };
     if (total != null) {
-      const t = Math.floor(Number(total));
+      let t = Math.floor(Number(total));
       if (!Number.isFinite(t) || t < 0 || t > 9999) return;
       pay();
-      Object.assign(entry, { status: "done", results: [], typed: true, total: t, ...checkVerdict(t, entry.dc), doneAt: Date.now() });
+      const ball = checkLuck(character, entry.id, [], t); // the 14 Ball
+      if (ball) { t += ball; entry.text = `${entry.text ? `${entry.text} ` : ""}(14 Ball: +${ball})`; }
+      Object.assign(entry, { status: "done", results: [], typed: true, total: t, ...checkVerdict(t, entry.dc, fameOn(character)), doneAt: Date.now() });
       this.streamCheck(playerId, entry);
       this.afterCheck(playerId, entry, character);
       return;
@@ -1946,13 +1992,15 @@ export class LobbyHost {
     else if (Array.isArray(results) && results.length && results.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) entry.unchecked = true;
     else return;
     const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: spent ? Math.min(0, corePenalty(character)) : corePenalty(character), modifier: entry.unchecked ? 0 : checkBonus(character, results, { sevens: run?.sevens, inFight: Boolean(inFight) }) });
+    const ball = checkLuck(character, entry.id, results, check.total); // the 14 Ball
+    if (ball) { check.total += ball; entry.text = `${entry.text ? `${entry.text} ` : ""}(14 Ball: +${ball})`; }
     // Dice tricks (engine/dicetricks.js): count Weighted Dice / Probability Bend / Lucky Glitch; Inverted Outcome flips a critical.
     const dt = tricks?.length || invert ? hostCheckTricks(character, { ...entry, pool }, { tricks, invert, throws }, check.total, this.bmRoom.session) : null;
     if (dt?.unchecked) entry.unchecked = true;
     if (dt?.glitch) this.send({ type: "rev-glitch", before: dt.glitch.before, after: dt.glitch.after }, playerId);
     if (dt?.notes.length) entry.text = `${entry.text ? `${entry.text} ` : ""}(${dt.notes.join(", ")})`;
     const final = dt ? dt.total : check.total;
-    Object.assign(entry, { status: "done", results, total: final, ...checkVerdict(final, entry.dc), doneAt: Date.now() });
+    Object.assign(entry, { status: "done", results, total: final, ...checkVerdict(final, entry.dc, fameOn(character)), doneAt: Date.now() });
     pay();
     if (joined?.sides) entry.text = `${entry.text ? `${entry.text} ` : ""}(Extra die: d${joined.sides} rolled ${joined.value})`;
     if (dt || joined?.sides) { this.save(); this.broadcast(); } // the player's uses (and Reverence) on their sheet
@@ -1988,7 +2036,7 @@ export class LobbyHost {
     offerInverts(this, playerId, entry); // Inverted Outcome (Chaos Engineer): other players may turn a critical round
     // Insight on a Black Market dealer: it moves their cheat chance; the GM's inbox notes it (Jason, 2026-12-06).
     if (entry.insight) {
-      const v = checkVerdict(entry.total, entry.dc);
+      const v = checkVerdict(entry.total, entry.dc, entry.critical === "success");
       let kind = v.critical === "success" ? "crit-win" : v.critical === "fail" ? "crit-lose" : v.success ? "win" : "lose";
       // Second Opinion (Black Courier): roll twice, keep the better.
       const RANK = ["crit-lose", "lose", "win", "crit-win"];
@@ -2232,7 +2280,7 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
 }
 
 // The parts of a character only the GM's computer ever changes (playerView).
-const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "record"];
+const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "fameUsed", "poolParty", "poolSeen", "record"];
 // What a player sees when something has to wait for the GM's computer (Jason, 2026-12-15).
 const WAITS = (what) => `${what} goes through as soon as the GM's computer is back.`;
 
@@ -2537,6 +2585,10 @@ export class LobbyGuest {
   // The Magic 8 Ball: the GM's computer rolls the award ("eight-award" comes back and starts the show).
   shakeEight() {
     return this.sendLater({ type: "shake-eight" }, { waiting: "The Magic 8 Ball", fail: (text) => this.handlers.onError?.(text) });
+  }
+  // 15 Minutes of Fame (the 15 Ball).
+  startFame() {
+    return this.sendLater({ type: "start-fame" }, { waiting: "15 Minutes of Fame", fail: (text) => this.handlers.onError?.(text) });
   }
   // Superior Reverence: spend 3 Reverence for a Milestone.
   superiorReverence() {

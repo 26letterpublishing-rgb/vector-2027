@@ -8,7 +8,7 @@
 //
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
-import { isPoolBall, poolBallsOut } from "./poolballs.js";
+import { BALL_2, BALL_3, BALL_4, BALL_5, BALL_7, BALL_9, BALL_10, BALL_11, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16, CUE, POOL, isPoolBall, partyMastery, poolBallsOut } from "./poolballs.js";
 import { SIX, SIX_BALL } from "./sixball.js";
 import { EIGHT, MAGIC_8, eightOn, eightRoll, revCost, revGain } from "./magic8.js";
 import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
@@ -526,6 +526,26 @@ SKILL_ABILITIES[SIX_BALL] = {
   text: "After you hit a character, even for no damage, the next HP icon they would lose becomes a 6 Ball: Square armor with a Threshold of 6.",
 };
 
+// The rest of the pool balls (Jason, 2026-12-24; engine/poolballs.js, engine/poolfight.js), 1 ball each. over: the Vector Score
+// has to be higher than this.
+const poolBall = (id, title, tagText, over, needs, text) => { SKILL_ABILITIES[id] = { title, attr: null, requires: {}, tagText, needs: (c) => (over == null || vectorScoreOf(c) > over) && needs(c), ballsFor: () => 1, text }; };
+const rated = (c, key, r) => attributeRating(c, key) >= r;
+poolBall(CUE, "Scratch", "Always on", null, (c) => vectorScoreOf(c) > 190 || (["Signal Hunter", "Chaos Engineer"].includes(c.className) && vectorScoreOf(c) >= 90),
+  "The Network can't detect you anymore. All of your Network settings stay at 0.");
+poolBall(BALL_2, "Double Tap", "Every hit", 101, (c) => rated(c, "STR", 16) || rated(c, "PER", 16), "Your attacks deal their damage twice.");
+poolBall(BALL_3, "Triple Threat", "3-Round Bursts", 129, () => true, "Your 3-Round Bursts keep your full damage multipliers.");
+poolBall(BALL_4, "The Fourth Wall", "Every fight", 139, (c) => rated(c, "CHA", 16), "Showstopper always gives your attacks its full ×1.5, even if you don't have it. You choose what every NPC does on their first turn of each fight.");
+poolBall(BALL_5, "High Five", "Attribute rolls", 104, (c) => attributeKeys(c).filter((k) => rated(c, k, 6)).length >= 8, "Whenever you roll an Attribute, add 1d12 to the dice. Damage rolls don't count.");
+poolBall(BALL_7, "Seventh Heaven", "One time", 106, (c) => Boolean(c.poolSeen?.sessions) && !c.sevenSpent, "The next time your whole party goes down, the fight starts over. Then this ball is destroyed.");
+poolBall(BALL_9, "Nine Pins", "When you defeat an enemy", 190, (c) => nulRating(c) >= 10, "When you defeat an enemy, their body flies into another random enemy for 100 damage per point of their Rating. It can chain.");
+poolBall(BALL_10, "Perfect Ten", "Milestones", 109, (c) => (c.abilities || []).some((a) => isPoolBall(a.id || a.name)), "You no longer wait 10 Milestones between pool balls.");
+poolBall(BALL_11, "This One Goes to 11", "Whole party", 110, (c) => Boolean(c.poolSeen?.damage), "Everyone in your party gets Amp ×1.1 on every attack.");
+poolBall(BALL_12, "The Twelfth Hour", "Every 12 hours", 111, (c) => Boolean(c.poolSeen?.days), "Every 12 in-game hours, a random player's random die grows one size, for free.");
+poolBall(BALL_13, "Unlucky Thirteen", "Enemy rolls", 129, (c) => attributeKeys(c).filter((k) => rated(c, k, 14)).length >= 8, "Whenever an enemy NPC rolls higher than 14, there is a 13% chance they get −13 to that roll.");
+poolBall(BALL_14, "Lucky Fourteen", "Party rolls", 113, () => true, "Whenever anyone in your party rolls less than 14, there is a 14% chance they get +14 to that roll. Every point below 14 adds 5% to the chance.");
+poolBall(BALL_15, "15 Minutes of Fame", "Once per session", 114, (c) => (c.record?.crits || 0) >= POOL.crits, "Once per session, for 15 minutes, every success your party rolls is a Critical Success.");
+poolBall(BALL_16, "Sweet Sixteen", "Whole party", 115, () => true, "Everyone in your party gets Mastery! for every Attribute.");
+
 // "Add a Ban Hammer ball each time one Ability is passed on three times" (Jason, 2026-12-22): character.passed counts,
 // per Ability, how often it was offered and left. Taking the XP passes on all of them; a card locked with Lock-On isn't
 // passed on; one swapped away with One Free Reroll is. One ball per Ability, whoever the character is.
@@ -802,6 +822,20 @@ const CARD_RULES = {
   "lock-on": ["Lock an offered Ability (🔒) to keep it for your next Milestone", "It stays until you take it or unlock it"],
   [THE_ONE]: ["Your exploding dice also explode when they roll a 1"],
   [SIX_BALL]: ["After you hit a character, even for no damage, their next HP icon becomes a 6 Ball", "It's Square armor with a Threshold of 6", "A Drone Shepherd's Drone hits count too"],
+  [CUE]: ["The Network can't detect you", "All of your Network settings stay at 0"],
+  [BALL_2]: ["Your attacks deal their damage twice", "Each one is a full hit of its own", "A Drone Shepherd's Drone hits count too"],
+  [BALL_3]: ["Your 3-Round Bursts keep your full damage multipliers"],
+  [BALL_4]: ["Showstopper always gives your attacks ×1.5, even if you don't have it", "You choose every NPC's first action in each fight"],
+  [BALL_5]: ["Add 1d12 whenever you roll an Attribute", "Checks, To-Hit, and Dodge, but not damage"],
+  [BALL_7]: ["The next time your whole party goes down, the fight starts over", "Then this ball is destroyed"],
+  [BALL_9]: ["When you defeat an enemy, their body flies into another random enemy", "100 damage per point of their Rating", "It can chain"],
+  [BALL_10]: ["You no longer wait 10 Milestones between pool balls"],
+  [BALL_11]: ["Everyone in your party gets Amp ×1.1 on every attack"],
+  [BALL_12]: ["Every 12 in-game hours, a random player's random die grows one size", "It costs no XP"],
+  [BALL_13]: ["Enemy NPC rolls over 14 have a 13% chance of −13", "Damage rolls don't count"],
+  [BALL_14]: ["Your party's rolls under 14 have a 14% chance of +14", "+5% for every point below 14", "Damage rolls don't count"],
+  [BALL_15]: ["Once per session, for 15 minutes, every success your party rolls is a Critical Success"],
+  [BALL_16]: ["Everyone in your party gets Mastery! for every Attribute"],
   [MAGIC_8]: ["Once per session, shake it for 1 of 8 awards", "Everyone in the party shares the award"],
   "rarity-detector": ["Milestone cards show how rare each Ability is for you"],
   "one-free-reroll": ["Once per Milestone, reroll the Abilities you're offered", "Locked cards stay"],
@@ -892,12 +926,12 @@ export function abilityInfo(idOrName) {
 export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina", "Milestones", "Null", "Class", "Race", "Other"];
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
-  Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade", THE_ONE],
-  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", SIX_BALL],
+  Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade", THE_ONE, BALL_5, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16],
+  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", SIX_BALL, BALL_2, BALL_3, BALL_4, BALL_9, BALL_11],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],
-  Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded", "revered-advancement"],
+  Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded", "revered-advancement", BALL_10],
 };
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
 // Which section an Ability goes in (an old or unknown one: Other).
@@ -1079,12 +1113,14 @@ function fullLottery(character) {
     const rating = attributeRating(character, attr);
     for (const kind of Object.keys(UNIVERSAL)) {
       const id = abilityId(kind, attr);
+      if (kind === "mastery" && partyMastery(character)) continue; // the 16 Ball already gives it
       const balls = ballsAt(kind, rating);
       if (balls > 0 && !ownsAbility(character, id)) list.push({ id, balls });
     }
   }
   for (const [id, s] of Object.entries(SKILL_ABILITIES)) {
     if (ownsAbility(character, id)) continue;
+    if (id === "showstopper" && ownsAbility(character, BALL_4)) continue; // the 4 Ball already gives it
     if (isPoolBall(id) && poolBallsOut(character)) continue; // one was chosen in the last 10 Milestone awards
     if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
     if (!Object.entries(s.requiresSkills || {}).every(([k, r]) => skillLevel(character, k) >= r)) continue;

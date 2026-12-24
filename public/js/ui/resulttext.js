@@ -54,8 +54,8 @@ const LENGTH = { win: 1.5, lose: 1.5, "crit-win": 1.35, "crit-lose": 1.75 }; // 
 export const RESULT_LENGTH = LENGTH;
 
 // Which result text a check total gets (null: no target number, nothing to show).
-export function resultKind(total, dc) {
-  const v = checkVerdict(total, dc);
+export function resultKind(total, dc, fame = false) {
+  const v = checkVerdict(total, dc, fame);
   if (v.success == null) return null;
   if (v.critical === "success") return "crit-win";
   if (v.critical === "fail") return "crit-lose";

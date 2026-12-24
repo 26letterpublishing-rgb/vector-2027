@@ -15,6 +15,7 @@
 import { ALL_SKILLS, NULL_SKILLS, ATTRIBUTES, attributeKeys } from "./config.js";
 import { attributeRating, exertionMax, growExertion, skillLevel } from "./rules.js";
 import { ratingForDice } from "./dice.js";
+import { partyMastery } from "./poolballs.js";
 import { skillFamily } from "./creation.js";
 
 export const DIE_ADD_COST = 4;
@@ -46,7 +47,20 @@ function noteSpending(character, key = null, to = 0) {
 }
 const MAX_RATING = 16;
 const MASTERED_RATING = 20;
-const mastered = (character, key) => (character?.abilities || []).some((a) => (a.id || a.name) === `mastery:${key}`);
+export const mastered = (character, key) => (character?.abilities || []).some((a) => (a.id || a.name) === `mastery:${key}`) || partyMastery(character); // (the 16 Ball: the whole party, every Attribute)
+
+// The 12 Ball: one random die of this character grows a size, for free. A d10 only grows with Mastery!. Never says a
+// hidden Attribute. → { key, from, to } or null (nothing can grow).
+export function growRandomDie(character, rng = Math.random) {
+  const open = attributeKeys(character).filter((k) => character.attributes[k]?.visible)
+    .flatMap((key) => character.attributes[key].dice.map((sides, index) => ({ key, index, sides })))
+    .filter((d) => d.sides < (mastered(character, d.key) ? 12 : 10));
+  if (!open.length) return null;
+  const pick = open[Math.floor(rng() * open.length) % open.length], had = exertionMax(character), a = character.attributes[pick.key];
+  a.dice = a.dice.map((d, i) => (i === pick.index ? d + 2 : d)).sort((x, y) => y - x);
+  growExertion(character, had);
+  return { key: pick.key, from: pick.sides, to: pick.sides + 2 };
+}
 
 // Which Attribute prices a Skill: its governing Attribute. Melee and
 // Firearms are both governed by DEX (Jason, 2026-11-28; the older Deep Dive

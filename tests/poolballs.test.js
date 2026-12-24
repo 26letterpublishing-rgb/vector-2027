@@ -13,12 +13,15 @@ const hero = () => {
   c.attributes.PER = { ...c.attributes.PER, dice: [10, 10, 10, 10] };
   return c;
 };
-const pools = (c) => lottery(c).filter((e) => isPoolBall(e.id)).map((e) => e.id).sort();
+// (the first three: the rest have their own tests in poolfight.test.js)
+const FIRST = ["the-one", "magic-8-ball", "existential-6-ball"];
+const pools = (c) => lottery(c).filter((e) => FIRST.includes(e.id) && isPoolBall(e.id)).map((e) => e.id).sort();
 const award = (c, n, pick, options = ["the-one", "magic-8-ball", "sprint"], extra = {}) => { c.pendingMilestones = [{ n, options }]; const r = applyMilestoneChoice(c, { n, pick, ...extra }); assert.equal(r.ok, true, r.error); };
 
 test("one chosen: the rest are gone for the next 10 awards, then back", () => {
   const c = hero();
-  assert.equal(pools(c).length, POOL_BALLS.size);
+  assert.equal(pools(c).length, 3);
+  assert.equal(POOL_BALLS.size, 17);
   award(c, 1, "the-one");
   for (let n = 2; n <= 11; n += 1) { assert.deepEqual(pools(c), [], `award ${n}`); award(c, n, "xp", ["sprint"]); }
   assert.deepEqual(pools(c), ["existential-6-ball", "magic-8-ball"]);

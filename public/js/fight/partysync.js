@@ -7,6 +7,7 @@ import { mergeTricks } from "../engine/dicetricks.js";
 import { recordFight, tallyKey } from "../engine/record.js";
 import { mergeMassUses } from "../engine/chaostricks.js";
 import { markDeath } from "../engine/graves.js";
+import { spendSeven } from "../engine/poolfight.js";
 import { ENCOUNTER, combat, guest, host, playClock, playerViewOf, readRoster, writeRoster } from "../main.js";
 
 // Is the roster's character still the one who was seated? (A player whose character died can make a new one mid-fight:
@@ -65,6 +66,12 @@ export function partyEvent(event) {
     writeRoster(roster);
     const ids = event.type === "gear" ? [event.entry.unitId, event.entry.from, event.entry.to] : Object.keys(ENCOUNTER.seats || {});
     for (const id of new Set(ids)) { const rc = id && charOf(id); if (rc) host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, ENCOUNTER.seats[id]); }
+    return;
+  }
+  // The 7 Ball broke: it leaves their sheet for good.
+  if (event.type === "seven-ball") {
+    const roster = readRoster(), rc = rosterFor(roster, event.unitId);
+    if (rc) { spendSeven(rc); writeRoster(roster); host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, ENCOUNTER.seats[event.unitId]); }
     return;
   }
   // Spent Reverence is written at once (the GM Menu's next save would give it back); the rest a moment later.

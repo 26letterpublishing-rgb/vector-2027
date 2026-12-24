@@ -18,6 +18,7 @@ import { BM_AMP_ROUNDS, BM_AMP_PER_MILESTONE, BM_ARSENAL_AMP, BM_WEAPONS } from 
 import { ownsAbility } from "./abilities.js";
 import { attributeRating, attributeDice, skillLevel, computeDamage, gunTiming, corePenalty } from "./rules.js";
 import { autoCheck } from "./autocheck.js";
+import { autoLuck } from "./poolfight.js";
 import { hexAt, hexCenter, hexDistance, sameHex, headingDegrees, turnBetween } from "./hexgrid.js";
 import { lineOfSight, neighbors, straightHexes, levelGapOk, punchClear } from "./terrain.js";
 import { wallsOf, crossings } from "./walls.js";
@@ -533,10 +534,10 @@ export function bmFinishPurge(cb, unit) {
   const target = cb.unit(unit.action?.targetId);
   if (!target?.bm?.nanites || !sameHex(cb.hexOf(target), cb.hexOf(unit))) { cb.log(`${unit.character.name} can't reach the nanites any more.`, { kind: "warn", unitId: unit.id }); return; }
   const c = unit.character;
-  const check = autoCheck(cb.rng, c, "INT", "Medical", { modifier: cb.stimRollMod(unit, null) });
+  const check = autoCheck(cb.rng, c, "INT", "Medical", { modifier: cb.stimRollMod(unit, null), luck: autoLuck(cb, unit) });
   const { results } = check;
   const ok = check.total >= PURGE.target;
-  cb.snowball(unit, check.total >= PURGE.target * 2);
+  cb.snowball(unit, cb.critAt(c, check.total, PURGE.target));
   cb.log(`${c.name} INT + Medical ${check.total} vs ${PURGE.target}: ${ok ? `the nanites in ${target.character.name} are purged!` : "the nanites keep working."}`, { kind: ok ? "action" : "warn", unitId: unit.id, detail: [`${results.join(" ")} → kept ${check.kept.join("+")} + Medical ${skillLevel(c, "Medical")}`] });
   if (ok) { delete target.bm.nanites; cb.emit({ type: "nanites", unitId: target.id, on: false }); }
 }

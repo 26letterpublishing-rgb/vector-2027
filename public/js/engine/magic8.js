@@ -28,8 +28,12 @@ export const revCost = (c, cost) => (eightOn(c, "reverence") ? Math.ceil(cost / 
 export const revGain = (c, n) => (eightOn(c, "reverence") ? n * 2 : n);
 // Award 7: +5 on checks, To-Hit, and Dodge, never damage (Jason).
 export const eightRoll = (c) => (eightOn(c, "rolls") ? EIGHT.rolls : 0);
+// The 11 Ball: Amp ×1.1 for the whole party (engine/poolballs.js; its owner has it outside a room too).
+const withElevenAmp = (c, own) => (c?.poolParty?.amp || (c?.abilities || []).some((a) => (a.id || a.name) === "pool-11")
+  ? { ...own, amp: Math.round((own.amp || 1) * 1.1 * 10000) / 10000, ampName: [own.ampName, "11 Ball"].filter(Boolean).join(" · ") } : own);
 // Award 5: a ×2 Amp, multiplied with the hit's other Amps. own: { amp, ampName } or {}.
 export function withEightAmp(c, own = {}) {
+  own = withElevenAmp(c, own);
   if (!eightOn(c, "amp")) return own;
   return { ...own, amp: Math.round((own.amp || 1) * EIGHT.amp * 10000) / 10000, ampName: [own.ampName, "Magic 8 Ball"].filter(Boolean).join(" · ") };
 }

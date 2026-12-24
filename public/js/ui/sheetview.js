@@ -1,7 +1,7 @@
 // Read-only character sheet for the main menu (creation preview, lobby
 // roster). Uses the same attribute-card look as the duel's sheet (sheet.css).
 import { ATTRIBUTE_NAMES, CONFIG } from "../engine/config.js";
-import { attributeRating, hpThreshold, rollingDice } from "../engine/rules.js";
+import { attributeRating, hpThreshold, attributeDice } from "../engine/rules.js";
 import { installedCybernetics } from "../engine/cybernetics.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { escapeHtml } from "./history.js";
@@ -23,7 +23,7 @@ export function attributeGridHTML(c) {
   const left = PHYSICAL.filter((k) => c.attributes[k]?.visible);
   const right = MENTAL.filter((k) => c.attributes[k]?.visible);
   const card = (key) => {
-    const dice = rollingDice(c, key).map((sides) => `<span class="character-die-choice"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg><small>d${sides}</small></span>`).join("");
+    const dice = attributeDice(c, key).map((sides) => `<span class="character-die-choice"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg><small>d${sides}</small></span>`).join("");
     return `<article class="character-attribute fade-in" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
       <header><h3>${header(key, visible.length)}</h3><div class="character-attribute-rating"><strong>${attributeRating(c, key)}</strong><span>${key}</span></div></header>
       <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}</div></article>`;
