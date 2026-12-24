@@ -4,7 +4,7 @@
   background: rgba(10, 8, 22, .78); animation: ko-in .12s ease-out both; }
 .ko.out { animation: ko-out .45s ease-in both; }
 .ko-lines { position: absolute; inset: -50%; opacity: .55;
-  background: repeating-conic-gradient(from 0deg, #ffc857 0deg 2.2deg, transparent 2.2deg 9deg);
+  background: repeating-conic-gradient(from 0deg, var(--burst, #a855f7) 0deg 2.2deg, transparent 2.2deg 9deg);
   -webkit-mask: radial-gradient(circle, transparent 18%, #000 60%); mask: radial-gradient(circle, transparent 18%, #000 60%);
   animation: ko-spin 6s linear infinite; }
 .ko-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
@@ -14,6 +14,7 @@
 .ko-stage.pump { animation: ko-pump .2s ease-out; }
 .ko-burst { position: absolute; left: 0; right: 0; top: 50%; height: 0; transform: scale(0); }
 .ko-burst svg { position: absolute; left: 0; top: 0; width: 100%; height: auto; overflow: visible; transform: translateY(-50%); }
+.ko-edge { stroke: var(--burst, #a855f7); }
 .ko-burst.go { animation: ko-burst .3s cubic-bezier(.2, 1.6, .4, 1) both; }
 .ko-word { position: relative; font-family: "Bangers", "Impact", "Arial Black", sans-serif; font-size: clamp(3.4rem, 15vw, 8rem);
   letter-spacing: .03em; line-height: 1; white-space: nowrap; color: #fff; transform: rotate(var(--tilt, -6deg));

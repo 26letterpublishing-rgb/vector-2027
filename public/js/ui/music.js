@@ -633,7 +633,7 @@ function burstSVG() {
     const a = (k / 28) * Math.PI * 2, out = k % 2 === 0, j = out ? 1 + ((k * 37) % 7) / 30 : 1;
     pts.push(`${(Math.cos(a) * (out ? 98 : 70) * j).toFixed(1)},${(Math.sin(a) * (out ? 58 : 40) * j).toFixed(1)}`);
   }
-  return `<svg viewBox="-110 -70 220 140" aria-hidden="true"><polygon points="${pts.join(" ")}" fill="#071410" stroke="#ffc857" stroke-width="4" stroke-linejoin="round"/><polygon points="${pts.join(" ")}" fill="none" stroke="#145c33" stroke-width="2" transform="scale(.9)"/></svg>`;
+  return `<svg viewBox="-110 -70 220 140" aria-hidden="true"><polygon points="${pts.join(" ")}" class="ko-edge" fill="#071410" stroke-width="4" stroke-linejoin="round"/><polygon points="${pts.join(" ")}" fill="none" stroke="#145c33" stroke-width="2" transform="scale(.9)"/></svg>`;
 }
 function showCard(kind, startAt, res, onClose) {
   closeCard(true);
