@@ -12,7 +12,7 @@
 //   opened(), closed()   listings change only while it's closed
 // }
 import { bmItem, bmPrice, glyph as glyphOf } from "../engine/blackmarket.js";
-import { wavePoints } from "../engine/dealersignal.js"; // Signal Hunter: Signal to Noise
+import { runDealerWave } from "./dealerwave.js"; // Signal Hunter: Signal to Noise
 import { skillLevel } from "../engine/rules.js";
 import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { BM_WEAPONS } from "../engine/bmweapondefs.js";
@@ -105,6 +105,8 @@ export function openBlackMarket(adapter) {
   layer.querySelector(".bm-x").addEventListener("click", closeBlackMarket);
   layer.addEventListener("click", onClick);
   adapter.opened?.();
+  const mine = bm;
+  runDealerWave(bm.out, () => mine.alive, sound);
   boot(bm);
 }
 export function closeBlackMarket() {
@@ -179,13 +181,14 @@ function dealerTag(s, c, name) {
   }
   return `<span class="bm-dealer">@${esc(name)}</span>${burned}${label}`;
 }
-// Signal to Noise (Signal Hunter): the dealer's live signal, running past; more static = likelier to cheat you.
-function waveHTML(c, name) {
-  const noise = c.bmSignals?.[name];
+// Signal to Noise (Signal Hunter): tap a dealer to tune in to their live signal, one at a time; more static = likelier
+// to cheat you (ui/dealerwave.js draws and plays it).
+function waveHTML(s, c, listing) {
+  const noise = c.bmSignals?.[listing.dealer];
   if (noise == null) return "";
-  const one = wavePoints(name, noise), pts = [...one, ...one.map(([x, y]) => [x + 120, y]), [240, one[0][1]]];
-  const slip = -Math.round((Date.now() / 1000 % 3.2) * 100) / 100; // a redraw carries on where the wave was
-  return `\n<span class="bm-wave" role="img" aria-label="${noise <= 1 ? "a clean signal" : noise <= 6 ? "a signal with some static" : "heavy static"}"><svg viewBox="0 0 240 24" aria-hidden="true" style="animation-delay:${slip}s"><polyline points="${pts.map((p) => p.join(",")).join(" ")}"/></svg></span>`;
+  const on = s.tuned === listing.id;
+  const line = on ? `\n<span class="bm-wave" role="img" aria-label="${noise <= 2 ? "a clean signal" : noise < 8 ? "a signal with some static" : "heavy static"}"><canvas data-wave="${esc(listing.dealer)}" data-noise="${noise}"></canvas></span>` : "";
+  return ` <button type="button" class="bm-btn" data-bm-tune="${esc(listing.id)}" aria-pressed="${on}">[ ${g(on ? "tune out" : "tune in")} ]</button>${line}`;
 }
 const knownNames = (c) => new Set([...Object.keys(c.bm?.reads || {}), ...Object.keys(c.bmKnown || {})]);
 // A new read shows (and flashes) once nothing covers the screen.
@@ -245,7 +248,7 @@ function itemHTML(s, c, listing) {
   return `<div class="bm-item">${insight}<img class="bm-art" src="${bmArtURL(it.name)}" alt="">
 <div>${g(it.name)}${fresh}
 ${g("price")} :: ¥ ${price}${price !== it.price ? ` <span class="bm-d">(${g("list")} ¥${it.price})</span>` : ""}
-${g("seller")} :: ${dealerTag(s, c, listing.dealer)}${waveHTML(c, listing.dealer)}
+${g("seller")} :: ${dealerTag(s, c, listing.dealer)}${waveHTML(s, c, listing)}
 <span class="bm-d">${esc(it.text)}</span>${it.kind === "ammo" ? `
 ${fitLine(it.ammo, c)}` : ""}${it.kind === "wear" ? `
 ${g(SLOT_NAMES[it.slot].toLowerCase())} :: ${it.armor.map(pointText).join(" ")}` : ""}
@@ -335,6 +338,7 @@ function onClick(e) {
   if (!t) return;
   sound.unlock?.();
   if (t.matches("[data-bm-yes]")) { s.view = "list"; glitchSalt = Math.floor(Math.random() * 1e9); sound.blip?.(660); renderList(); return; }
+  if (t.matches("[data-bm-tune]")) { s.tuned = s.tuned === t.dataset.bmTune ? null : t.dataset.bmTune; sound.terminalTink?.(); renderList(true); return; }
   if (t.matches("[data-bm-insight]")) { insightPopup(s, t.dataset.bmInsight); return; }
   if (t.matches("[data-bm-order]")) { s.confirm = t.dataset.bmOrder; s.error = ""; renderList(true); return; }
   if (t.matches("[data-bm-no]")) { s.confirm = null; renderList(true); return; }

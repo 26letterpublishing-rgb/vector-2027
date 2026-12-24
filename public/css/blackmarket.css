@@ -66,9 +66,6 @@ body.bm-on .modal-layer { z-index: 190; }
 .bm-fit.none { color: #ff3fa4; }
 
 /* Signal to Noise (Signal Hunter, 2026-12-24): a dealer's live signal. */
-.bm-wave { display: inline-block; width: 180px; max-width: 100%; height: 30px; margin: 4px 0; overflow: hidden; vertical-align: top; border: 1px solid #1c5a2b;
+.bm-wave { display: inline-block; width: 200px; max-width: 100%; height: 38px; margin: 4px 0; overflow: hidden; vertical-align: top; border: 1px solid #1c5a2b;
   background: repeating-linear-gradient(to right, rgba(60,225,95,.13) 0 1px, transparent 1px 15px), #020d05; }
-.bm-wave svg { display: block; width: 200%; height: 100%; animation: bmWave 3.2s linear infinite; }
-.bm-wave polyline { fill: none; stroke: #8ff0a4; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 0 2px #3ce15f); }
-@keyframes bmWave { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .bm-wave svg { animation: none; } }
+.bm-wave canvas { display: block; width: 100%; height: 100%; }

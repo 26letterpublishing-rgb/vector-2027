@@ -8284,3 +8284,6 @@ Jason: "we need to give them a new ability that shows Black Market trust levels,
 - \*It shows the real chance (honesty, clean deals, Insight), so it clears up as trust builds. It never changes the chance: that stays the Black Courier's side.
 - \*Insight still gives the exact honesty and percent, and lowers the chance.
 - \*Needs Cold Read and Intuition 2; 5 balls to start.
+- Same day, Jason on the first version ("too obvious it's a scribble moving from right to left"): the line is now live, a new shape every frame (`waveAt`), "a tiny bit tricky": for a moment a trustworthy dealer can read as risky, a risky one as trustworthy or a cheat, and a cheat as risky. \*About 0.8-1.6 s at a time, 3 out of 4 stretches of 5 s; never two steps off, and right at least 75% of the time.
+- Jason: "Add a static sound that plays quietly while the tab shows the line. The sound should match the line somehow." The sound is set from the drawn line itself (`voiceOf`, ui/dealersound.js): \*a clean signal hums, static hisses and crackles. Effects volume.
+- Jason: "you would need to click each dealer to see their line first, otherwise all would play over top of each other." Each dealer has a \*"tune in" / "tune out" button; one line at a time.
