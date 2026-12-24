@@ -247,11 +247,11 @@ test("Stagger (DEX balls) and Poise Under Pressure (Composure balls) join the lo
 });
 
 // A punch from John (rating 3, Stagger) on OP, who is walking past.
-function staggerDuel({ johnAbilities = ["stagger"], opAbilities = [], opComposure = 0 } = {}) {
+function staggerDuel({ johnAbilities = ["stagger"], opAbilities = [], opComposure = 0, teams = ["pc", "npc"] } = {}) {
   const board = createBoard({ cols: 8, rows: 5 });
-  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 3 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: teams[0], rating: 3 });
   john.abilities = johnAbilities.map((id) => ({ id, name: abilityInfo(id).name, milestone: 1 }));
-  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: teams[1], rating: 1 });
   op.abilities = opAbilities.map((id) => ({ id, name: abilityInfo(id).name, milestone: 1 }));
   if (opComposure) op.skills.Composure = opComposure;
   op.hp.stability = 10; op.hp.core = 10;
@@ -294,6 +294,16 @@ test("Stagger: a critical Punch stops the target's stopwatch for 2 s", () => {
   assert.equal(op.atb, atb, "Decision meter stands still while Staggered");
   combat.advance(1);
   assert.ok(op.atb > atb, "and moves again once the 2 s are over");
+});
+
+test("Stagger: every NPC's critical Punch does it without the Ability; a PC still needs it (Jason, 2026-12-24)", () => {
+  for (const [teams, staggers] of [[["npc", "pc"], true], [["pc", "npc"], false]]) {
+    const { combat, p, op } = staggerDuel({ johnAbilities: [], teams });
+    assert.equal(p.outcome.critical, true);
+    combat.confirmDamageRoll();
+    combat.submitRoll([1]);
+    assert.equal((op.staggerUntil ?? 0) > combat.state.time, staggers, teams[0]);
+  }
 });
 
 test("Poise Under Pressure: cancel the phase multiplier, then ignore the interrupt and the Stagger", () => {

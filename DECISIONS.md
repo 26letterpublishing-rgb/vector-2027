@@ -8232,3 +8232,6 @@ Jason: "Automated Reverence awards cap at 10 per session. GM giving reverence do
 - Not counted: the GM's gifts, \*a Keyword's Reverence reward (the GM set it), and \*starting Reverence.
 - \*Only Reverence they actually got counts: nothing is used up while they already hold 10. \*With the Magic 8 Ball's double Reverence, each award counts as 2.
 - Reset Combat and practice put the count back. \*The message for the last one adds "That's the last automatic Reverence this session." \*Luck Snowball's card now says "up to 10 per session".
+
+## Every NPC can Stagger (Jason, 2026-12-24)
+Jason: "Let's make it so that all NPCs can cause Stagger." Same rule as the players' Stagger Ability\*: a critical Melee hit (Punch or blade) stops the target's stopwatch or Decision meter for 2 s. Poise and Shrug It Off work as before. \*Allied NPCs have it too. Players still need the Ability.

@@ -4702,11 +4702,11 @@ export class Combat {
     // Knockdown (Beanbag Riot Gun): every hit knocks them prone (1 Poise to stay up).
     if (pf.knockdown && landed && !target.defeated && !target.prone && !this.inMech(target)) offer.push("knockdown");
     if (!target.defeated && reachedHp && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) offer.push("interrupt");
-    // Stagger: a critical Melee hit (Punch or blade) stops the target's stopwatch.
+    // Stagger: a critical Melee hit (Punch or blade) stops the target's stopwatch. Every NPC has this (Jason, 2026-12-24).
     // Electric damage always Staggers a Mech (Jason).
     // Electro-Staff: a hit Stuns (1 s, 3 s on a critical).
     if (pf.stun && landed && !target.defeated) p.stunSeconds = p.outcome.critical ? pf.stun.critical : pf.stun.seconds;
-    const staggers = (p.outcome.critical && (pf.kind === "punch" || pf.kind === "melee") && ownsAbility(A, "stagger")) || (pf.electric && this.inMech(target)) || Boolean(pf.stun);
+    const staggers = (p.outcome.critical && (pf.kind === "punch" || pf.kind === "melee") && (A.team === "npc" || ownsAbility(A, "stagger"))) || (pf.electric && this.inMech(target)) || Boolean(pf.stun);
     if (landed && !target.defeated && staggers) offer.push("stagger");
     // Poise Under Pressure: the target may spend Poise to ignore them.
     if (offer.length && this.poiseLeft(target) > 0) {
