@@ -8353,3 +8353,12 @@ Vector Score of 180, 1 ball. "Use the Golden Token in your ability tab / One tim
 - One Free Reroll at that Milestone draws from the same pool*. The spent token stays on the Abilities tab as "used"*. It asks before it is used*.
 - For characters made before this, everything in their pool, offered, passed on, banned, or locked counts as already seen.
 - The plastic is "a tiny bit scratched up and a tiny bit foggy".
+- Jason said yes to leaving out Black Market Abilities and keeping the Ghost Eyes ones that work without a Null roll.
+
+## Full Moon (2026-12-25)
+Jason picked "Moon Phases": the Amp follows the moon, ×1 at the new moon up to ×2 at the full moon. "CHA 10, Self Control 3, Awareness 3, Animal
+Ken 3. Vector score 100+", 1 ball*.
+- One full cycle every 2 in-game days, by the play clock (Jason chose this over the real 29.5-day moon), so rests and the GM's Pass time move it.
+- A campaign starts at a new moon, so it is full at midnight every second night*. The Amp follows how much of the moon is lit (×1.5 at a half moon).
+- It multiplies with other Amps. The Ability's card shows the phase and the Amp right now*. The ball shows the phases one after another*.
+- Without a play clock (Explore Features) the Amp is ×1*.

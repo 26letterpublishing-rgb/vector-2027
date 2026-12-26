@@ -3,6 +3,7 @@
 // Big flashes stay at 3 a second or fewer. calm (reduced motion): the skins stand still and nothing flies.
 import * as THREE from "../vendor/three.module.min.js";
 import { EARTH_LOOK } from "./earthball.js";
+import { MOON_LOOK, moonColor, moonGlow } from "./moonball.js";
 import { TOKEN_LOOK, newToken, tokenMove } from "./goldentokenball.js";
 import { PLANET_LOOK, planetColor, RINGED } from "./planetballs.js";
 
@@ -71,6 +72,8 @@ export const RARE = {
   saturn: { skin: 49, planet: 6, size: () => 1.35, off: (p) => { p(HALO, 0, 0, -1.05, 1.9, [1, 0.86, 0.6], 0.35); } },
   uranus: { skin: 50, planet: 7, size: () => 1.35, off: (p) => { p(HALO, 0, 0, -1.05, 1.9, [0.6, 0.95, 1], 0.4); } },
   neptune: { skin: 51, planet: 8, off: (p) => { p(HALO, 0, 0, -1.05, 2.5, [0.3, 0.5, 1], 0.75); } },
+  // Full Moon: the moon in its phases; its glow grows with it (ui/moonball.js).
+  "full-moon": { skin: 53, moon: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.6, [0.78, 0.86, 1], 0.12 + 0.68 * moonGlow(t)); } },
   // The Golden Token: a gold token rattling in a clear, scratched capsule (ui/goldentokenball.js).
   "golden-token": { skin: 52, token: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.5, GOLD, 0.45); twinkle(p, t, [1, 0.93, 0.65], 1, 0.8, 0.55); } },
   // Earth: the planet, turning under moving clouds (EARTH_LOOK in ui/earthball.js).
@@ -257,6 +260,10 @@ export function ballMaterial(kind, own, map) {
         .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${planetColor(rare.planet)}`);
       return;
     }
+    if (rare.moon) {
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; uniform mat4 modelViewMatrix; varying vec3 vP;\n${MOON_LOOK}`).replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${moonColor}`);
+      return;
+    }
     if (rare.token) {
       Object.assign(s.uniforms, { uCoin: coin, uCoinAt: coinAt });
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform mat4 modelViewMatrix;\n${TOKEN_LOOK}`)
@@ -307,7 +314,7 @@ export function ballMaterial(kind, own, map) {
         float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
-  m.customProgramCacheKey = () => (rare.token ? "ball-token" : rare.planet ? `ball-planet-${rare.planet}` : rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
+  m.customProgramCacheKey = () => (rare.moon ? "ball-moon" : rare.token ? "ball-token" : rare.planet ? `ball-planet-${rare.planet}` : rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
   return m;
 }
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);

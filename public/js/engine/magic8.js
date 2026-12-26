@@ -6,6 +6,7 @@
 //   visions 1 · reverence 2 · milestones 3 · amp 5 · rolls 7 · market 8. (4 and 6 are given once.)
 // The room (the GM's computer) keeps { on, nextMilestone, due } and Begin Session clears it.
 import { withMarsAmp } from "./planets.js"; // Mars
+import { withMoonAmp } from "./moon.js"; // Full Moon
 export const MAGIC_8 = "magic-8-ball";
 export const EIGHT = { nul: 20, score: 100, sides: 8, xp: 10, gold: 25, karma: 100, yomi: 20, amp: 2, rolls: 5, milestoneMs: 30 * 60000, revealMs: 6500 };
 // word: on the die in the window; text: the award.
@@ -34,7 +35,7 @@ const withElevenAmp = (c, own) => (c?.poolParty?.amp || (c?.abilities || []).som
   ? { ...own, amp: Math.round((own.amp || 1) * 1.1 * 10000) / 10000, ampName: [own.ampName, "11 Ball"].filter(Boolean).join(" · ") } : own);
 // Award 5: a ×2 Amp, multiplied with the hit's other Amps. own: { amp, ampName } or {}.
 export function withEightAmp(c, own = {}) {
-  own = withMarsAmp(c, withElevenAmp(c, own));
+  own = withMoonAmp(c, withMarsAmp(c, withElevenAmp(c, own)));
   if (!eightOn(c, "amp")) return own;
   return { ...own, amp: Math.round((own.amp || 1) * EIGHT.amp * 10000) / 10000, ampName: [own.ampName, "Magic 8 Ball"].filter(Boolean).join(" · ") };
 }

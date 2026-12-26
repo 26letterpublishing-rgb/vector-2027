@@ -11,6 +11,7 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
+import { moonTick } from "../engine/moon.js";
 import { notePool, poolOf, returnLocks, useGoldenToken } from "../engine/tokenpool.js";
 import { addAward, ballsFor, recentOffers, rememberReroll, rollOffer } from "../engine/milestoneoffers.js";
 import { giveAttributeAwards } from "../engine/attrawards.js";
@@ -213,7 +214,7 @@ export class LobbyHost {
     // Cart Mart deliveries arrive on the play clock: check every second.
     this.clock = newClock();
     setInterval(() => { if (this.code && this.clockOf === this.code) beatClock(this.code, this.clock); }, 1000);
-    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.eightTick(); this.poolTick(); this.earthTick(); this.noteBirthdays(); } }, 1000);
+    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.eightTick(); this.poolTick(); this.earthTick(); this.moonTick(); this.noteBirthdays(); } }, 1000);
   }
 
   // ---- Play clock (Begin Session, Pause / Resume, Pass time) ----
@@ -1248,6 +1249,9 @@ export class LobbyHost {
       this.toInbox({ from: "network", fromName: "Vector", to: "gm", toName: "GM", text: `The Twelfth Hour (${this.nameOf(pid)}): ${text.replace(/your /g, "their ")}` });
     }
   }
+
+  // Every second: the moon, for whoever has the Full Moon (a fight's own page does it during a fight).
+  moonTick() { if (moonTick(Object.values(this.characters), this.clockNow)) { this.save(); this.broadcast(); this.onChange(); } }
 
   // Every second between fights: Earth heals its owner, by the play clock (a fight's own page does it during a fight).
   earthTick() {
@@ -2298,7 +2302,7 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
 }
 
 // The parts of a character only the GM's computer ever changes (playerView).
-const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "bmSignals", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "fameUsed", "poolParty", "poolSeen", "record"];
+const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "bmSignals", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "fameUsed", "poolParty", "poolSeen", "record", "moon"];
 // What a player sees when something has to wait for the GM's computer (Jason, 2026-12-15).
 const WAITS = (what) => `${what} goes through as soon as the GM's computer is back.`;
 

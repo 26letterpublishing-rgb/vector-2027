@@ -8,6 +8,7 @@ import { CARRY_RULES, LOOT_RULES, SLEEP_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTR
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
+import { moonTick } from "./engine/moon.js";
 import { loadClock, saveClock, beatClock, clockMs, clockView, followFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
 import { COUPON_DISCOUNT } from "./engine/itemuse.js"; // the Coupon Exploit
 import { aftermarketRolls } from "./engine/aftermarket.js"; // Black Courier: Aftermarket
@@ -606,8 +607,9 @@ if (playClock) {
       saveClock(ENCOUNTER.code, playClock);
       lastBeat = 0; // tell the players now: a held clock doesn't tick on their phones
     }
-    const roster = readRoster();
-    let changed = false;
+    const now = clockMs(playClock), roster = readRoster();
+    moonTick(combat.state.units.map((u) => u.character), now); // Full Moon
+    let changed = moonTick(Object.values(roster), now);
     for (const [pid, c] of Object.entries(roster)) {
       const bill = primeBill(c, clockMs(playClock));   // Prime's weekly fee
       const orders = deliverDue(c, clockMs(playClock));

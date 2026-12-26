@@ -10,6 +10,7 @@
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
 import { BALL_2, BALL_3, BALL_4, BALL_5, BALL_7, BALL_9, BALL_10, BALL_11, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16, CUE, POOL, isPoolBall, partyMastery, poolBallsOut } from "./poolballs.js";
 import { EARTH, EARTH_RULES } from "./earth.js";
+import { FULL_MOON, MOON } from "./moon.js";
 import { GOLDEN_TOKEN, TOKEN_RULES } from "./goldentoken.js";
 import { PLANETS, PLANET_NEEDS } from "./planets.js";
 import { BOWLING, BOWLING_BALL } from "./bowlingball.js";
@@ -526,6 +527,11 @@ SKILL_ABILITIES[GOLDEN_TOKEN] = { // (engine/goldentoken.js, engine/tokenpool.js
   needs: (c) => attributeRating(c, "CHA") >= TOKEN_RULES.cha && vectorScoreOf(c) >= TOKEN_RULES.score, ballsFor: () => 1,
   text: "Use it once: at your next Milestone, you choose only from Abilities that have never been in your pool, even ones from other Classes.",
 };
+SKILL_ABILITIES[FULL_MOON] = {
+  title: "Full Moon", attr: "CHA", requires: {}, tagText: "Amp",
+  needs: (c) => attributeRating(c, "CHA") >= MOON.cha && MOON.skills.every((k) => skillLevel(c, k) >= MOON.skill) && vectorScoreOf(c) >= MOON.score, ballsFor: () => 1,
+  text: "Your Amp follows the moon: ×1 at the new moon, up to ×2 at the full moon. The moon goes through all its phases every 2 in-game days.",
+};
 SKILL_ABILITIES[EARTH] = {
   title: "Earth", attr: "HTH", requires: {}, tagText: "Healing",
   needs: (c) => attributeRating(c, "HTH") >= EARTH_RULES.hth && EARTH_RULES.skills.every((k) => skillLevel(c, k) >= EARTH_RULES.skill) && vectorScoreOf(c) >= EARTH_RULES.score, ballsFor: () => 1,
@@ -924,6 +930,7 @@ const CARD_RULES = {
   "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
   ...Object.fromEntries(Object.entries(PLANETS).map(([id, p]) => [id, p.rules])),
   [GOLDEN_TOKEN]: ["Use it once, on your Abilities tab", "At your next Milestone, you choose only from Abilities that have never been in your pool"],
+  [FULL_MOON]: ["Your Amp follows the moon: ×1 at the new moon, up to ×2 at the full moon", "A full moon every 2 in-game days"],
   [EARTH]: ["You heal 1 Stability and 1 Core every second"],
   [BOWLING_BALL]: ["Momentum Attack adds +0.75 for each hex", "You drift twice as far after a Sprint"],
   [MARBLE]: ["+5 Move Speed"],
@@ -974,7 +981,7 @@ export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
   Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade", THE_ONE, BALL_5, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16],
-  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", BOWLING_BALL, BASE_BALL, EYE_BALL, SIX_BALL, BALL_2, BALL_3, BALL_4, BALL_9, BALL_11],
+  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", BOWLING_BALL, BASE_BALL, EYE_BALL, FULL_MOON, SIX_BALL, BALL_2, BALL_3, BALL_4, BALL_9, BALL_11],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes", EARTH],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule", MARBLE],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],
