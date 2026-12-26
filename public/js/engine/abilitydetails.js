@@ -106,6 +106,7 @@ export const ABILITY_DETAILS = {
   "the-marble": { use: "Always on, whenever you move.", example: "Your Move Speed was 9. Now it is 14, so a 10-hex run takes 2.1 seconds instead of 3.3." },
   "base-ball": { use: "Always on, whenever you throw something.", example: "You could throw a grenade 16 hexes. Now you can throw it 32, and it deals twice the damage." },
   "eye-ball": { use: "Tap the eye in the Fire Gun window, with a Tripod set up and all 4 Aims.", example: "Your Perception multiplier is ×12. With the Eye open it's ×48, and the shot takes 12 more seconds in all." },
+  "solar-eclipse": { use: "Always on. The other PC's player has to be connected. If nobody else can have the hallucination, you do.", example: "You are about to hallucinate, and the 50% chance works. Another PC in your party, picked at random, hallucinates instead. If it comes with a prize, the prize is theirs." },
   "magic-8-ball": { use: "Tap it on your Abilities tab, once per session.", example: "You shake it and it shows a 5. Everyone in the party has a ×2 Amp for the rest of the session." },
   "pool-cue": { use: "Always on.", example: "The GM can't raise any of your Network settings. They all stay at 0." },
   "pool-2": { use: "Always on, whenever you hit someone in a fight.", example: "You hit for 40. They take 40, and then they take 40 again." },

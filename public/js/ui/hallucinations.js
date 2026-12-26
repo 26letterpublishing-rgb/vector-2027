@@ -80,7 +80,8 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, ghostPenalty, pickLeastSeen, seenFromClocks, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, tooEarly, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
+import { ECLIPSE, eclipsed } from "../engine/eclipse.js";
+import { COSMOS_INSIGHTS, hallucinates, hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, ghostPenalty, pickLeastSeen, seenFromClocks, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, tooEarly, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -1386,7 +1387,12 @@ function play(h, { forced = false } = {}) {
   return true;
 }
 // The GM's quiet Inbox line (a real room only).
-function tellGM(h) { countSeen(h.id); if (ROOM && lobbyClient) lobbyClient.hallucinated(h.gmName, Boolean(h.truth)); }
+function tellGM(h) {
+  countSeen(h.id);
+  const by = clock?.from?.[h.id]; // whose Solar Eclipse sent it
+  if (by) delete clock.from[h.id];
+  if (ROOM && lobbyClient) lobbyClient.hallucinated(h.gmName, Boolean(h.truth), by);
+}
 
 // ------------------------------------------------------------ change ---
 // The Change ones (Jason, 2026-12-22: "trigger right away but wont immediately show themselves until the player clicks
@@ -1508,11 +1514,35 @@ const pickNext = () => {
   if (id) picking.push(id);
   return id;
 };
+// Solar Eclipse (engine/eclipse.js). asked: the ones being offered to the others now (id -> key); they don't play until the answer.
+// gifts: sent to this phone, joining the queue at the next tick. This player is never told.
+const asked = new Map(), gifts = [];
+function giveAway(id) {
+  if (asked.has(id) || !lobbyClient || lobbyClient.gmOnline === false) return;
+  const key = `${lobbyClient.playerId}-${Date.now().toString(36)}-${id}`;
+  const stay = () => { if (asked.get(id) === key) asked.delete(id); };
+  asked.set(id, key);
+  setTimeout(stay, ECLIPSE.waitMs); // no answer: it stays
+  lobbyClient.ghostNow({ type: "ghost-send", key, id }).catch(stay);
+}
+// The ones that need something of the player's own (Ghost Eyes' hidden information, the Stats view, two fingers...). The rest wait for their moment.
+const NEEDS_THEIRS = [29, 30, 32, 33, 34, 35, 36, 39, 40, 67, 68, 69, 79, 90, 91];
+function couldHave(id) {
+  const c = me(), h = byId(id);
+  if (!c || c.deceased || !h || locked(h) || unseen.has(id) || clock?.queue.includes(id) || gifts.some((g) => g.id === id)) return false;
+  if (h.n === 81 && insightTier(c) < COSMOS_INSIGHTS) return false;
+  return !NEEDS_THEIRS.includes(h.n) || canPlay(h);
+}
+export function ghostSent(msg) {
+  if (msg.type === "ghost-offer") lobbyClient?.ghostNow({ type: "ghost-answer", key: msg.key, ok: couldHave(msg.id) }).catch(() => {});
+  else if (msg.type === "ghost-take") { if (byId(msg.id)) gifts.push({ id: msg.id, by: msg.by }); }
+  else if (msg.type === "ghost-result") { asked.delete(msg.id); if (msg.sent && clock) { take(msg.id); saveClock(); } }
+}
 let savedAt = 0;
 function tickClock() {
   if (!ROOM) return;
   const c = me();
-  if (!c || !hasGhostEyes(c) || !lobbyClient) return;
+  if (!c || !hallucinates(c) || !lobbyClient) return;
   const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
   if (key !== clockKey) { clockKey = key; clock = loadClock(key);
     for (const id of clock.hidden.filter((x) => locked(byId(x)))) { clock.hidden = clock.hidden.filter((x) => x !== id); if (!clock.queue?.includes(id)) (clock.queue ||= []).push(id); }
@@ -1522,8 +1552,11 @@ function tickClock() {
   const before = JSON.stringify(clock);
   const waiting = H.filter((h) => ARMED[h.n] && armed[ARMED[h.n]] && !clock.queue.includes(h.id)).map((h) => h.id);
   if (JSON.stringify(waiting) !== JSON.stringify(clock.armed || [])) { clock.armed = waiting; saveClock(); }
-  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), penalty: ghostPenalty(c, attributeRating(c, "NUL")), pick: () => pickNext() });
+  for (const g of gifts.splice(0)) if (!clock.queue.includes(g.id)) { clock.queue.push(g.id); (clock.from ||= {})[g.id] = g.by; }
+  const eyes = hasGhostEyes(c), nul = eyes ? attributeRating(c, "NUL") : 1; // (without them: only what is sent)
+  const fresh = tickGhostQueue(clock, { playMs: eyes ? lobbyClient.realPlayMs ?? lobbyClient.clockMs : null, nul, penalty: ghostPenalty(c, nul), pick: () => pickNext() });
   picking = [];
+  for (const id of fresh) if (eclipsed(c)) giveAway(id);
   if (clock.queue.includes("cosmos")) {
     const was = JSON.stringify(clock.cosmos);
     clock.cosmos = watchMilestone(clock.cosmos, { pending: (c.pendingMilestones || []).map((m) => m.n), tier: insightTier(c) });
@@ -1543,7 +1576,7 @@ function tickClock() {
     if (JSON.stringify([clock.maze, clock.escape]) !== was) saveClock();
   }
   // The scarecrow, picked while practising: at once.
-  if (fresh.includes("scarecrow") && inPractice() && !slotTaken() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
+  if (fresh.includes("scarecrow") && !asked.has("scarecrow") && inPractice() && !slotTaken() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
   drain(fresh);
   // A saved scarecrow: it plays when the player hits the Training Dummy in practice.
   if (clock.queue.includes("scarecrow") && inPractice()) { try { practiceFrame().contentWindow.vectorOnDummyHit = scarecrowOnHit; } catch { /* not loaded yet */ } }
@@ -1572,12 +1605,12 @@ function fits(h, away) {
 function drain(fresh) {
   if (!clock.queue.length) { runPlayed = 0; return; }
   // The Change ones hide at once: nothing shows yet, so they need no gap and no turn.
-  for (const id of clock.queue.filter((x) => byId(x)?.kind === "change" && !unseen.has(x) && fits(byId(x), false))) if (play(byId(id))) { take(id); saveClock(); }
+  for (const id of clock.queue.filter((x) => byId(x)?.kind === "change" && !asked.has(x) && !unseen.has(x) && fits(byId(x), false))) if (play(byId(id))) { take(id); saveClock(); }
   // (the gaps count from when the last one finished: while one is still on screen the count starts over)
   if (busy()) { lastPlayAt = Date.now(); return; }
   if (!present() || Date.now() - backAt <= 400) return; // back from being away: a moment first
   const away = Date.now() - lastInput >= AFK_MS && !inFight();
-  const ready = clock.queue.filter((id) => fits(byId(id), away) && byId(id).kind !== "change");
+  const ready = clock.queue.filter((id) => !asked.has(id) && fits(byId(id), away) && byId(id).kind !== "change");
   if (away) ready.sort((a, b) => (byId(a).kind === "wake") - (byId(b).kind === "wake")); // those that wait for the touch go last
   if (!ready.length) { runPlayed = 0; return; }
   // The Newbie Room: always 5 s (Jason, 2026-12-16: "In the Newbie room only, the timer only waits 5 seconds ever
@@ -1600,7 +1633,7 @@ function drain(fresh) {
 }
 function saveClock() { if (!clock || !clockKey) return; savedAt = Date.now(); try { localStorage.setItem(clockKey, JSON.stringify(clock)); } catch { /* storage blocked */ } }
 function scarecrowOnHit() {
-  if (!clock?.queue.includes("scarecrow") || locked(byId("scarecrow"))) return;
+  if (!clock?.queue.includes("scarecrow") || asked.has("scarecrow") || locked(byId("scarecrow"))) return;
   setTimeout(() => { if (clock?.queue.includes("scarecrow") && !slotTaken() && playScarecrow()) { take("scarecrow"); saveClock(); logScarecrow(); } }, 700); // after the hit lands
 }
 let backAt = 0, wasHere = true;
@@ -1614,7 +1647,7 @@ const inPractice = () => Boolean(practiceFrame());
 function playScarecrow() {
   try { return Boolean(practiceFrame()?.contentWindow?.vectorScarecrow?.({ noFlash: noFlashOn() })); } catch { return false; }
 }
-function logScarecrow() { countSeen("scarecrow"); if (ROOM && lobbyClient) lobbyClient.hallucinated(H.find((h) => h.n === 54).gmName, false); }
+function logScarecrow() { tellGM(byId("scarecrow")); }
 
 // ------------------------------------------------------------ install moment ---
 // When Null is first revealed on this device (installing Ghost Eyes): the sheet glitches and the

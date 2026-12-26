@@ -23,6 +23,9 @@ export const GHOST_RULES = {
 
 export const hasGhostEyes = (c) => cyberCount(c, "ghost-eye") > 0;
 
+// Someone who can: with Ghost Eyes, or sent one by another PC's Solar Eclipse (engine/eclipse.js).
+export const hallucinates = (c) => hasGhostEyes(c) || Boolean(c?.ghostSent);
+
 export function waitMinutes(nul) {
   const n = Math.max(1, Math.min(GHOST_RULES.nullMax, Math.floor(Number(nul) || 1)));
   return GHOST_RULES.slowMinutes - ((GHOST_RULES.slowMinutes - GHOST_RULES.fastMinutes) * (n - 1)) / (GHOST_RULES.nullMax - 1);

@@ -17,6 +17,7 @@ import { PLANETS, PLANET_NEEDS } from "./planets.js";
 import { BOWLING, BOWLING_BALL } from "./bowlingball.js";
 import { MARBLE, MARBLE_RULES } from "./marble.js";
 import { SOCCER, SOCCER_BALL } from "./soccerball.js";
+import { ECLIPSE, SOLAR_ECLIPSE } from "./eclipse.js";
 import { BASE, BASE_BALL } from "./baseball.js";
 import { EYE, EYE_BALL } from "./eyeball.js";
 import { SIX, SIX_BALL } from "./sixball.js";
@@ -578,6 +579,11 @@ SKILL_ABILITIES[EYE_BALL] = {
   needs: (c) => ownsAbility(c, "quick-aim-5") && vectorScoreOf(c) >= EYE.score, needsText: "Quick Aim V", ballsFor: () => 1,
   text: "With a Tripod set up and all 4 Aims, you can open the Eye: Amp ×4, but +6 s Preparation and +6 s Recovery.",
 };
+SKILL_ABILITIES[SOLAR_ECLIPSE] = {
+  title: "Solar Eclipse", attr: null, requires: {}, tagText: "Hallucinations",
+  needs: (c) => nulRating(c) >= ECLIPSE.nul && vectorScoreOf(c) >= ECLIPSE.score, ballsFor: () => 1,
+  text: "Each time you would hallucinate, there is a 50% chance it goes to another random PC instead.",
+};
 SKILL_ABILITIES[MAGIC_8] = {
   title: "Magic 8 Ball", attr: null, requires: {}, tagText: "Once per session",
   needs: (c) => nulRating(c) >= EIGHT.nul && vectorScoreOf(c) > EIGHT.score, ballsFor: () => 1,
@@ -952,6 +958,7 @@ const CARD_RULES = {
   [EARTH]: ["You heal 1 Stability and 1 Core every second"],
   [BOWLING_BALL]: ["Momentum Attack adds +0.75 for each hex", "You drift twice as far after a Sprint"],
   [MARBLE]: ["+5 Move Speed"],
+  [SOLAR_ECLIPSE]: ["Each time you would hallucinate, there is a 50% chance it goes to another random PC instead"],
   [SOCCER_BALL]: ["Throwing back a grenade takes 80% less time"],
   [BASE_BALL]: ["You throw twice as far", "Grenades, Spears, and objects you throw deal twice the damage"],
   [EYE_BALL]: ["With a Tripod set up and all 4 Aims, tap the eye to open it", "Amp ×4 on that shot", "+6 s Preparation and +6 s Recovery"],

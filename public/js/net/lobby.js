@@ -60,7 +60,8 @@ import { mandelaSwap } from "../engine/mandela.js";
 import { fenceItem, exchange } from "../engine/courier.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
-import { ghostIntel, hasGhostEyes, fadePenalty } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
+import { ghostIntel, hallucinates, hasGhostEyes, fadePenalty } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
+import { ECLIPSE, SOLAR_ECLIPSE, eclipseTargets } from "../engine/eclipse.js";
 import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
 import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
@@ -1574,19 +1575,21 @@ export class LobbyHost {
     if (message.type === "sh-read-receipts") return this.readReceipts(playerId);
     if (message.type === "sh-leak") return this.leakScript(playerId);
     // Ghost Eyes (2026-12-06): a quiet line after each hallucination, already read.
+    if (message.type === "ghost-send") return this.ghostSend(playerId, message);
+    if (message.type === "ghost-answer") return this.ghostOffers?.[String(message.key || "")]?.(playerId, Boolean(message.ok));
     if (message.type === "hallucination") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c)) return;
+      if (!c || !hallucinates(c)) return;
       // #47 bit them: remembered for #69 (2026-12-16).
       if (String(message.name || "").startsWith(SKULL_BITE) && !c.skullBitten) { c.skullBitten = true; this.save(); this.broadcast(); }
       const xp = eightOn(c, "visions") ? EIGHT.xp : 0; // the Magic 8 Ball's award 1
       if (xp) { c.xp = (c.xp || 0) + xp; this.save(); this.broadcast(); }
-      return this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} just hallucinated: ${String(message.name || "").slice(0, 120)}${message.truth ? " (true)" : ""}${xp ? ` (+${xp} XP)` : ""}`, unread: false });
+      return this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} just hallucinated: ${String(message.name || "").slice(0, 120)}${message.truth ? " (true)" : ""}${this.characters[message.by] && message.by !== playerId ? ` (sent by ${this.characters[message.by].name}'s Solar Eclipse)` : ""}${xp ? ` (+${xp} XP)` : ""}`, unread: false });
     }
     // #68 (2026-12-16): arm the Reverence glitch for this player's next spend (engine/revglitch.js).
     if (message.type === "rev-glitch-arm") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c)) return;
+      if (!c || !hallucinates(c)) return;
       armRevGlitch(c);
       this.save(); this.broadcast(); this.onChange();
       return;
@@ -1594,7 +1597,7 @@ export class LobbyHost {
     // #67 was found and ran off: remembered for #79 (2026-12-21), where it climbs out of the lens.
     if (message.type === "lens-head-seen") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c) || c.lensHeadSeen) return;
+      if (!c || !hallucinates(c) || c.lensHeadSeen) return;
       c.lensHeadSeen = true;
       this.save(); this.broadcast();
       return;
@@ -1602,14 +1605,14 @@ export class LobbyHost {
     // #76 (2026-12-21): an extra die for this player's next check outside a fight (engine/extradie.js).
     if (message.type === "extra-die-arm") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c) || !armExtraDie(c)) return;
+      if (!c || !hallucinates(c) || !armExtraDie(c)) return;
       this.save(); this.broadcast(); this.onChange();
       return;
     }
     // #75 (2026-12-21): the wheel of misfortune stopped; its prize is real.
     if (message.type === "wheel-prize") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c)) return;
+      if (!c || !hallucinates(c)) return;
       const what = applyWheelPrize(c, message.prize, this.bmRoom.session);
       if (!what) return;
       this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name}'s wheel landed on ${what}.`, unread: false });
@@ -1619,7 +1622,7 @@ export class LobbyHost {
     // #87 (2026-12-22): Vector: Escape the Network: the Karma, Yomi and personal Milestone won in the game are real.
     if (message.type === "escape-prize") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c)) return;
+      if (!c || !hallucinates(c)) return;
       const got = applyEscapePrize(c, message);
       if (!got) return;
       if (got.milestone) this.ownMilestone(c);
@@ -1630,7 +1633,7 @@ export class LobbyHost {
     // #89 (2026-12-22): the 096 maze: the Karma found in it is real. One Inbox line, once it's over.
     if (message.type === "maze-prize") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c)) return;
+      if (!c || !hallucinates(c)) return;
       const got = applyMazePrize(c, message);
       if (!got) return;
       if (got.text) this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} ${got.text}.`, unread: false });
@@ -1640,7 +1643,7 @@ export class LobbyHost {
     // #80 (2026-12-21): the claw machine: the ball that fell down the chute is a real Ability. Offers of it are swapped.
     if (message.type === "claw-prize") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c)) return;
+      if (!c || !hallucinates(c)) return;
       const info = applyClawPrize(c, message.id);
       if (!info) return;
       refreshOffers(c);
@@ -1652,7 +1655,7 @@ export class LobbyHost {
     // #69 (2026-12-16): the skull flew past this Ghostwalker; it flies past every other active PC in turn.
     if (message.type === "skull-flyby") {
       const c = this.characters[playerId];
-      if (!c || !hasGhostEyes(c) || !c.skullBitten) return;
+      if (!c || !hallucinates(c) || !c.skullBitten) return;
       const others = this.players.filter((p) => p.online && p.id !== playerId && this.characters[p.id] && !this.characters[p.id].deceased);
       others.forEach((p, i) => this.send({ type: "skull-flyby", order: i + 1 }, p.id));
       return;
@@ -2228,6 +2231,30 @@ export class LobbyHost {
     message = keepForPlayer(this.code, to, message);
     return post(`/api/room/${this.code}/to-players`, { token: this.token, to, message }).catch(() => this.sendAgain(message, to));
   }
+  // Solar Eclipse (engine/eclipse.js): a player's phone gives a hallucination away; the first of the others, at random, who can have it does.
+  async ghostSend(playerId, { key, id }) {
+    const c = this.characters[playerId], started = Date.now();
+    key = String(key || "").slice(0, 60); id = String(id || "").slice(0, 60);
+    if (!c || !key || !id || !ownsAbility(c, SOLAR_ECLIPSE)) return;
+    this.ghostOffers ||= {};
+    let to = null;
+    for (const p of eclipseTargets(playerId, this.players, this.characters)) {
+      if (Date.now() - started > ECLIPSE.allMs - ECLIPSE.offerMs) break;
+      const ok = await new Promise((done) => {
+        const t = setTimeout(() => done(false), ECLIPSE.offerMs); t.unref?.();
+        this.ghostOffers[key] = (who, yes) => { if (who === p) { clearTimeout(t); done(yes); } };
+        this.send({ type: "ghost-offer", key, id }, p);
+      });
+      if (ok && this.characters[p]) { to = p; break; }
+    }
+    delete this.ghostOffers[key];
+    this.send({ type: "ghost-result", key, id, sent: Boolean(to) }, playerId);
+    if (!to) return;
+    const other = this.characters[to];
+    if (!hasGhostEyes(other) && !other.ghostSent) { other.ghostSent = true; this.save(); this.broadcast(); } // without Ghost Eyes: what they hallucinate counts now
+    this.send({ type: "ghost-take", id, by: playerId }, to);
+  }
+
   // It couldn't be sent: a check, message or card tries again (the phone shows each one once). Never a character: an old
   // copy could arrive after a newer one.
   sendAgain(message, to, n = 0) {
@@ -2312,16 +2339,16 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
 }
 
 // The parts of a character only the GM's computer ever changes (playerView).
-const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "bmSignals", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "fameUsed", "poolParty", "poolSeen", "record", "moon"];
+const GM_DECIDES = ["blackMarket", "shopStock", "shopNew", "bmRoom", "bmKnown", "bmSignals", "net", "network", "ghost", "superiorUsed", "eight", "eightUsed", "fameUsed", "poolParty", "poolSeen", "record", "moon", "ghostSent"];
 // What a player sees when something has to wait for the GM's computer (Jason, 2026-12-15).
 const WAITS = (what) => `${what} goes through as soon as the GM's computer is back.`;
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostQueueAll }) {
+  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostQueueAll, onGhostSent }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostQueueAll };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostQueueAll, onGhostSent };
     this.clock = null;        // play clock view from the GM, and when it arrived
     this.clockAt = 0;
     this.playerId = playerId;
@@ -2493,6 +2520,7 @@ export class LobbyGuest {
     if (msg.type === "alarm") return this.handlers.onAlarm?.(msg);
     // Campaign Ends (Jason, 2026-12-16): the GM rolls the end credits on every player's screen too.
     if (msg.type === "credits") return this.handlers.onCredits?.(msg);
+    if (["ghost-offer", "ghost-result", "ghost-take"].includes(msg.type)) return this.handlers.onGhostSent?.(msg); // Solar Eclipse
     if (msg.type === "ghost-queue-all") return this.handlers.onGhostQueueAll?.(msg);
     if (msg.type === "delivered") return this.handlers.onDelivered?.(msg);
     if (msg.type === "order-placed") { this.buying = false; return this.handlers.onOrderPlaced?.(msg); }
@@ -2737,9 +2765,12 @@ export class LobbyGuest {
   }
 
   // Ghost Eyes (2026-12-06): tell the GM's inbox which hallucination just played here.
-  hallucinated(name, truth = false) {
-    return this.sendLater({ type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth) }, { fail: () => {} });
+  // by: whose Solar Eclipse sent it.
+  hallucinated(name, truth = false, by = null) {
+    return this.sendLater({ type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth), ...(by ? { by } : {}) }, { fail: () => {} });
   }
+  // Solar Eclipse: asked and answered at once or not at all (never kept for later: the hallucination would be long gone).
+  ghostNow(message) { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message }); }
   // #68 / #69 (2026-12-16): arm the Reverence glitch; the skull flew past me (the other PCs next).
   lensHeadSeen() { return this.sendLater({ type: "lens-head-seen" }, { fail: () => {} }); }
   armExtraDie() { return this.sendLater({ type: "extra-die-arm" }, { fail: () => {} }); }

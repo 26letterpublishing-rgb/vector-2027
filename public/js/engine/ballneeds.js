@@ -10,6 +10,7 @@ import { CYBERNETICS } from "./cybernetics.js";
 import { BASE, BASE_BALL } from "./baseball.js";
 import { BOWLING, BOWLING_BALL } from "./bowlingball.js";
 import { EARTH, EARTH_RULES } from "./earth.js";
+import { ECLIPSE, SOLAR_ECLIPSE } from "./eclipse.js";
 import { EYE, EYE_BALL } from "./eyeball.js";
 import { GOLDEN_TOKEN, TOKEN_RULES } from "./goldentoken.js";
 import { EIGHT, MAGIC_8 } from "./magic8.js";
@@ -44,6 +45,7 @@ const NEEDS = {
   // (Only shown in Examine Balls once the code is entered.)
   ...Object.fromEntries([[TELEPATHY, "Any Race but Human"], [LOGO_BALL, "Human"]].map(([id, who]) => [id, [note(who), score(SECRET.score), note(`${SECRET.chance * 100}% chance each Milestone`)]])),
   [EYE_BALL]: [own("quick-aim-5"), score(EYE.score)],
+  [SOLAR_ECLIPSE]: [at("NUL", ECLIPSE.nul), score(ECLIPSE.score)],
   [MAGIC_8]: [at("NUL", EIGHT.nul), over(EIGHT.score)],
   [SIX_BALL]: [at("NUL", SIX.rating), at("PER", SIX.rating), over(SIX.score)],
   "pool-cue": [any(over(190), [note("a Signal Hunter or Chaos Engineer"), score(90)])],

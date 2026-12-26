@@ -8391,3 +8391,11 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - The two secret balls: "require the Konami code to be entered while looking at the balls to show them." Keyboard only: "it requires a pc. thats fine". \*They're gone again once the list is closed.
 - Order (same day): "rare balls are at the bottom and more common ones are at the top. Base these ratings by the maximum possible balls the ability could have." Sections by that number (`mostBalls`), Vector Score balls included. \*Ban Hammer (its passes) and Overwrite (1 every 12 Milestones) have no top: ranked at 12 and 1. \*Secret ones last.
 - The One's ball: "glowing too much. make it way more subtle." One soft light behind it, a rare glint, less shine.
+
+## Solar Eclipse (Jason, 2026-12-26)
+- "Requirements: NUL 15+, Vector Score: 120+, One ball. Effect: There is a 50% chance your hallucinations will instead send to another random PC."
+- Jason's answers: any other PC whose phone is connected can get one, even without Ghost Eyes. If nobody can, it stays with the owner. Real prizes go to whoever receives it. A received one is never sent on, even by another Solar Eclipse. Only the GM is told, in the Inbox.
+- The ball: "have the shine around the eclipse look a bit more radiant and slightly more animated."
+- *A PC is passed over, and the next one is asked, when they already have that hallucination waiting, it's too early in the campaign for them, or it needs something of their own they don't have (Ghost Eyes' hidden information, the Stats view, a touch screen).
+- *The Newbie Room's "Queue all Hallucinations" is never sent on. #89 is never sent by itself: it follows #88 for whoever saw #88.
+(* = mine, not confirmed by Jason.)

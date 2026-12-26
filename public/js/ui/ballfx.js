@@ -6,6 +6,7 @@ import { EARTH_LOOK } from "./earthball.js";
 import { SOCCER_LOOK, soccerColor } from "./soccerball.js";
 import { BRAIN_LOOK, brainJelly, brainMove, newBrain } from "./brainball.js";
 import { LOGO_LOOK, logoPicture } from "./logoball.js";
+import { ECLIPSE_LOOK, eclipseColor, eclipseGlow } from "./eclipseball.js";
 import { MOON_LOOK, moonColor, moonGlow } from "./moonball.js";
 import { TOKEN_LOOK, newToken, tokenMove } from "./goldentokenball.js";
 import { PLANET_LOOK, planetColor, RINGED } from "./planetballs.js";
@@ -28,7 +29,7 @@ const twinkle = (p, t, c, n, size = 0.85, speed = 1.5) => { for (let i = 0; i < 
 // The Magic 8 Ball (Jason, 2026-12-24): pure black "like vantablack", with no light on it, and "above" every glow, so
 // nothing ever changes its black: it's drawn after the glass (0) and the auras (2 and 3).
 export const FLAT = new Set(["magic-8-ball"]);
-export const ballOrder = (kind) => (FLAT.has(kind) ? 5 : 0);
+export const ballOrder = (kind) => (FLAT.has(kind) || kind === "solar-eclipse" ? 5 : 0);
 
 export const RARE = {
   // The pool balls 2 to 16 and the Cue (Jason, 2026-12-24): painted plain (ui/ballskins.js); what flies off hints at the power.
@@ -77,6 +78,8 @@ export const RARE = {
   neptune: { skin: 51, planet: 8, off: (p) => { p(HALO, 0, 0, -1.05, 2.5, [0.3, 0.5, 1], 0.75); } },
   // The Soccer Ball: stitched leather, turning slowly (ui/soccerball.js).
   "the-soccer-ball": { skin: 54, soccer: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, [0.55, 0.95, 0.65], 0.25); twinkle(p, t, WHITE, 1, 0.9, 0.6); } },
+  // Solar Eclipse: bigger, a clear ball with the sun inside and room for its corona (ui/eclipseball.js). Drawn after the glows, so the moon stays black.
+  "solar-eclipse": { skin: 57, eclipse: true, size: () => 1.75, off: (p, t) => { const b = eclipseGlow(t); p(HALO, 0, 0, -1.05, 3.5 + 0.3 * b, [1, 0.74, 0.42], 0.42 * b); p(HALO, 0, 0, -1.05, 2.5, [0.7, 0.82, 1], 0.3 * b); } },
   // Full Moon: the moon in its phases; its glow grows with it (ui/moonball.js).
   "full-moon": { skin: 53, moon: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.6, [0.78, 0.86, 1], 0.12 + 0.68 * moonGlow(t)); } },
   // Telepathy: a jelly brain in the same plastic (ui/brainball.js). 26letterpublishing: glossy black, a white logo (ui/logoball.js).
@@ -262,6 +265,7 @@ export function ballMaterial(kind, own, map) {
   }
   if (!rare || rare.plain) return m;
   if (rare.token || rare.brain) m.transparent = true; // (it still hides the glow of what is behind it)
+  if (rare.eclipse) Object.assign(m, { transparent: true, depthWrite: false });
   if (rare.marble) Object.assign(m, { map: null, transparent: true, roughness: 0.04 });
   if (RINGED(rare.planet)) m.transparent = true; // (it still hides what is behind it: the empty part is discarded)
   if (rare.clear) Object.assign(m, { transparent: true, depthWrite: false, roughness: 0.02 });
@@ -275,6 +279,10 @@ export function ballMaterial(kind, own, map) {
     }
     if (rare.soccer) {
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; uniform mat4 modelViewMatrix; varying vec3 vP;\n${SOCCER_LOOK}`).replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${soccerColor}`);
+      return;
+    }
+    if (rare.eclipse) {
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT;\n${ECLIPSE_LOOK}`).replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${eclipseColor}`);
       return;
     }
     if (rare.moon) {
@@ -346,7 +354,7 @@ export function ballMaterial(kind, own, map) {
         float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
-  m.customProgramCacheKey = () => (rare.brain ? "ball-brain" : rare.logo ? "ball-logo" : rare.soccer ? "ball-soccer" : rare.moon ? "ball-moon" : rare.token ? "ball-token" : rare.planet ? `ball-planet-${rare.planet}` : rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
+  m.customProgramCacheKey = () => (rare.brain ? "ball-brain" : rare.logo ? "ball-logo" : rare.eclipse ? "ball-eclipse" : rare.soccer ? "ball-soccer" : rare.moon ? "ball-moon" : rare.token ? "ball-token" : rare.planet ? `ball-planet-${rare.planet}` : rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
   return m;
 }
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);

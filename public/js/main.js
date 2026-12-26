@@ -98,7 +98,7 @@ import { copyVitals, fightHp, partyEvent, rosterFor, sameCharacter, syncRecord, 
 import { packFight, readFight, restoreFight } from "./engine/fightsave.js"; // a refresh of the GM's page keeps the fight
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
-import { startHallucinations, patheticNow, queueAllHallucinations } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
+import { startHallucinations, patheticNow, queueAllHallucinations, ghostSent } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
 import { showReverenceGlitch } from "./ui/reverenceglitch.js"; // #68 (2026-12-16)
 import { skullFlyBy, delayFor, pitchFor } from "./ui/skullflyby.js"; // #69 (2026-12-16)
 import { hold, slotTaken } from "./ui/ghostslot.js"; // one hallucination at a time
@@ -3185,6 +3185,7 @@ async function startGuest(name) {
     onCredits: (msg) => { app.gmCallAt = Date.now(); showEndCredits(msg.data || {}); },
     // Newbie Room: the GM queued every hallucination
     onGhostQueueAll: () => queueAllHallucinations(),
+    onGhostSent: (msg) => ghostSent(msg), // Solar Eclipse
     // Ghost Eyes (2026-12-16): #68 the Reverence glitch (out of a fight); #69 the skull flying past, after the Ghostwalker's.
     onRevGlitch: (msg) => showReverenceGlitch(msg),
     onEightAward: (msg) => showMagic8(msg.n, { onClose: () => { app.sig = ""; runCardQueue(); } }), // the Magic 8 Ball
