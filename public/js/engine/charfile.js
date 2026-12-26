@@ -6,7 +6,7 @@
 // known values and clamped (the GM's computer still has the final say: a
 // player's loaded file waits for the GM to accept it).
 import { POOL_WAIT } from "./poolballs.js";
-import { ATTRIBUTES, ALL_SKILLS, EVERY_SKILL, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
+import { ATTRIBUTES, ALL_SKILLS, EVERY_SKILL, SECRET_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { cleanRecord } from "./record.js";
@@ -81,7 +81,7 @@ export function cleanCharacter(raw) {
   }
   const skills = {};
   for (const [skill, level] of Object.entries(upgradeSkills(raw.skills))) {
-    if (EVERY_SKILL.includes(skill) && (ALL_SKILLS.includes(skill) || attributes.NUL)) {
+    if (EVERY_SKILL.includes(skill) && (ALL_SKILLS.includes(skill) || Object.values(SECRET_SKILLS).includes(skill) || attributes.NUL)) {
       const n = int(level, 0, 99, 0);
       if (n > 0) skills[skill] = n;
     }
@@ -234,6 +234,7 @@ export function cleanCharacter(raw) {
   if (raw.milestonesSeen) c.milestonesSeen = int(raw.milestonesSeen, 0, 9999, 0);
   if (raw.poolWait) { const wait = int(raw.poolWait, 0, POOL_WAIT, 0); if (wait) c.poolWait = wait; }
   if (["ready", "spent"].includes(raw.goldenToken)) c.goldenToken = raw.goldenToken; // the Golden Token: one time only
+  if ([0, 1, 2].includes(raw.logoCall)) c.logoCall = raw.logoCall; // 26letterpublishing: one time only
   if (raw.sevenSpent) c.sevenSpent = true; // the 7 Ball: one time only
   const strikes = savedStrikes(raw); if (strikes.length) c.customStrikes = strikes;
   const known = (list, max) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => typeof id === "string" && abilityInfo(id).kind).slice(0, max);

@@ -1,6 +1,6 @@
 // The Stats view's numbers (Jason, 2026-12-23; approved on "Stats Spider Chart Preview.html"). No page code here.
 // Attributes: the rim is Rating 16. Skills: all of the Attribute's Skills at level 6. Both may go past the rim.
-import { SKILLS, NULL_SKILLS, attributeKeys } from "./config.js";
+import { SKILLS, NULL_SKILLS, SECRET_SKILLS, attributeKeys } from "./config.js";
 import { attributeRating, skillLevel } from "./rules.js";
 import { insightTier } from "./insight.js";
 import { deathsCheated, totalMilestones } from "./record.js";
@@ -19,7 +19,7 @@ export function statCorners(c) {
     const a = c.attributes[key];
     if (key === "NUL" && !a?.visible) return null;
     if (!a?.visible) return { key, hidden: true };
-    const skills = key === "NUL" ? Object.values(NULL_SKILLS).filter((s) => skillLevel(c, s) > 0) : statSkills(key), rating = attributeRating(c, key);
+    const skills = key === "NUL" ? Object.values(NULL_SKILLS).filter((s) => skillLevel(c, s) > 0) : [...statSkills(key), ...(key === "WIL" ? Object.values(SECRET_SKILLS).filter((s) => skillLevel(c, s) > 0) : [])], rating = attributeRating(c, key);
     const level = skills.reduce((sum, s) => sum + skillLevel(c, s), 0), max = skills.length * SKILL_RIM;
     return { key, rating, ratingPart: rating / RATING_RIM, ...(max ? { level, max, skillPart: level / max } : {}) };
   }).filter(Boolean);

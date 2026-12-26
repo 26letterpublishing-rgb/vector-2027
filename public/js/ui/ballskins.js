@@ -5,6 +5,8 @@
 import { paintEarth } from "./earthball.js";
 import { paintPlanet } from "./planetballs.js";
 import { paintSoccer } from "./soccerball.js";
+import { paintBrain } from "./brainball.js";
+import { paintLogo } from "./logoball.js";
 import { paintMoon } from "./moonball.js";
 import { paintToken } from "./goldentokenball.js";
 const COLORS = { p6: "#0b7a3c", p2: "#1546c8", p3: "#d3161c", p4: "#5a1fa0", p5: "#f26a0a", p7: "#7a1022", p9: "#f7c600", 0: "#000000", 6: "#0a8a45", K: "#14161c", W: "#f7f9fc", R: "#e5383b", O: "#ff8a1e", Y: "#ffd93b", G: "#2fbf5b", L: "#b6f03c", T: "#14b8a6", B: "#2f7bff",
@@ -70,6 +72,8 @@ export const PATTERNS = {
   earth: (g, W, H) => paintEarth(g, W, H),
   token: (g, W, H) => paintToken(g, W, H),
   moon: (g, W, H) => paintMoon(g, W, H),
+  brain: (g, W, H) => paintBrain(g, W, H),
+  logo: (g, W, H) => paintLogo(g, W, H),
   soccer: (g, W, H) => paintSoccer(g, W, H, onBall),
   ...Object.fromEntries(Object.entries({ mercury: 1, venus: 2, mars: 4, jupiter: 5, saturn: 6, uranus: 7, neptune: 8 }).map(([id, k]) => [`planet-${id}`, (g, W, H) => paintPlanet(g, W, H, k)])),
   // The Bowling Ball's painted picture (the claw machine); the ball machine draws it polished (BOWLING_LOOK in ui/ballfx.js).
@@ -173,7 +177,7 @@ export const DESIGNS = {
   "one-free-reroll": ["cards", "@", "W", "K", "⚀⚂⚃⚄"], "well-rounded": ["beach", "@", "R", "B"], "revered-advancement": ["up", "Y", "W"],
   "pool-cue": ["cue"], "pool-2": ["pool", "p2", "", "", "2"], "pool-3": ["pool", "p3", "", "", "3"], "pool-4": ["pool", "p4", "", "", "4"], "pool-5": ["pool", "p5", "", "", "5"], "pool-7": ["pool", "p7", "", "", "7"],
   "pool-9": ["poolStripe", "p9", "", "", "9"], "pool-10": ["poolStripe", "p2", "", "", "10"], "pool-11": ["poolStripe", "p3", "", "", "11"], "pool-12": ["poolStripe", "p4", "", "", "12"], "pool-13": ["poolStripe", "p5", "", "", "13"], "pool-14": ["poolStripe", "p6", "", "", "14"], "pool-15": ["poolStripe", "p7", "", "", "15"], "pool-16": ["poolRainbow", "K", "", "", "16"],
-  "eye-ball": ["eyeball", "@"], "base-ball": ["baseball"], "the-marble": ["marble"], "the-bowling-ball": ["bowling"], earth: ["earth"], "golden-token": ["token"], "full-moon": ["moon"], "the-soccer-ball": ["soccer"],
+  "eye-ball": ["eyeball", "@"], "base-ball": ["baseball"], "the-marble": ["marble"], "the-bowling-ball": ["bowling"], earth: ["earth"], "golden-token": ["token"], "full-moon": ["moon"], telepathy: ["brain"], "26letterpublishing": ["logo"], "the-soccer-ball": ["soccer"],
   mercury: ["planet-mercury"], venus: ["planet-venus"], mars: ["planet-mars"], jupiter: ["planet-jupiter"], saturn: ["planet-saturn"], uranus: ["planet-uranus"], neptune: ["planet-neptune"],
   "the-one": ["pool", "Y", "", "", "1"], "magic-8-ball": ["pool", "0", "", "", "8"], "existential-6-ball": ["pool", "6", "", "", "6"],
   // --- Drone Shepherd: sky blues and warning colors ---
@@ -229,7 +233,7 @@ export function paintBall(g, W, H, kind, own, icon = null) {
   g.save(); g.setTransform(W / 512, 0, 0, H / 256, 0, 0);
   g.filter = "none";
   PATTERNS[pattern](g, 512, 256, cols, option, seeded(id));
-  if (pattern.startsWith("pool") || pattern === "cue" || pattern === "eyeball" || pattern === "baseball" || pattern === "marble" || pattern === "bowling" || pattern === "earth" || pattern === "token" || pattern === "moon" || pattern === "soccer" || pattern.startsWith("planet-")) { g.restore(); return; } // its number is its icon
+  if (pattern.startsWith("pool") || pattern === "cue" || pattern === "eyeball" || pattern === "baseball" || pattern === "marble" || pattern === "bowling" || pattern === "earth" || pattern === "token" || pattern === "moon" || pattern === "brain" || pattern === "logo" || pattern === "soccer" || pattern.startsWith("planet-")) { g.restore(); return; } // its number is its icon
   // The Ability's icon on both sides, on a dark disc so every color reads.
   const ring = cols[0] === COLORS.K || cols[0] === COLORS.N ? cols[1] || own : cols[0];
   for (const x of [128, 384]) { g.fillStyle = ring; disc(g, x, 128, 54); g.fillStyle = "#0b0e14"; disc(g, x, 128, 49); if (icon) g.drawImage(icon, x - 37, 91, 74, 74); }

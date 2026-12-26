@@ -20,7 +20,9 @@ export function tokenPool(c) {
 }
 
 // What an award draws from: its own token pool, or the usual one.
-export const poolOf = (c, entry) => (entry?.token ? tokenPool(c) : lottery(c));
+export const poolOf = (c, entry) => (entry?.token ? tokenPool(c) : withSecret(c, entry, lottery(c)));
+// A secret ball in this award's pool (engine/secretballs.js; milestoneoffers.js puts it there).
+export const withSecret = (c, entry, pool) => (entry?.secret && !ownsAbility(c, entry.secret) && !(c.bannedAbilities || []).includes(entry.secret) ? [...pool, { id: entry.secret, balls: 1 }] : pool);
 // What their next Milestone will draw from.
 export const nextPool = (c) => (tokenReady(c) ? tokenPool(c) : lottery(c));
 

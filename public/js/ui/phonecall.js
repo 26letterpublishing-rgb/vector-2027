@@ -116,7 +116,7 @@ let showing = false;
 export const callShowing = () => showing;
 
 // The whole call. Resolves "accept" or "decline" once Vector is back.
-export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RULES.callSeconds, signal = null } = {}) {
+export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RULES.callSeconds, signal = null, onAnswer = null } = {}) {
   const until = leaving(signal);
   if (showing) return null;
   showing = true;
@@ -203,6 +203,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
 
     // ---- 2. Accepted: "Unknown Caller" and a timer counting up.
     stopLine = startLine();
+    onAnswer?.();
     const callAt = performance.now();
     const callScreen = (secs) => {
       g.fillStyle = "#000"; g.fillRect(0, 0, box.W, box.H);
@@ -213,7 +214,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
       g.drawImage(img, AVATAR.x, AVATAR.y, AVATAR.w, AVATAR.h, box.x + AVATAR.x * S, box.y + 450 * S, AVATAR.w * S, AVATAR.h * S);
       g.font = `400 ${Math.round(64 * S)}px "Segoe UI", system-ui, sans-serif`;
       g.fillStyle = "#cfcfcf";
-      g.fillText(`00:0${Math.min(9, secs)}`, cx, box.y + 930 * S);
+      g.fillText(`00:${String(secs).padStart(2, "0")}`, cx, box.y + 930 * S);
       // The red end-call button, alone at the bottom (it does nothing).
       const d = DECLINE, R = d.r + 4;
       g.drawImage(img, d.x - R, d.y - R, R * 2, R * 2, cx - R * S, box.y + (d.y - R) * S, R * 2 * S, R * 2 * S);

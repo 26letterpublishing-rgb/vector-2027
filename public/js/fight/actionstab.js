@@ -17,9 +17,10 @@ import { escapeHtml } from "../ui/history.js";
 import { REROLL_COST } from "../ui/rollconfirm.js";
 import { MAGIC_8, eightActive, revCost } from "../engine/magic8.js";
 import { BALL_15, poolActive } from "../engine/poolballs.js";
-import { eightCardHTML, fameCardHTML, tokenCardHTML } from "../ui/magic8card.js";
+import { eightCardHTML, fameCardHTML, tokenCardHTML, logoCardHTML } from "../ui/magic8card.js";
 import { GOLDEN_TOKEN } from "../engine/goldentoken.js";
 import { FULL_MOON, moonNow } from "../engine/moon.js";
+import { LOGO_BALL } from "../engine/secretballs.js";
 import { nextPool } from "../engine/tokenpool.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
 import { armorSeconds } from "./equipment.js";
@@ -274,6 +275,7 @@ export function abilitiesHTML(c) {
     const machine = info.kind === "jidohanbaiki";
     if (info.kind === MAGIC_8) return eightCardHTML(c, info, a.milestone); // tap to shake
     if (info.kind === BALL_15) return fameCardHTML(c, info, a.milestone); // tap to start
+    if (info.kind === LOGO_BALL) return logoCardHTML(c, info, a.milestone, combat.state.status === "running"); // tap the logo
     if (info.kind === GOLDEN_TOKEN) return tokenCardHTML(c, info, a.milestone); // tap to use
     return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}${nowOf(info, c)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
@@ -286,7 +288,7 @@ export function abilitiesHTML(c) {
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
     const key = `ab:${a.id || a.name}`;
     const machine = info.kind === "jidohanbaiki";
-    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}${nowOf(info, c)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}${info.kind === MAGIC_8 ? `<button type="button" class="chip-btn" data-eight ${c.eightUsed ? "disabled" : ""}>${c.eightUsed ? "Used this session" : "Shake it"}</button>` : ""}${info.kind === BALL_15 ? `<button type="button" class="chip-btn" data-fame ${c.fameUsed ? "disabled" : ""}>${c.fameUsed ? "Used this session" : "Start"}</button>` : ""}${info.kind === GOLDEN_TOKEN ? `<button type="button" class="chip-btn" data-token ${c.goldenToken ? "disabled" : ""}>${c.goldenToken ? (c.goldenToken === "ready" ? "Ready" : "Used") : "Use it"}</button>` : ""}</details>`;
+    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}${nowOf(info, c)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}${info.kind === LOGO_BALL ? logoCardHTML(c, info, a.milestone, combat.state.status === "running") : ""}${info.kind === MAGIC_8 ? `<button type="button" class="chip-btn" data-eight ${c.eightUsed ? "disabled" : ""}>${c.eightUsed ? "Used this session" : "Shake it"}</button>` : ""}${info.kind === BALL_15 ? `<button type="button" class="chip-btn" data-fame ${c.fameUsed ? "disabled" : ""}>${c.fameUsed ? "Used this session" : "Start"}</button>` : ""}${info.kind === GOLDEN_TOKEN ? `<button type="button" class="chip-btn" data-token ${c.goldenToken ? "disabled" : ""}>${c.goldenToken ? (c.goldenToken === "ready" ? "Ready" : "Used") : "Use it"}</button>` : ""}</details>`;
   };
   const rank = (a) => { const i = ATTRIBUTES.indexOf(abilityInfo(a.id || a.name).attr); return i < 0 ? ATTRIBUTES.length : i; };
   const name = (a) => abilityInfo(a.id || a.name).name || a.name || "";

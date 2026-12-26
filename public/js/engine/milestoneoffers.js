@@ -4,9 +4,10 @@
 // An award only carries a seed. Opening it draws from the character as they are at that moment; the seed makes the
 // GM's computer and a phone that can't reach it draw the same three. Once drawn they stay: closing never rerolls.
 // "each milestone award, the options for the previous three milestones are not in the pool": character.recentOffers.
-import { drawAbilities, drawWithLocks, lottery } from "./abilities.js";
+import { drawAbilities, drawWithLocks, lottery, vectorScoreOf } from "./abilities.js";
+import { SECRET, secretBallFor } from "./secretballs.js";
 import { tokenReady } from "./goldentoken.js";
-import { notePool, tokenPool } from "./tokenpool.js";
+import { notePool, tokenPool, withSecret } from "./tokenpool.js";
 
 export const RECENT_MILESTONES = 3;
 const CHOICES = 3;
@@ -52,11 +53,14 @@ export function rollOffer(c, entry) {
     }
     const locked = new Set(Object.values(c.lockedAbilities || {})); // Lock-On: a locked card always comes back
     const recent = recentOffers(c).map((list) => list.filter((id) => !locked.has(id)));
-    const pool = lottery(c);
+    // A secret ball: its own chance from the same seed, so both computers agree.
+    const secret = secretBallFor(c, vectorScoreOf(c));
+    if (secret && seeded((entry.seed ?? 1) ^ 0x26262626)() < SECRET.chance) entry.secret = secret;
+    const pool = withSecret(c, entry, lottery(c));
     let out = null;
     // Too few left without the recent ones: let the oldest Milestone's back in, then the next.*
     for (let skip = 0; skip <= recent.length; skip += 1) {
-      out = drawWithLocks(c, seeded(entry.seed ?? 1), CHOICES, recent.slice(skip).flat());
+      out = drawWithLocks(c, seeded(entry.seed ?? 1), CHOICES, recent.slice(skip).flat(), pool);
       if (out.options.length >= CHOICES) break;
     }
     entry.options = out.options;

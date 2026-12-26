@@ -109,6 +109,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - The Golden Token (2026-12-25): `engine/goldentoken.js` (numbers; a new Ability that does nothing by itself goes in `TOKEN_LEAVES_OUT`), `engine/tokenpool.js` (`poolOf(c, entry)` = what an award draws from, `nextPool(c)` = what the next one will; use these, not `lottery`, for Milestone cards), `c.hadInPool`, `ui/goldentokenball.js` (shader and the token's tumbling).
 - Full Moon (2026-12-25): `engine/moon.js` (`c.moon` = the phase, 0 to 1, kept by `moonTick` in LobbyHost and in main.js's clock loop during a fight; `withMoonAmp` inside `withEightAmp`), ball in `ui/moonball.js`.
 - The Soccer Ball (2026-12-25): `engine/soccerball.js` (`soccerTiming`, in combat.js `grenadeTiming` for throw-backs only), ball in `ui/soccerball.js`.
+- The secret balls (2026-12-26): `engine/secretballs.js` (rules; `entry.secret` on an award, added by `withSecret` in tokenpool.js, never in `lottery`), `ui/logocall.js` (when the phone rings; `c.logoCall` = calls left), balls in `ui/brainball.js` and `ui/logoball.js`. `SECRET_SKILLS` in config.js: a new list of Skills for the GM uses `pickableSkills`. Mention them nowhere.
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").
 - `public/js/net/room.js`: `HostRoom` (GM: authoritative, sends ~30 Hz `sync` snapshots + events)

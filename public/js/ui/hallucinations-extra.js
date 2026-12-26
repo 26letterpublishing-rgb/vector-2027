@@ -227,7 +227,7 @@ export { gameAd } from "./fakead.js";
 // ---------------------------------------------------------------- #74 "hello?" ---
 // Just a sound (Jason's own clips), through the Effects volume like every other sound.
 export const notificationPing = () => playClip("assets/hallucinations/notification-ping.m4a");
-export const helloVoice = (drop) => playClip("assets/hallucinations/hello.m4a", drop);
+export const helloVoice = (drop, from = 0) => playClip("assets/hallucinations/hello.m4a", drop, from);
 const clips = {};
 // The extra die's laugh (#76): Jason's clip of an imp. loadImpLaugh() fetches it early, so it starts with the throw.
 const IMP = "assets/hallucinations/imp-laugh.m4a";
@@ -235,13 +235,13 @@ export const impLaugh = () => playClip(IMP);
 export async function loadImpLaugh() {
   try { if (sound.ctx) clips[IMP] ??= await fetch(IMP).then((r) => r.arrayBuffer()).then((a) => sound.ctx.decodeAudioData(a)); } catch { /* tried again when it plays */ }
 }
-async function playClip(url, drop = () => false) {
+async function playClip(url, drop = () => false, from = 0) {
   try {
     // iPhone: sound switches on only once a tap has finished, and resume() takes a moment, so wait for it
     await sound.resumeSoon?.(); // never waits for ever (a phone can hold resume() until the next tap)
     if (!sound.ready?.()) return false;
     clips[url] ??= await fetch(url).then((r) => r.arrayBuffer()).then((a) => sound.ctx.decodeAudioData(a));
-    const src = sound.playBuffer(clips[url], sound.ctx.currentTime + 0.01, 1);
+    const src = sound.playBuffer(clips[url], sound.ctx.currentTime + 0.01, 1, from);
     // Until it's over, or drop() says to stop it.
     await new Promise((done) => {
       const iv = setInterval(() => { if (drop()) { try { src.stop(); } catch { /* over already */ } end(); } }, 200);

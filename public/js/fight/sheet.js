@@ -358,6 +358,10 @@ export function renderSheet() {
     if (!lobbyClient) { b.disabled = true; return; }
     b.addEventListener("click", () => { b.disabled = true; lobbyClient.startFame(); });
   });
+  $("sheetBody").querySelectorAll("[data-logo]").forEach((b) => { // 26letterpublishing: it vanishes, then the phone rings
+    if (!lobbyClient) { b.disabled = true; return; }
+    b.addEventListener("click", () => { b.disabled = true; b.classList.add("gone"); setTimeout(() => lobbyClient.logoCall("start"), 900); });
+  });
   $("sheetBody").querySelectorAll("[data-token]").forEach((b) => { // the Golden Token: once, so ask first
     if (!lobbyClient) { b.disabled = true; return; }
     b.addEventListener("click", () => confirmBox({ kicker: "one time only", title: "Use the Golden Token?", text: "At your next Milestone, you choose only from Abilities that have never been in your pool.",

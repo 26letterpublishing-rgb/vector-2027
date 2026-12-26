@@ -20,6 +20,7 @@ import { skullAttack } from "./skullattack.js";
 import { showFakeApp, fakeAppShowing } from "./afkapp.js";
 import { showCrackedScreen, crackShowing } from "./crackscreen.js";
 import { showIncomingCall, callShowing } from "./phonecall.js";
+import { HELLO_FROM, LOGO_CALL_SECONDS, makeLogoCaller } from "./logocall.js";
 import { showPhoneAlert, alertShowing } from "./phonealert.js";
 import { showJumpscare, jumpscareShowing } from "./jumpscare.js";
 import { showEmergencyAlert, emergencyShowing } from "./emergencyalert.js";
@@ -1681,6 +1682,15 @@ function exploreDebug() {
 
 // ------------------------------------------------------------ start ---
 let started = false;
+// The 26letterpublishing call: anyone's, Null or not (ui/logocall.js).
+const logoCaller = makeLogoCaller();
+const ringLogo = ({ onAnswer }) => {
+  let over = false;
+  const call = leavable((signal) => showIncomingCall({ noFlash: noFlashOn(), signal, callSeconds: LOGO_CALL_SECONDS, onAnswer: () => { onAnswer(); helloVoice(() => over, HELLO_FROM); } }), { fight: true }).finally(() => { over = true; });
+  hold(call);
+  return call;
+};
+const logoTick = () => logoCaller({ c: me(), client: lobbyClient, now: Date.now(), ring: ringLogo, free: () => present() && !mustGo() && !slotTaken() && !callShowing() });
 export function startHallucinations() {
   if (started || (ENCOUNTER && !ROOM)) return; // never on the GM's fight screen
   started = true;
@@ -1695,6 +1705,7 @@ export function startHallucinations() {
     const here = present();
     if (here && !wasHere) backAt = now;
     wasHere = here;
+    logoTick();
     timers.step(dt, showing()); freeTimers.step(dt, showing());
     makeWay({ dice: playerNeeded(), fight: inFight() });
     // Armed ones waiting for their moment.

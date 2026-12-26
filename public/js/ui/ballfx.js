@@ -4,6 +4,8 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { EARTH_LOOK } from "./earthball.js";
 import { SOCCER_LOOK, soccerColor } from "./soccerball.js";
+import { BRAIN_LOOK, brainJelly, brainMove, newBrain } from "./brainball.js";
+import { LOGO_LOOK, logoPicture } from "./logoball.js";
 import { MOON_LOOK, moonColor, moonGlow } from "./moonball.js";
 import { TOKEN_LOOK, newToken, tokenMove } from "./goldentokenball.js";
 import { PLANET_LOOK, planetColor, RINGED } from "./planetballs.js";
@@ -77,6 +79,9 @@ export const RARE = {
   "the-soccer-ball": { skin: 54, soccer: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, [0.55, 0.95, 0.65], 0.25); twinkle(p, t, WHITE, 1, 0.9, 0.6); } },
   // Full Moon: the moon in its phases; its glow grows with it (ui/moonball.js).
   "full-moon": { skin: 53, moon: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.6, [0.78, 0.86, 1], 0.12 + 0.68 * moonGlow(t)); } },
+  // Telepathy: a jelly brain in the same plastic (ui/brainball.js). 26letterpublishing: glossy black, a white logo (ui/logoball.js).
+  telepathy: { skin: 55, brain: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.5, [0.86, 0.45, 1], 0.4 + 0.12 * Math.sin(t * 1.7)); } },
+  "26letterpublishing": { skin: 56, logo: true, off: (p) => { p(HALO, 0, 0, -1.05, 2.5, [0.85, 0.92, 1], 0.32); } },
   // The Golden Token: a gold token rattling in a clear, scratched capsule (ui/goldentokenball.js).
   "golden-token": { skin: 52, token: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.5, GOLD, 0.45); twinkle(p, t, [1, 0.93, 0.65], 1, 0.8, 0.55); } },
   // Earth: the planet, turning under moving clouds (EARTH_LOOK in ui/earthball.js).
@@ -237,6 +242,10 @@ const time = { value: 0 };
 const token = newToken(), coin = { value: new THREE.Matrix3() }, coinAt = { value: new THREE.Vector3() };
 const showToken = () => { coin.value.fromArray(token.axes.flat()); coinAt.value.set(...token.at); };
 for (let i = 0; i < 90; i += 1) tokenMove(token, 1 / 60);
+const brain = newBrain(), uBrain = { value: new THREE.Matrix3() }, uBrainAt = { value: new THREE.Vector3() }, uJelly = { value: new THREE.Vector3() };
+const showBrain = () => { uBrain.value.fromArray(brain.axes.flat()); uBrainAt.value.set(...brain.at); uJelly.value.set(...brainJelly(brain)); };
+showBrain();
+let logoTexture = null;
 showToken();
 // The ball's material: the plain skin, or a living one for a rare ball (its icon stays on both sides).
 export function ballMaterial(kind, own, map) {
@@ -251,7 +260,7 @@ export function ballMaterial(kind, own, map) {
     m.customProgramCacheKey = () => "ball-spin";
   }
   if (!rare || rare.plain) return m;
-  if (rare.token) m.transparent = true; // (it still hides the glow of what is behind it)
+  if (rare.token || rare.brain) m.transparent = true; // (it still hides the glow of what is behind it)
   if (rare.marble) Object.assign(m, { map: null, transparent: true, roughness: 0.04 });
   if (RINGED(rare.planet)) m.transparent = true; // (it still hides what is behind it: the empty part is discarded)
   if (rare.clear) Object.assign(m, { transparent: true, depthWrite: false, roughness: 0.02 });
@@ -269,6 +278,21 @@ export function ballMaterial(kind, own, map) {
     }
     if (rare.moon) {
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; uniform mat4 modelViewMatrix; varying vec3 vP;\n${MOON_LOOK}`).replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${moonColor}`);
+      return;
+    }
+    if (rare.brain) {
+      Object.assign(s.uniforms, { uBrain, uBrainAt, uJelly });
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform mat4 modelViewMatrix;\n${BRAIN_LOOK}`)
+        .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+          vec3 tn=normalize(vNormal); mat3 tm=transpose(mat3(modelViewMatrix)); vec4 tk=brainLook(tn.xy,tn,normalize(tm*tn),normalize(tm*vec3(tn.xy,-tn.z)));
+          gl_FragColor=vec4(pow(tk.rgb,vec3(2.2)),tk.a);`);
+      return;
+    }
+    if (rare.logo) {
+      logoTexture ||= new THREE.CanvasTexture(logoPicture()); logoTexture.anisotropy = 4;
+      Object.assign(s.uniforms, { uLogo: { value: logoTexture } });
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP;\n${LOGO_LOOK}`)
+        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n  gl_FragColor=vec4(pow(logoLook(normalize(vNormal),normalize(vP)),vec3(2.2)),1.);");
       return;
     }
     if (rare.token) {
@@ -321,7 +345,7 @@ export function ballMaterial(kind, own, map) {
         float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
-  m.customProgramCacheKey = () => (rare.soccer ? "ball-soccer" : rare.moon ? "ball-moon" : rare.token ? "ball-token" : rare.planet ? `ball-planet-${rare.planet}` : rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
+  m.customProgramCacheKey = () => (rare.brain ? "ball-brain" : rare.logo ? "ball-logo" : rare.soccer ? "ball-soccer" : rare.moon ? "ball-moon" : rare.token ? "ball-token" : rare.planet ? `ball-planet-${rare.planet}` : rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
   return m;
 }
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);
@@ -351,6 +375,7 @@ export function ballAuras(scene, { calm = false, max = 2600 } = {}) {
       const was = time.value;
       time.value = calm ? 0.35 : now / 1000 % 4000;
       if (!calm && balls.some((b) => RARE[b.kind]?.token)) { tokenMove(token, Math.min(0.033, Math.max(0, time.value - was))); showToken(); }
+      if (!calm && balls.some((b) => RARE[b.kind]?.brain)) { brainMove(brain, Math.min(0.033, Math.max(0, time.value - was))); showBrain(); }
       const H = renderer.getDrawingBufferSize(buf).y;
       light.n = solid.n = 0;
       if (!calm) {

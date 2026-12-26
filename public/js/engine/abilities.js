@@ -11,6 +11,7 @@ import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
 import { BALL_2, BALL_3, BALL_4, BALL_5, BALL_7, BALL_9, BALL_10, BALL_11, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16, CUE, POOL, isPoolBall, partyMastery, poolBallsOut } from "./poolballs.js";
 import { EARTH, EARTH_RULES } from "./earth.js";
 import { FULL_MOON, MOON } from "./moon.js";
+import { LOGO_BALL, SECRETS, TELEPATHY } from "./secretballs.js";
 import { GOLDEN_TOKEN, TOKEN_RULES } from "./goldentoken.js";
 import { PLANETS, PLANET_NEEDS } from "./planets.js";
 import { BOWLING, BOWLING_BALL } from "./bowlingball.js";
@@ -376,7 +377,7 @@ export const SCORE_ABILITIES = {
   "ce:unpredictable": 16, "ce:agent-of-chaos": 16, "ce:hard-to-read": 16, "ce:too-weird-to-doubt": 16, "ce:second-guess": 16,
   "ce:wildcard": 16, "ce:change-of-plans": 16, "ce:black-swan": 16, "bc:off-the-books": 16, "ge:unwritten": 16, joker: 16, vector: 4,
 }; // id -> the most balls its score can add
-const vectorScoreOf = (c) => Number(c?.network?.vectorScore) || 0;
+export const vectorScoreOf = (c) => Number(c?.network?.vectorScore) || 0;
 export const scoreBalls = (id, c) => (SCORE_ABILITIES[id] ? Math.min(SCORE_ABILITIES[id], (SCORE_BALLS.find(([at]) => vectorScoreOf(c) >= at) || [0, 0])[1]) : 0);
 // Anticipation (Jason, 2026-11-29; first called "Fast thinker"): the Decision
 // meter starts filling during Recovery (II: already during Execution). The
@@ -532,6 +533,15 @@ SKILL_ABILITIES[FULL_MOON] = {
   title: "Full Moon", attr: "CHA", requires: {}, tagText: "Amp",
   needs: (c) => attributeRating(c, "CHA") >= MOON.cha && MOON.skills.every((k) => skillLevel(c, k) >= MOON.skill) && vectorScoreOf(c) >= MOON.score, ballsFor: () => 1,
   text: "Your Amp follows the moon: ×1 at the new moon, up to ×2 at the full moon. The moon goes through all its phases every 2 in-game days.",
+};
+// The secret ones are never in the lottery (needs: never): a Milestone adds one itself (engine/milestoneoffers.js).
+SKILL_ABILITIES[TELEPATHY] = {
+  title: "Telepathy", attr: "WIL", requires: {}, tagText: "Skill", needs: () => false, ballsFor: () => 0,
+  text: "You learn a new Skill: Telepathy. You can speak without words to anyone you can see.",
+};
+SKILL_ABILITIES[LOGO_BALL] = {
+  title: "26letterpublishing", attr: null, requires: {}, tagText: "One time only", needs: () => false, ballsFor: () => 0,
+  text: "Tap the logo on your Abilities tab. It works once.",
 };
 SKILL_ABILITIES[EARTH] = {
   title: "Earth", attr: "HTH", requires: {}, tagText: "Healing",
@@ -713,11 +723,11 @@ export function bansFrom(character, options, bans, pick) {
 // (character.lockedAbilities = { slot: id }), the others are drawn.
 // Returns { options: [id], locked: [slot index] }.
 // exclude: ids waiting in earlier, unanswered Milestones (not offered twice).
-export function drawWithLocks(character, rng = Math.random, n = 3, exclude = []) {
+export function drawWithLocks(character, rng = Math.random, n = 3, exclude = [], from = null) {
   const locks = ownsAbility(character, "lock-on") ? character.lockedAbilities || {} : {};
   const keep = Object.entries(locks).filter(([, id]) => id && !ownsAbility(character, id) && !exclude.includes(id) && abilityInfo(id).kind);
   const lockedIds = keep.map(([, id]) => id);
-  const fresh = drawAbilities(character, rng, n, [...lockedIds, ...exclude]);
+  const fresh = drawAbilities(character, rng, n, [...lockedIds, ...exclude], from);
   const options = [];
   const locked = [];
   for (let slot = 0; slot < n; slot += 1) {
@@ -936,6 +946,8 @@ const CARD_RULES = {
   "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
   ...Object.fromEntries(Object.entries(PLANETS).map(([id, p]) => [id, p.rules])),
   [GOLDEN_TOKEN]: ["Use it once, on your Abilities tab", "At your next Milestone, you choose only from Abilities that have never been in your pool"],
+  [TELEPATHY]: ["You learn the Telepathy Skill at level 1", "Speak without words to anyone you can see"],
+  [LOGO_BALL]: ["Tap the logo on your Abilities tab", "Works once"],
   [FULL_MOON]: ["Your Amp follows the moon: ×1 at the new moon, up to ×2 at the full moon", "A full moon every 2 in-game days"],
   [EARTH]: ["You heal 1 Stability and 1 Core every second"],
   [BOWLING_BALL]: ["Momentum Attack adds +0.75 for each hex", "You drift twice as far after a Sprint"],
@@ -1172,7 +1184,7 @@ export function lottery(character) {
 // Attributes, the Skill and rare ones, every Class's, and the Ghost Eyes ones.
 export const everyAbilityId = (character) => [
   ...attributeKeys(character).filter((a) => character?.attributes?.[a] && character.attributes[a].visible !== false).flatMap((a) => Object.keys(UNIVERSAL).map((kind) => abilityId(kind, a))),
-  ...Object.keys(SKILL_ABILITIES), ...Object.values(CLASS_ABILITIES).flat().map((e) => e.id), ...GHOST_EYES.map((e) => e.id),
+  ...Object.keys(SKILL_ABILITIES).filter((id) => !SECRETS.includes(id)), ...Object.values(CLASS_ABILITIES).flat().map((e) => e.id), ...GHOST_EYES.map((e) => e.id),
 ];
 
 function fullLottery(character) {

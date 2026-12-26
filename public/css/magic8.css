@@ -21,3 +21,11 @@
 /* (the usual dimmed backdrop would hide the light behind the ball) */
 .modal-layer.eight-layer::before { display: none; }
 .modal-layer.eight-layer > * { margin: 0; }
+
+/* The 26letterpublishing logo on the Abilities tab (2026-12-26): tap it and it vanishes. */
+.logo-btn { all: unset; box-sizing: border-box; display: block; width: 132px; margin: 8px auto; padding: 14px; color: #fff; background: #000; border-radius: 12px; cursor: pointer; transition: opacity .9s, transform .9s, filter .9s; }
+.logo-btn svg { display: block; width: 100%; }
+.logo-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.logo-btn:disabled { cursor: default; }
+.logo-btn:disabled:not(.gone) { opacity: .4; }
+.logo-btn.gone { opacity: 0; transform: scale(1.25); filter: blur(10px); }

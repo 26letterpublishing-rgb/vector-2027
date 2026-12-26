@@ -1,5 +1,6 @@
 // Icons for Ability cards: simple line drawings in the card's colour
 // (currentColor). One per kind of Ability.
+import { LOGO_PATH } from "./logoball.js";
 const svg = (body) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 const ICONS = {
@@ -19,6 +20,8 @@ const ICONS = {
   uranus: svg(`<circle cx="32" cy="32" r="16" fill="currentColor" fill-opacity="0.45"/><ellipse cx="32" cy="32" rx="29" ry="7" transform="rotate(75 32 32)" fill="none" stroke="currentColor" stroke-width="3"/>`),
   neptune: svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity="0.12"/><ellipse cx="25" cy="36" rx="8" ry="5" fill="currentColor"/><path d="M30 20c8-3 14 0 20-2M36 47c6-3 9 0 13-3M12 25c5-2 7 0 11-2" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-opacity=".7"/>`),
   "golden-token": svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity=".2"/><circle cx="32" cy="32" r="18.5"/><path d="M23 23l9 19 9-19"/>`),
+  telepathy: svg(`<path d="M31 17c-4-6-14-4-15 3-7 1-9 10-4 14-2 7 5 13 11 10 2 5 8 5 8 0zM33 17c4-6 14-4 15 3 7 1 9 10 4 14 2 7-5 13-11 10-2 5-8 5-8 0z" fill="currentColor" fill-opacity=".25"/><path d="M22 25c3 0 4 2 4 4M20 36c3-1 5 0 6 2M42 25c-3 0-4 2-4 4M44 36c-3-1-5 0-6 2"/>`),
+  "26letterpublishing": `<svg viewBox="-60 -60 491 494" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${LOGO_PATH}"/></svg>`,
   "full-moon": svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity=".3"/><circle cx="24" cy="23" r="6.5"/><circle cx="41" cy="29" r="4.2"/><circle cx="29" cy="43" r="5"/><circle cx="44" cy="43" r="2.6"/>`),
   earth: svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity=".12"/><path d="M12 22c7-8 15-4 17 1s-5 7-4 12-6 8-7 13c-6-6-9-17-6-26z" fill="currentColor" fill-opacity=".5"/><path d="M37 10c-3 6 4 7 6 11s-5 6-3 12 5 5 5 11c7-3 12-10 11-18-3-9-10-15-19-16z" fill="currentColor" fill-opacity=".5"/>`),
   "the-bowling-ball": svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity=".2"/><circle cx="27" cy="21" r="3.6" fill="currentColor"/><circle cx="39" cy="21" r="3.6" fill="currentColor"/><circle cx="33" cy="33" r="4.4" fill="currentColor"/>`),

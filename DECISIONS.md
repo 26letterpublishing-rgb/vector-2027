@@ -8368,3 +8368,14 @@ Jason: "Requires: Dex 10, Athletics 3, Composure 3, Vector score 50+. Effect: Re
 - Preparation, Execution, and Recovery each take 80% less. The usual 0.1 s minimum per phase stays (approved).
 - Normal throws are not faster. Pulling a Sticky Bomb off (a failed try, 0.5 s) is not changed*.
 - The Golden Token can offer it*, like Return to Sender: a character without gear can still throw one back.
+
+## Two secret balls (2026-12-26)
+Jason: "After Vector score 70%+, there is a 1% chance one secret ball will be in the pool." Changed the same day: "Lets make the secret balls have a 5%
+chance instead (1 in 20)". At each Milestone, one is in that Milestone's pool as 1 ball; it still has to be drawn. "Mention them nowhere": no pool
+list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jidōhanbaiki shows the ball itself when it is in the machine.)
+- Telepathy (every Race but Human): a new WIL Skill at level 1, raised with XP: "You can communicate non-verbally to others you can see."
+  The GM's Skill menus list it only once somebody has it*.
+- 26letterpublishing (Humans): tap the logo on the Abilities tab, it vanishes, and the phone rings. Answered: "hello?", then 1,111 Karma and 77 Yomi.
+  "They call back again in 15 seconds. If declined again they get nothing." Once per character, and never again.
+- Not during a fight*. A call cut off by dice, a check, or a reload rings again and isn't a decline*. The word "hello?" is 5.5 s into the
+  recording, so the call skips the first 4 s*. The GM's Inbox says nothing*.

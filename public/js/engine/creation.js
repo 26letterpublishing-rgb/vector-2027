@@ -6,7 +6,7 @@
 // reveal STR / PER; if that Attribute is already showing they add to DEX.
 // They are resolved after the other Skills, which reproduces all three worked
 // examples in the source document. No starting XP.
-import { ATTRIBUTES, SKILLS, ALL_SKILLS, NULL_SKILLS, CONFIG } from "./config.js";
+import { ATTRIBUTES, SKILLS, ALL_SKILLS, NULL_SKILLS, SECRET_SKILLS, CONFIG } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { giveGhostwalkerEyes, NINJA_CLASS, ninjaPickError, installStartingCybernetics } from "./cybernetics.js";
@@ -149,6 +149,7 @@ export const TRY_FIRST = { Melee: { tries: "STR", governs: "DEX" }, Firearms: { 
 export function skillFamily(skill) {
   if (TRY_FIRST[skill]) return TRY_FIRST[skill].governs;
   if (Object.values(NULL_SKILLS).includes(skill)) return "NUL";
+  if (Object.values(SECRET_SKILLS).includes(skill)) return "WIL";
   return ATTRIBUTES.find((key) => SKILLS[key].includes(skill)) || null;
 }
 
@@ -156,6 +157,7 @@ export function skillFamily(skill) {
 export const SKILL_TEXT = {
   "Digital Invisibility": "Go unseen by cameras, scanners, and the Network. Adds to Null rolls.",
   "Reality Bending": "Push at what is real until it gives. Adds to Null rolls.",
+  Telepathy: "Speak without words to anyone you can see.",
   "Animal Ken": "Read, calm and handle animals.",
   Athletics: "Run, climb, jump and swim. Adds to your Move Speed.",
   Awareness: "Notice what is around you. Lengthens your Command Window.",

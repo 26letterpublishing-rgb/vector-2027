@@ -271,13 +271,13 @@ class SoundBoard {
     }
   }
 
-  playBuffer(buffer, when, gain = 1) {
+  playBuffer(buffer, when, gain = 1, from = 0) { // from: skip this many seconds
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     const g = this.ctx.createGain();
     g.gain.value = gain;
     src.connect(g).connect(this.master);
-    src.start(when);
+    src.start(when, from);
     return src; // so a long one can be stopped
   }
 

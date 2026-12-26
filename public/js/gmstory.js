@@ -4,7 +4,8 @@
 // tab and the floating Quick Check panel and wires their buttons. Everything
 // goes through ui.host (LobbyHost): its story is saved per room and in
 // campaign files.
-import { ATTRIBUTES, ATTRIBUTE_NAMES, EVERY_SKILL } from "./engine/config.js";
+import { ATTRIBUTES, ATTRIBUTE_NAMES, EVERY_SKILL, SECRET_SKILLS } from "./engine/config.js";
+import { pickableSkills } from "./engine/secretballs.js";
 import { escapeHtml } from "./ui/history.js";
 import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { keywordName, defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, STORY_LIMITS, EFFECT_KINDS, EFFECT_NAMES, EFFECT_SLOTS, AMOUNT_KINDS, NO_EFFECT, cleanEffects, activeEffects, effectText, storyFile, storyFileName, readStoryFile, mergeStory, moveSentMarks, renameKeywordChips, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
@@ -15,7 +16,7 @@ import { clearDrafts } from "./ui/drafts.js";
 import { doubleTap } from "./ui/doubletap.js";
 
 const attrOptions = (sel) => [...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
-const skillOptions = (sel) => `<option value="">No Skill</option>${EVERY_SKILL.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
+const skillOptions = (sel, h) => `<option value="">No Skill</option>${pickableSkills(EVERY_SKILL, Object.values(SECRET_SKILLS), Object.values(h?.characters || {}), sel).map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
 const checkText = (k) => `${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}`;
 // What a Keyword's success does: "1 XP · turns on VAN SPOTTED" (both ON SUCCESS effects).
 const successText = (k) => activeEffects(k).map(effectText).join(" · ") || EFFECT_NAMES.none;
@@ -70,7 +71,7 @@ export function scriptHTML(ui, g) {
   const write = `<textarea class="story-text" data-story-text data-keep="story-text" rows="16" maxlength="${STORY_LIMITS.text}" placeholder="Your notes for this chapter. Checks go between double colons, like ::PER + Awareness / 14::">${escapeHtml(ch.text)}</textarea>
     <div class="story-insert">
       <select data-ins="attr" aria-label="Attribute">${attrOptions(st.insAttr || "PER")}</select>
-      <select data-ins="skill" aria-label="Skill">${skillOptions(st.insSkill || "")}</select>
+      <select data-ins="skill" aria-label="Skill">${skillOptions(st.insSkill || "", ui.host)}</select>
       <input data-ins="dc" type="number" min="0" max="9999" value="${st.insDc ?? 12}" aria-label="Difficulty" title="Difficulty (0 = open roll)">
       <button type="button" class="mini-btn go" data-insert-check>Insert check</button>
       ${story.keywords.length ? `<select data-ins="kw" aria-label="Keyword">${story.keywords.map((k) => `<option value="${escapeHtml(k.keyword)}">${isFileKeyword(k) ? "📂" : "🔑"} ${escapeHtml(k.keyword)}</option>`).join("")}</select><button type="button" class="mini-btn go" data-insert-keyword>Insert Keyword</button>` : ""}
@@ -111,7 +112,7 @@ export function scriptHTML(ui, g) {
       <label class="field">Note to yourself <small>shown in the popup (optional)</small><input data-kw="note" maxlength="200" value="${escapeHtml(kw.note || "")}" placeholder="e.g. Only if they didn't call the police."></label>
       <div class="form-grid" hidden>` : ""}
         <label class="field" ${fileKw ? "hidden" : ""}>Attribute<select data-kw="attr">${attrOptions(kw.attr)}</select></label>
-        <label class="field">Skill<select data-kw="skill">${skillOptions(kw.skill)}</select></label>
+        <label class="field">Skill<select data-kw="skill">${skillOptions(kw.skill, ui.host)}</select></label>
         <label class="field">Difficulty<input data-kw="dc" type="number" min="1" max="9999" value="${kw.dc || 12}"></label>
       </div>
       ${fileKw ? "" : `<div class="kw-effects">${fx.map(effectBox).join("")}</div>`}
@@ -357,7 +358,7 @@ export function quickCheckHTML(ui, g) {
     <div class="qc-cols">${cols.map(column).join("")}</div>
     <div class="qc-compose">
       <select data-qc="attr" aria-label="Attribute">${attrOptions(qc.attr)}</select>
-      <select data-qc="skill" aria-label="Skill">${skillOptions(qc.skill)}</select>
+      <select data-qc="skill" aria-label="Skill">${skillOptions(qc.skill, ui.host)}</select>
       <input data-qc="dc" type="number" min="0" max="9999" value="${qc.dc ?? defaultDifficulty(h.milestones)}" aria-label="Difficulty" title="Difficulty (0 = open roll; default ${defaultDifficulty(h.milestones)} at ${h.milestones} Milestone${h.milestones === 1 ? "" : "s"})">
       <input data-qc="name" maxlength="24" value="${escapeHtml(qc.name)}" placeholder="Button name" aria-label="Button name">
       <select data-qc="col" aria-label="Column">${cols.map((c) => `<option value="${escapeHtml(c.id)}" ${qc.col === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>

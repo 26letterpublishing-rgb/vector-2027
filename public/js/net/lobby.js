@@ -11,6 +11,7 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
+import { SECRET, logoStep } from "../engine/secretballs.js";
 import { moonTick } from "../engine/moon.js";
 import { notePool, poolOf, returnLocks, useGoldenToken } from "../engine/tokenpool.js";
 import { addAward, ballsFor, recentOffers, rememberReroll, rollOffer } from "../engine/milestoneoffers.js";
@@ -1166,6 +1167,14 @@ export class LobbyHost {
   // ---- The Magic 8 Ball (Jason, 2026-12-24; engine/magic8.js) ----
   get eightRoom() { let raw = null; try { raw = JSON.parse(localStorage.getItem(eightKey(this.code)) || "null"); } catch { /* start over */ } return cleanEightRoom(raw); }
   set eightRoom(room) { this.keep(eightKey(this.code), JSON.stringify(cleanEightRoom(room))); }
+  // 26letterpublishing: the logo was tapped, or its call answered or declined.
+  logoCall(playerId, { step, left }) {
+    const r = logoStep(this.characters[playerId], step, left);
+    if (!r.ok) return;
+    if (r.reward) { this.give(playerId, "Karma", SECRET.karma, "", "Unknown Caller"); this.give(playerId, "Yomi", SECRET.yomi, "", "Unknown Caller"); return; }
+    this.save(); this.broadcast(); this.onChange();
+  }
+
   // A player shook theirs: 1 of 8, once per session. Only their phone hears which one now; the award itself comes once
   // their ball has shown it (eightTick), so nobody else's screen gives it away.
   shakeEight(playerId, rng = Math.random, now = Date.now()) {
@@ -1559,6 +1568,7 @@ export class LobbyHost {
     if (message.type === "revered-advancement") return this.reveredAdvancement(playerId);
     if (message.type === "shake-eight") return this.shakeEight(playerId);
     if (message.type === "golden-token") { if (useGoldenToken(this.characters[playerId]).ok) { this.save(); this.broadcast(); this.onChange(); } return; }
+    if (message.type === "logo-call") return this.logoCall(playerId, message);
     if (message.type === "start-fame") return this.startFame(playerId); // the 15 Ball
     if (message.type === "dt-invert") return invertCheck(this, playerId, { checkId: String(message.checkId || "") }); // Inverted Outcome on another player's check
     if (message.type === "sh-read-receipts") return this.readReceipts(playerId);
@@ -2615,6 +2625,10 @@ export class LobbyGuest {
   // The Golden Token: their next Milestone draws from its own pool.
   useToken() {
     return this.sendLater({ type: "golden-token" }, { apply: useGoldenToken, fail: (text) => this.handlers.onError?.(text) });
+  }
+  // The 26letterpublishing logo and its call.
+  logoCall(step, left = 0) {
+    return this.sendLater({ type: "logo-call", step, left }, { apply: (c) => logoStep(c, step, left), fail: () => {} });
   }
   // Superior Reverence: spend 3 Reverence for a Milestone.
   superiorReverence() {
