@@ -15,6 +15,7 @@ import { GOLDEN_TOKEN, TOKEN_RULES } from "./goldentoken.js";
 import { PLANETS, PLANET_NEEDS } from "./planets.js";
 import { BOWLING, BOWLING_BALL } from "./bowlingball.js";
 import { MARBLE, MARBLE_RULES } from "./marble.js";
+import { SOCCER, SOCCER_BALL } from "./soccerball.js";
 import { BASE, BASE_BALL } from "./baseball.js";
 import { EYE, EYE_BALL } from "./eyeball.js";
 import { SIX, SIX_BALL } from "./sixball.js";
@@ -547,6 +548,11 @@ SKILL_ABILITIES[BOWLING_BALL] = {
   needs: (c) => ownsAbility(c, "momentum") && attributeRating(c, "STR") >= BOWLING.str && attributeRating(c, "HTH") >= BOWLING.hth && vectorScoreOf(c) >= BOWLING.score, needsText: "Momentum Attack", ballsFor: () => 1,
   text: "Momentum Attack adds +0.75 for each hex instead of +0.25. After a Sprint, you drift twice as far.",
 };
+SKILL_ABILITIES[SOCCER_BALL] = {
+  title: "The Soccer Ball", attr: "DEX", requires: {}, tagText: "Throwing",
+  needs: (c) => attributeRating(c, "DEX") >= SOCCER.dex && SOCCER.skills.every((k) => skillLevel(c, k) >= SOCCER.skill) && vectorScoreOf(c) >= SOCCER.score, ballsFor: () => 1,
+  text: "Throwing back a grenade takes 80% less time.",
+};
 SKILL_ABILITIES[MARBLE] = {
   title: "The Marble", attr: "DEX", requires: {}, tagText: "Movement",
   needs: (c) => skillLevel(c, "Athletics") >= MARBLE_RULES.athletics && vectorScoreOf(c) >= MARBLE_RULES.score, ballsFor: () => 1,
@@ -934,6 +940,7 @@ const CARD_RULES = {
   [EARTH]: ["You heal 1 Stability and 1 Core every second"],
   [BOWLING_BALL]: ["Momentum Attack adds +0.75 for each hex", "You drift twice as far after a Sprint"],
   [MARBLE]: ["+5 Move Speed"],
+  [SOCCER_BALL]: ["Throwing back a grenade takes 80% less time"],
   [BASE_BALL]: ["You throw twice as far", "Grenades, Spears, and objects you throw deal twice the damage"],
   [EYE_BALL]: ["With a Tripod set up and all 4 Aims, tap the eye to open it", "Amp ×4 on that shot", "+6 s Preparation and +6 s Recovery"],
   "deep-breath": ["Spend 1 Exertion when you shoot to add one Aim that takes no time"],
@@ -983,7 +990,7 @@ const SECTION_OF = {
   Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade", THE_ONE, BALL_5, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16],
   Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", BOWLING_BALL, BASE_BALL, EYE_BALL, FULL_MOON, SIX_BALL, BALL_2, BALL_3, BALL_4, BALL_9, BALL_11],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes", EARTH],
-  Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule", MARBLE],
+  Speed: [SOCCER_BALL, "anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule", MARBLE],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],
   Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded", "revered-advancement", BALL_10, GOLDEN_TOKEN],
 };

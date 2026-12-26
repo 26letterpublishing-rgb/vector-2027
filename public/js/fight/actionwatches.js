@@ -2,7 +2,8 @@
 // action that you can click on should have them ... after the appropriate Insight unlock"): each weapon and each
 // Ability that takes time. The stopwatch from the start and the seconds at INT 3, like Punch and Move. The "Other
 // actions" list (Prone, Hold, the Wrestle moves) has none ("you can omit the other actions section").
-import { ACTIONS, CONFIG, GUARD_RULES } from "../engine/config.js";
+import { GRENADE_RULES, ACTIONS, CONFIG, GUARD_RULES } from "../engine/config.js";
+import { SOCCER_BALL, soccerTiming } from "../engine/soccerball.js";
 import { SPRINT } from "../engine/abilities.js";
 import { actionTiming, attributeRating, gunTiming, moveSpeed, phaseSeconds, skillLevel } from "../engine/rules.js";
 import { massUses, withMassPenalty } from "../engine/chaostricks.js";
@@ -30,6 +31,7 @@ const TIMED = {
   "ds:swarm-strike": { label: "SWARM", time: drone("ds-swarm") },
   "ds:sky-lift": { label: "LIFT", note: "one hex", time: (c) => { const P = DRONE_RULES.liftPrep; return { preparation: phaseSeconds(P.base, attributeRating(c, P.attribute), skillLevel(c, P.skill)), execution: hexSeconds(c), recovery: 0 }; } },
 };
+TIMED[SOCCER_BALL] = { label: "THROW", note: "throwing a grenade back", time: (c) => plain(soccerTiming(c, gunTiming(c, { phases: { ...GRENADE_RULES.phases, preparation: { ...GRENADE_RULES.phases.preparation, base: GRENADE_RULES.throwBackPrep } } }))) };
 export const TIMED_ABILITIES = Object.keys(TIMED);
 export const abilityWatch = (c, id, session = null) => (TIMED[id] ? { label: TIMED[id].label, note: TIMED[id].note || "", timing: TIMED[id].time(c, session) } : null);
 export const weaponWatch = (c, w) => ({ label: w.kind === "melee" ? "SLASH" : "FIRE", note: "", timing: plain(gunTiming(c, w)) });

@@ -108,6 +108,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - The planets (2026-12-25): `engine/planets.js` (numbers, Mercury, Mars's Amp), `engine/planetfight.js` (the rest; a new kind of attack on people goes in its `ATTACKS`, or Venus won't stop it), `ui/planetballs.js` (one shader; Saturn and Uranus are bigger, clear balls with the planet inside).
 - The Golden Token (2026-12-25): `engine/goldentoken.js` (numbers; a new Ability that does nothing by itself goes in `TOKEN_LEAVES_OUT`), `engine/tokenpool.js` (`poolOf(c, entry)` = what an award draws from, `nextPool(c)` = what the next one will; use these, not `lottery`, for Milestone cards), `c.hadInPool`, `ui/goldentokenball.js` (shader and the token's tumbling).
 - Full Moon (2026-12-25): `engine/moon.js` (`c.moon` = the phase, 0 to 1, kept by `moonTick` in LobbyHost and in main.js's clock loop during a fight; `withMoonAmp` inside `withEightAmp`), ball in `ui/moonball.js`.
+- The Soccer Ball (2026-12-25): `engine/soccerball.js` (`soccerTiming`, in combat.js `grenadeTiming` for throw-backs only), ball in `ui/soccerball.js`.
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").
 - `public/js/net/room.js`: `HostRoom` (GM: authoritative, sends ~30 Hz `sync` snapshots + events)

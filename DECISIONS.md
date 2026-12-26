@@ -8362,3 +8362,9 @@ Ken 3. Vector score 100+", 1 ball*.
 - A campaign starts at a new moon, so it is full at midnight every second night*. The Amp follows how much of the moon is lit (×1.5 at a half moon).
 - It multiplies with other Amps. The Ability's card shows the phase and the Amp right now*. The ball shows the phases one after another*.
 - Without a play clock (Explore Features) the Amp is ×1*.
+
+## The Soccer Ball (2026-12-25)
+Jason: "Requires: Dex 10, Athletics 3, Composure 3, Vector score 50+. Effect: Reduce the time it takes to throw back a grenade by 80%". 1 ball (approved).
+- Preparation, Execution, and Recovery each take 80% less. The usual 0.1 s minimum per phase stays (approved).
+- Normal throws are not faster. Pulling a Sticky Bomb off (a failed try, 0.5 s) is not changed*.
+- The Golden Token can offer it*, like Return to Sender: a character without gear can still throw one back.

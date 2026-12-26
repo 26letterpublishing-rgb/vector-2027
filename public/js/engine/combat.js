@@ -33,6 +33,7 @@ import { spendReverence as spendRev, lastAuto } from "./revglitch.js"; // #68 th
 import { earthTick, nextEarthDelay } from "./earth.js"; // Earth: heals every second
 import * as PLF from "./planetfight.js"; // the seven planets
 import { momentumPerHex, driftFar } from "./bowlingball.js"; // The Bowling Ball: Momentum Attack and the drift
+import { soccerTiming } from "./soccerball.js";
 import { throwFar, throwMults } from "./baseball.js"; // Base Ball: throws
 import { EYE_BALL, eyeTiming, withEyeAmp } from "./eyeball.js"; // The Eye Ball: the Tripod shot
 import { SIX_BALL, spendSix, turnsSix, withSix } from "./sixball.js"; // the Existential 6 Ball
@@ -2424,6 +2425,7 @@ export class Combat {
   grenadeTiming(unit, { back = false, cook = 0, prep = null } = {}) {
     const phases = { ...GRENADE_RULES.phases, preparation: { ...GRENADE_RULES.phases.preparation, base: prep ?? (back ? GRENADE_RULES.throwBackPrep : GRENADE_RULES.phases.preparation.base) } };
     const timing = gunTiming(unit.character, { phases });
+    if (back) soccerTiming(unit.character, timing); // The Soccer Ball
     if (cook > 0) {
       timing.preparation.seconds += cook;
       timing.preparation.causes.push(`Cook +${cook}s`);

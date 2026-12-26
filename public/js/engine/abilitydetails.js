@@ -100,6 +100,7 @@ export const ABILITY_DETAILS = {
   "full-moon": { use: "Always on, for every attack. The moon goes by the in-game date, so rests and skipped time move it too.", example: "At a half moon your hits get Amp ×1.5. 12 in-game hours later the moon is full, and they get Amp ×2." },
   earth: { use: "Always on, in and out of fights. It stops while you're down.", example: "You have 4 Stability and 6 Core. 3 seconds later you have 7 Stability and 9 Core." },
   "the-bowling-ball": { use: "Move, then Punch or Slash as your next action. The drift happens by itself during the action after a Sprint.", example: "You move 8 hexes and punch: ×7 damage instead of ×3." },
+  "the-soccer-ball": { use: "Always on, when you use Throw It Back on a grenade that landed on your hex or next to it.", example: "Throwing a grenade back took you 1.26 seconds. Now it takes 0.33. No phase goes below 0.1 seconds." },
   "the-marble": { use: "Always on, whenever you move.", example: "Your Move Speed was 9. Now it is 14, so a 10-hex run takes 2.1 seconds instead of 3.3." },
   "base-ball": { use: "Always on, whenever you throw something.", example: "You could throw a grenade 16 hexes. Now you can throw it 32, and it deals twice the damage." },
   "eye-ball": { use: "Tap the eye in the Fire Gun window, with a Tripod set up and all 4 Aims.", example: "Your Perception multiplier is ×12. With the Eye open it's ×48, and the shot takes 12 more seconds in all." },
