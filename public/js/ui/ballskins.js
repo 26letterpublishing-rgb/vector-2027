@@ -62,6 +62,14 @@ function baseball(g, W, H) {
   }
 }
 export const PATTERNS = {
+  // The Bowling Ball's painted picture (the claw machine); the ball machine draws it polished (BOWLING_LOOK in ui/ballfx.js).
+  bowling: (g, W, H) => {
+    fill(g, W, H, "#050507");
+    for (const u of [0.25, 0.75]) for (const [x, y, r] of [[-0.028, -0.08, 0.038], [0.028, -0.08, 0.038], [0, 0.07, 0.046]]) {
+      g.fillStyle = "#6d7380"; g.beginPath(); g.arc((u + x) * W, (0.5 + y) * H, (r + 0.008) * H * 1.6, 0, TAU); g.fill();
+      g.fillStyle = "#000"; g.beginPath(); g.arc((u + x) * W, (0.5 + y) * H, r * H * 1.6, 0, TAU); g.fill();
+    }
+  },
   // The Marble's painted picture (the claw machine); the ball machine draws real glass (MARBLE_LOOK in ui/ballfx.js).
   marble: (g, W, H) => {
     fill(g, W, H, "#173844");
@@ -155,7 +163,7 @@ export const DESIGNS = {
   "one-free-reroll": ["cards", "@", "W", "K", "⚀⚂⚃⚄"], "well-rounded": ["beach", "@", "R", "B"], "revered-advancement": ["up", "Y", "W"],
   "pool-cue": ["cue"], "pool-2": ["pool", "p2", "", "", "2"], "pool-3": ["pool", "p3", "", "", "3"], "pool-4": ["pool", "p4", "", "", "4"], "pool-5": ["pool", "p5", "", "", "5"], "pool-7": ["pool", "p7", "", "", "7"],
   "pool-9": ["poolStripe", "p9", "", "", "9"], "pool-10": ["poolStripe", "p2", "", "", "10"], "pool-11": ["poolStripe", "p3", "", "", "11"], "pool-12": ["poolStripe", "p4", "", "", "12"], "pool-13": ["poolStripe", "p5", "", "", "13"], "pool-14": ["poolStripe", "p6", "", "", "14"], "pool-15": ["poolStripe", "p7", "", "", "15"], "pool-16": ["poolRainbow", "K", "", "", "16"],
-  "eye-ball": ["eyeball", "@"], "base-ball": ["baseball"], "the-marble": ["marble"],
+  "eye-ball": ["eyeball", "@"], "base-ball": ["baseball"], "the-marble": ["marble"], "the-bowling-ball": ["bowling"],
   "the-one": ["pool", "Y", "", "", "1"], "magic-8-ball": ["pool", "0", "", "", "8"], "existential-6-ball": ["pool", "6", "", "", "6"],
   // --- Drone Shepherd: sky blues and warning colors ---
   "ds:lay-of-the-land": ["camo", "G", "E", "F"], "ds:tiny-guns": ["dots", "S", "K", "", 16], "ds:distractions": ["confetti", "W", "M", "C", 90], "ds:hush-rotors": ["swirl", "N", "A"],
@@ -210,7 +218,7 @@ export function paintBall(g, W, H, kind, own, icon = null) {
   g.save(); g.setTransform(W / 512, 0, 0, H / 256, 0, 0);
   g.filter = "none";
   PATTERNS[pattern](g, 512, 256, cols, option, seeded(id));
-  if (pattern.startsWith("pool") || pattern === "cue" || pattern === "eyeball" || pattern === "baseball" || pattern === "marble") { g.restore(); return; } // its number is its icon
+  if (pattern.startsWith("pool") || pattern === "cue" || pattern === "eyeball" || pattern === "baseball" || pattern === "marble" || pattern === "bowling") { g.restore(); return; } // its number is its icon
   // The Ability's icon on both sides, on a dark disc so every color reads.
   const ring = cols[0] === COLORS.K || cols[0] === COLORS.N ? cols[1] || own : cols[0];
   for (const x of [128, 384]) { g.fillStyle = ring; disc(g, x, 128, 54); g.fillStyle = "#0b0e14"; disc(g, x, 128, 49); if (icon) g.drawImage(icon, x - 37, 91, 74, 74); }

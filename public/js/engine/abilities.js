@@ -9,6 +9,7 @@
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
 import { BALL_2, BALL_3, BALL_4, BALL_5, BALL_7, BALL_9, BALL_10, BALL_11, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16, CUE, POOL, isPoolBall, partyMastery, poolBallsOut } from "./poolballs.js";
+import { BOWLING, BOWLING_BALL } from "./bowlingball.js";
 import { MARBLE, MARBLE_RULES } from "./marble.js";
 import { BASE, BASE_BALL } from "./baseball.js";
 import { EYE, EYE_BALL } from "./eyeball.js";
@@ -517,6 +518,11 @@ SKILL_ABILITIES[THE_ONE] = {
   needs: (c) => explodingAttributes(c) >= ONE_NEEDS.explode && vectorScoreOf(c) > ONE_NEEDS.score, ballsFor: () => 1,
   text: "Your exploding dice also explode when they roll a 1.",
 };
+SKILL_ABILITIES[BOWLING_BALL] = {
+  title: "The Bowling Ball", attr: "STR", requires: {}, tagText: "Momentum",
+  needs: (c) => ownsAbility(c, "momentum") && attributeRating(c, "STR") >= BOWLING.str && attributeRating(c, "HTH") >= BOWLING.hth && vectorScoreOf(c) >= BOWLING.score, needsText: "Momentum Attack", ballsFor: () => 1,
+  text: "Momentum Attack adds +0.75 for each hex instead of +0.25. After a Sprint, you drift twice as far.",
+};
 SKILL_ABILITIES[MARBLE] = {
   title: "The Marble", attr: "DEX", requires: {}, tagText: "Movement",
   needs: (c) => skillLevel(c, "Athletics") >= MARBLE_RULES.athletics && vectorScoreOf(c) >= MARBLE_RULES.score, ballsFor: () => 1,
@@ -792,7 +798,7 @@ export const masteryUp = (sides) => (sides >= 12 ? sides : sides + 2);
 export const STAGGER_SECONDS = 2;
 export const POISE_BACK_SECONDS = 30; // a spent Poise point comes back after this much fight time, for everyone (Jason, 2026-12-24)
 export const NPC_GUN_STAGGER = 7; // NPCs of this Rating or higher Stagger with critical Firearms hits too (Jason, 2026-12-24)
-export const MOMENTUM_PER_HEX = 0.25;
+export { MOMENTUM_PER_HEX } from "./bowlingball.js";
 
 // Poise points a character has in a fight (before any are spent).
 // NPCs (Jason, 2026-12-06: "lets give npcs poise to prevent stun locks"): every NPC has Poise without the Ability,
@@ -898,6 +904,7 @@ const CARD_RULES = {
   "steady-aim": ["Each Aim takes 0.25 seconds less (never below 0.25)"],
   "clear-eyes": ["Flashbangs no longer interrupt your actions"],
   "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
+  [BOWLING_BALL]: ["Momentum Attack adds +0.75 for each hex", "You drift twice as far after a Sprint"],
   [MARBLE]: ["+5 Move Speed"],
   [BASE_BALL]: ["You throw twice as far", "Grenades, Spears, and objects you throw deal twice the damage"],
   [EYE_BALL]: ["With a Tripod set up and all 4 Aims, tap the eye to open it", "Amp ×4 on that shot", "+6 s Preparation and +6 s Recovery"],
@@ -946,7 +953,7 @@ export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
   Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade", THE_ONE, BALL_5, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16],
-  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", BASE_BALL, EYE_BALL, SIX_BALL, BALL_2, BALL_3, BALL_4, BALL_9, BALL_11],
+  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", BOWLING_BALL, BASE_BALL, EYE_BALL, SIX_BALL, BALL_2, BALL_3, BALL_4, BALL_9, BALL_11],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule", MARBLE],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],

@@ -23,13 +23,14 @@ import {
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
 import { tallyDown, tallyCrit, tallyHit } from "./record.js";
-import { THE_ONE, usesPracticeRoll, newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, POISE_BACK_SECONDS, NPC_GUN_STAGGER, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
+import { THE_ONE, usesPracticeRoll, newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, POISE_BACK_SECONDS, NPC_GUN_STAGGER, poiseMax, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, luckySevens, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { spendReverence as spendRev, lastAuto } from "./revglitch.js"; // #68 the Reverence glitch
+import { momentumPerHex, driftFar } from "./bowlingball.js"; // The Bowling Ball: Momentum Attack and the drift
 import { throwFar, throwMults } from "./baseball.js"; // Base Ball: throws
 import { EYE_BALL, eyeTiming, withEyeAmp } from "./eyeball.js"; // The Eye Ball: the Tripod shot
 import { SIX_BALL, spendSix, turnsSix, withSix } from "./sixball.js"; // the Existential 6 Ball
@@ -3192,7 +3193,7 @@ export class Combat {
     if ((unit.action.id === "punch" || unit.action.id === "slash") && unit.momentum > 0 && ownsAbility(unit.character, "momentum")) {
       const hexes = Math.min(unit.momentum, moveSpeed(unit.character));
       unit.action.momentumHexes = Math.max(hexes, unit.action.momentumHexes || 0); // (never less than a Rocket Hammer's own boost)
-      this.log(`${unit.character.name}: Momentum Attack! ${hexes} hex${hexes === 1 ? "" : "es"} of run-up → ×${fmt(1 + hexes * MOMENTUM_PER_HEX, 2)} damage.`, { kind: "action", unitId });
+      this.log(`${unit.character.name}: Momentum Attack! ${hexes} hex${hexes === 1 ? "" : "es"} of run-up → ×${fmt(1 + hexes * momentumPerHex(unit.character), 2)} damage.`, { kind: "action", unitId });
     }
     unit.momentum = 0;
     // Sprint: the action right after a Sprint carries the run into its Recovery.
@@ -3340,7 +3341,7 @@ export class Combat {
       this.log(`${unit.character.name} keeps running (Sprint).`, { kind: "move", unitId: unit.id });
     }
     const hexWidth = SQRT3 * this.board.radius;
-    const perSecond = (moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed) * hexWidth;
+    const perSecond = (moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed) * hexWidth * driftFar(unit.character);
     const rad = (c.heading * Math.PI) / 180;
     let left = perSecond * dt;
     const stepMax = hexWidth / 4; // small steps, so no wall or edge is skipped
@@ -3815,7 +3816,7 @@ export class Combat {
     const targetPhase = p.phaseIgnored ? null : p.targetPhase;
     // Momentum Attack: the run-up this Punch or Slash carries.
     const hexes = (pf.kind === "punch" || pf.kind === "melee") ? this.unit(p.attackerId)?.action?.momentumHexes || 0 : 0;
-    const momentum = hexes ? { momentum: 1 + hexes * MOMENTUM_PER_HEX, momentumHexes: hexes } : {};
+    const momentum = hexes ? { momentum: 1 + hexes * momentumPerHex(A), momentumHexes: hexes } : {};
     const show = ownsBall(A, BALL_4) ? { show: POOL.show } : p.showstopper > 1 ? { show: p.showstopper } : {}; // (the 4 Ball: always all of it)
     // Custom Strikes: the swing's own multiplier.
     const strike = pf.strike && pf.strike.damage !== 1 ? { strike: pf.strike.damage, strikeName: pf.strike.name || "Custom Strike" } : {};

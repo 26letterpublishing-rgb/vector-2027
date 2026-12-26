@@ -60,6 +60,8 @@ export const RARE = {
       p(HALO, Math.cos(a) * d, Math.sin(a) * d, -1.05, 2.35, C, 0.5 + 0.2 * Math.sin(t * 1.3)); p(HALO, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, -1.06, 2.5, [0.75, 0.95, 1], 0.28);
       if (k > 0.955) p(RING, 0, 0, 1.02, 1 + (k - 0.955) * 40, C, 1 - (k - 0.955) / 0.045);
       twinkle(p, t, [0.85, 1, 0.97], 3, 0.6, 0.8); } },
+  // The Bowling Ball: all black, polished like a mirror, rolling (BOWLING_LOOK).
+  "the-bowling-ball": { skin: 43, bowling: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, [0.75, 0.82, 1], 0.4); twinkle(p, t, WHITE, 1, 0.75, 0.5); } },
   // The Marble: clear glass that rolls slowly, with a twist of color inside (MARBLE_LOOK).
   "the-marble": { skin: 42, marble: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, [0.45, 0.85, 1], 0.25); twinkle(p, t, WHITE, 1, 0.9, 0.6); } },
   // Base Ball: it spins like a pitch.
@@ -192,6 +194,21 @@ vec4 marbleLook(vec3 p, vec3 e, float t){
     c+=(k<.5?vec3(.27,.89,.55):k<1.5?vec3(.98,.99,1.):vec3(.14,.52,.91))*o; left-=o; if(left<.05) break; }
   return vec4(c,1.-left);
 }`;
+// The Bowling Ball. n: which way this spot faces the viewer (the reflections stay still); p: the spot on the ball (the holes roll).
+const BOWLING_LOOK = /* glsl */`
+vec3 bowlingLook(vec3 n, vec3 p, float t){
+  float a=t*1.5, co=cos(a), si=sin(a); vec3 k=normalize(vec3(.95,.18,.2)); p=p*co+cross(k,p)*si+k*dot(k,p)*(1.-co);
+  vec3 q=normalize(vec3(-.17,.3,1.)), q2=normalize(vec3(.17,.3,1.)), q3=normalize(vec3(0.,-.14,1.)); float h=distance(p,q)/.115, h2=distance(p,q2)/.115, h3=distance(p,q3)/.14;
+  if(h2<h){ h=h2; q=q2; } if(h3<h){ h=h3; q=q3; }
+  vec3 o=(p-q)*co-cross(k,p-q)*si+k*dot(k,p-q)*(1.-co); float low=clamp(-o.y/.12,-1.,1.); // where in the hole, seen from outside: its lower wall catches the light
+  vec2 w=(n.xy-vec2(-.36,.46))*mat2(.88,.47,-.47,.88);
+  float box=smoothstep(.27,.22,abs(w.x))*smoothstep(.17,.125,abs(w.y))*(.75+w.y*1.6)*smoothstep(.0,.025,abs(w.x)-.0);
+  float strip=smoothstep(.05,.0,abs(length(n.xy-vec2(-.12,.16))-.9))*smoothstep(.1,.7,n.x-n.y*.6);
+  float floorGlow=smoothstep(-.35,-.85,n.y)*.13, rim=pow(1.-abs(n.z),3.)*.5;
+  vec3 c=vec3(.035,.036,.045)+vec3(.10,.105,.12)*pow(max(0.,dot(n,normalize(vec3(-.45,.6,.66)))),3.)+vec3(1.)*box*.95+vec3(.7,.8,1.)*(strip*.55+floorGlow+rim);
+  c=mix(c,vec3(.5,.53,.6)*(.45+.55*low),smoothstep(1.2,1.1,h));
+  return mix(c,vec3(.30,.32,.37)*max(0.,low)*smoothstep(.35,1.,h),smoothstep(1.05,.97,h));
+}`;
 const time = { value: 0 };
 // The ball's material: the plain skin, or a living one for a rare ball (its icon stays on both sides).
 export function ballMaterial(kind, own, map) {
@@ -211,6 +228,11 @@ export function ballMaterial(kind, own, map) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uT: time, uLook: { value: rare.skin }, uOwn: { value: new THREE.Vector3(...hex(own)) } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; varying vec2 vU;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = normalize(position); vU = uv;");
+    if (rare.bowling) {
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; varying vec3 vP;\n${BOWLING_LOOK}`)
+        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor=vec4(pow(clamp(bowlingLook(normalize(vNormal),normalize(vP),uT),0.,1.),vec3(2.2)),1.);");
+      return;
+    }
     if (rare.marble) {
       s.vertexShader = s.vertexShader.replace("varying vec2 vU;", "varying vec2 vU; varying vec3 vE;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nvE = transpose(mat3(modelViewMatrix)) * (isOrthographic ? vec3(0.,0.,1.) : -mvPosition.xyz);");
@@ -240,7 +262,7 @@ export function ballMaterial(kind, own, map) {
         float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
-  m.customProgramCacheKey = () => (rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
+  m.customProgramCacheKey = () => (rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
   return m;
 }
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);

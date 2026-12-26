@@ -8311,3 +8311,12 @@ Jason: "Simple but effective extremely rare ball. The Marble. Requires Vector Sc
 - It raises the most hexes Momentum Attack can count. A Mech keeps its own speed.
 - \*Shown in Dexterity's color. \*Not a pool ball: no 10 Milestone wait.
 - Files: engine/marble.js, `moveSpeed` in engine/rules.js, `MARBLE_LOOK` in ui/ballfx.js, tests/marble.test.js.
+
+## The Bowling Ball (2026-12-25)
+Jason: "next extremely rare ball: The Bowling Ball. Requires: Momentum Attack, STR 16+, HTH 16+, Vector score 100+. Effect: Momentum Attack movement adds +0.75 per hex instead of +0.25", then "also the bowling ball doubles the drift distance". 1 ball (Jason).
+- The hexes that count still stop at the Move Speed.
+- The Rocket Hammer's own 2 hexes get +0.75 too (Jason): x1.5 becomes x2.5.
+- \*The drift is the slide after a Sprint. The Recovery takes the same time, so the slide is twice as fast. Walls, closed doors, Mechs, and the edge still stop it.
+- Look (Jason): "Id rather it be an all black, very shiney/glossy ball", with three finger holes (the preview's red one was turned down).
+- \*Shown in Strength's color. \*Not a pool ball: no 10 Milestone wait.
+- Files: engine/bowlingball.js, `BOWLING_LOOK` in ui/ballfx.js, tests/bowlingball.test.js.
