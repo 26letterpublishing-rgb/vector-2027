@@ -94,8 +94,9 @@ export const RARE = {
   "base-ball": { skin: 41, plain: true, spin: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, WHITE, 0.45); for (let i = 0; i < 5; i += 1) { const k = fr(t * 1.6 + i / 5); p(DOT, 1.1 + k * 1.1, (rnd(i) - 0.5) * 1.3, -0.4, 0.3 * (1 - k), WHITE, 0.6 * (1 - k)); } } },
   // The Eye Ball: it always looks out of the machine, glances around and blinks (EYE_LOOK).
   "eye-ball": { skin: 40, eye: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.5, GOLD, 0.5 + 0.15 * Math.sin(t * 1.7)); } },
-  // Living gold, the brightest ball there is. The glow is behind it, so its neighbors keep their colors.
-  "the-one": { skin: 24, size: (t) => 1 + 0.035 * Math.sin(t * 3), off: (p, t) => { const b = 0.5 + 0.5 * Math.sin(t * 3); p(HALO, 0, 0, -1.05, 4.2 + 0.6 * b, GOLD, 1); p(HALO, 0, 0, -1.05, 3 + 0.3 * b, [1, 0.95, 0.7], 1); halo(p, GOLD, 0.55 + 0.35 * b, 2.25); p(STAR, 0, 0, -1.1, 5.4 + 0.6 * b, [1, 0.9, 0.55], 1); p(RING, 0, 0, -1.05, 1.6 + fr(t * 0.6) * 2.4, GOLD, 0.9 * (1 - fr(t * 0.6))); rise(p, t, GOLD, 14, 0.7, 2.9, 0.28); orbit(p, t, [1, 0.95, 0.7], 6, 1.45, 1.7, 0.4, 0.36); twinkle(p, t, WHITE, 3, 1.2, 1.1); } },
+  // Living gold. The glow is behind it, so its neighbors keep their colors.
+  // Subtle (Jason, 2026-12-26: "glowing too much. make it way more subtle"): one soft light behind it, a rare glint.
+  "the-one": { skin: 24, size: (t) => 1 + 0.015 * Math.sin(t * 1.5), off: (p, t) => { p(HALO, 0, 0, -1.05, 2.35, GOLD, 0.35 + 0.08 * Math.sin(t * 1.5)); twinkle(p, t, WHITE, 1, 0.6, 0.5); } },
   // Neon grid racing round, every color in turn, with a comet circling it.
   vector: { skin: 0, off: (p, t) => { const c = hue(fr(t * 0.45)); halo(p, c, 1, 2.6); for (let i = 0; i < 9; i += 1) { const a = t * 4.4 - i * 0.16; p(DOT, Math.cos(a) * 1.45, Math.sin(a) * 0.55 + Math.cos(a) * 0.35, Math.sin(a) < 0 ? 1.1 : -0.7, 0.42 * (1 - i / 10), hue(fr(t * 0.45 + i * 0.05)), 1 - i / 10); } } },
   // Harlequin diamonds that swap colors; confetti pops out.
@@ -186,7 +187,7 @@ vec4 look(vec3 p, vec2 u, float t){
   else if(uLook==19){ float d=min(length((u-vec2(.25,.5))*vec2(2.,1.)),length((u-vec2(.75,.5))*vec2(2.,1.))), k=fract(t*.6), r=ln(d*6.+(k<.65?k*7.:0.),.2); c=mix(vec3(.05,.0,.12),vec3(.68,.3,1.),r)+(k>=.65?exp(-(k-.65)*14.):0.); g=.4+r; }
   else if(uLook==20){ float n=n1, s=smoothstep(-.1,.1,sin(t*2.2)+(n-.5)*.7); float st=step(.5,fract(a*6.)), dt=step(length(fract(vec2(a*10.,y*4.))-.5),.3); c=mix(mix(vec3(0.,.12,.2),vec3(.1,.9,1.),st),mix(vec3(.25,0.,.12),vec3(1.,.3,.7),dt),s); g=.8; }
   else if(uLook==21){ float s=ln(a*5.+y*2.4+t*1.5,.17), k=ln(a*24.,.1)*step(.55,abs(y)); c=vec3(.01,.06,.12)+s*vec3(.2,.9,1.)+k*vec3(1.); g=.4+s; }
-  else if(uLook==24){ float s=smoothstep(.22,0.,abs(fract(a+y*.12-t*.35)-.5)); c=mix(vec3(1.,.74,.03),vec3(1.,.97,.62),s); g=.75+s*.8+.2*sin(t*3.); }
+  else if(uLook==24){ float s=smoothstep(.22,0.,abs(fract(a+y*.12-t*.15)-.5)); c=mix(vec3(1.,.74,.03),vec3(1.,.9,.4),s); g=.22+s*.18; }
   else if(uLook==25){ c=vec3(.004,.4,.1); g=.16; }
   else { float r=pow(.5+.5*cos(a*6.28318*12.+t*2.5),3.); c=mix(vec3(.85,.5,.04),vec3(1.,.97,.8),r*(.45+.55*abs(y)))+.18*sin(t*2.5); g=.65+r*.7; }
   return vec4(max(c,0.),g);

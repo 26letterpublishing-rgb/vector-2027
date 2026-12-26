@@ -4,7 +4,7 @@
 //   { attr, min } · { skill, min } · { score } (at least) or { score, over: true } · { own: id } · { any: [need, or a list] }
 //   { cls } · { owned, cls } Abilities of that Class · { cyber: [ids] } any of them · { note } anything else
 import { ATTRIBUTES, ATTRIBUTE_NAMES } from "./config.js";
-import { CLASS_ABILITIES, ONE_NEEDS, REVERED_BALLS, SKILL_ABILITIES, UNIVERSAL, VECTOR_AFTER, WELL_ROUNDED, abilityId, abilityInfo, ghostBalls, heritageBalls } from "./abilities.js";
+import { CLASS_ABILITIES, ONE_NEEDS, REVERED_BALLS, SKILL_ABILITIES, UNIVERSAL, SCORE_ABILITIES, VECTOR_AFTER, WELL_ROUNDED, abilityId, abilityInfo, ghostBalls, heritageBalls } from "./abilities.js";
 import { CLASS_BONUS, GHOST_EYES } from "./classabilities.js";
 import { CYBERNETICS } from "./cybernetics.js";
 import { BASE, BASE_BALL } from "./baseball.js";
@@ -104,21 +104,33 @@ export function firstBalls(id) {
   return 1;
 }
 
+// The most balls it can ever have: every source at its top, and the Vector Score's extra ones. (Left out, having no top:
+// Ban Hammer's extra ball per Ability passed on three times, and Overwrite's one more every 12 Milestones.)
+const top = (table) => Math.max(...Object.values(table));
+export function mostBalls(id) {
+  const kind = String(id).split(":")[0], s = SKILL_ABILITIES[id], g = GHOST[id], e = CLASS_OF[id]?.[1], extra = SCORE_ABILITIES[id] || 0;
+  if (UNIVERSAL[kind]) return top(UNIVERSAL[kind].balls);
+  if (id === "revered-advancement") return REVERED_BALLS[0][1];
+  if (id === "well-rounded") return WELL_ROUNDED.balls[0][1];
+  if (s?.sources || s?.balls) return extra + (s.sources || [s]).reduce((n, x) => n + top(x.balls), 0);
+  if (g) return extra + (g.ballsByNul ? top(g.ballsByNul) : g.ballsPerMilestones ? 1 : Math.max(g.ownBalls || 0, ghostBalls(g)));
+  if (e?.from) return extra + [].concat(e.from).reduce((n) => n + 16, e.noBonus ? 0 : CLASS_BONUS);
+  return extra + firstBalls(id);
+}
+
+export const mostText = (id) => (GHOST[id]?.ballsPerMilestones ? `1 every ${GHOST[id].ballsPerMilestones} Milestones` : `up to ${mostBalls(id)}${id === "ban-hammer" ? ", plus passes" : ""}`);
+
 const said = (n) => (Array.isArray(n) ? n.map(said).join(" with ")
   : n.any ? n.any.map(said).join(n.any.some(Array.isArray) ? ", or " : " or ") : n.unlocked ? `${ATTRIBUTE_NAMES[n.attr]} unlocked` : n.attr ? `${n.attr === "NUL" ? "Null" : n.attr} ${n.min}`
   : n.skill ? `${n.skill} ${n.min}` : n.own ? abilityInfo(n.own).name : n.owned ? `${n.owned} ${n.cls} Abilities` : n.cls ? `${n.cls} Class`
   : n.cyber ? n.cyber.map((c) => CYBERNETICS[c].name).join(" or ") : n.score ? `Vector Score ${n.over ? `above ${n.score}` : `${n.score}+`}` : n.note);
 export const needsLines = (id) => { const list = ballNeeds(id).map(said); return list.length ? list : ["Every character"]; };
 
-// Every ball there is, in sections: [title, ids, note]. (The secret ones are mentioned nowhere: engine/secretballs.js.)
+// Every ball there is, the most common first (Jason, 2026-12-26: "Base these ratings by the maximum possible balls"), in
+// sections: [title, ids, note]. rare(id): the ones with a living ball; they come last among equals*.
+const BANDS = [[21, "Over 20 balls"], [20, "20 balls"], [13, "16 balls"], [9, "9 to 12 balls"], [5, "5 to 8 balls"], [2, "2 to 4 balls"], [1, "1 ball"]];
 export function ballSections(rare = () => false) {
-  const ids = Object.keys(SKILL_ABILITIES).filter((id) => !SECRETS.includes(id)), pool = ids.filter(isPoolBall), special = ids.filter((id) => !isPoolBall(id) && rare(id));
-  return [
-    ["Rare balls", special],
-    ["Pool balls", pool, `After choosing one, no other pool ball comes up for ${POOL.wait} Milestones.`],
-    ["Every character", ids.filter((id) => !pool.includes(id) && !special.includes(id))],
-    ...Object.keys(UNIVERSAL).map((kind) => [abilityInfo(abilityId(kind, "STR")).name.replace(/^\S+ /, ""), [...ATTRIBUTES, "NUL"].map((a) => abilityId(kind, a))]),
-    ...Object.entries(CLASS_ABILITIES).filter(([, list]) => list.length).map(([cls, list]) => [cls, list.map((e) => e.id)]),
-    ["Ghost Eyes", GHOST_EYES.map((e) => e.id)],
-  ];
+  const all = [...Object.keys(SKILL_ABILITIES).filter((id) => !SECRETS.includes(id)), ...Object.keys(UNIVERSAL).flatMap((kind) => [...ATTRIBUTES, "NUL"].map((a) => abilityId(kind, a))), ...Object.values(CLASS_ABILITIES).flat().map((e) => e.id), ...GHOST_EYES.map((e) => e.id)]
+    .map((id) => ({ id, most: mostBalls(id), rare: Number(Boolean(rare(id))) })).sort((a, b) => b.most - a.most || a.rare - b.rare);
+  return BANDS.map(([from, title], k) => [title, all.filter((b) => b.most >= from && (k === 0 || b.most < BANDS[k - 1][0])).map((b) => b.id), from === 1 ? `After choosing a pool ball, no other pool ball comes up for ${POOL.wait} Milestones.` : ""]);
 }

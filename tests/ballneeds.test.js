@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import { codeWatcher } from "../public/js/ui/secretexplore.js";
 import assert from "node:assert/strict";
-import { ballNeeds, ballSections, firstBalls, needsLines } from "../public/js/engine/ballneeds.js";
+import { ballNeeds, ballSections, firstBalls, mostBalls, mostText, needsLines } from "../public/js/engine/ballneeds.js";
 import { CLASS_ABILITIES, SKILL_ABILITIES, UNIVERSAL, lottery } from "../public/js/engine/abilities.js";
 import { GHOST_EYES } from "../public/js/engine/classabilities.js";
-import { ATTRIBUTES } from "../public/js/engine/config.js";
+import { ATTRIBUTES, EVERY_SKILL } from "../public/js/engine/config.js";
 import { SECRETS } from "../public/js/engine/secretballs.js";
 
 const all = ballSections().flatMap(([, ids]) => ids);
@@ -60,6 +60,20 @@ test("meeting the requirements puts the ball in the pool, whichever way is taken
       if (w === 0 && !/^Vector Score/.test(needsLines(id)[0])) assert.equal(firstBalls(id), lottery(c).find((e) => e.id === id).balls, `${id}: its first balls`);
     }
   }
+});
+
+
+test("the most balls it can have, and the order: common first", () => {
+  for (const id of all) {
+    const c = blank(); for (const n of ballNeeds(id)) give(c, n.any ? n.any[0] : n, id);
+    for (const a of [...ATTRIBUTES, "NUL"]) rate(c, a, 20);
+    for (const s of EVERY_SKILL) c.skills[s] = 14;
+    c.network.vectorScore = 200; if (id !== "revered-advancement") c.xp = 0; else c.xp = 500;
+    if (id.startsWith("ge:")) c.className = "Ghostwalker";
+    assert.equal(mostBalls(id), lottery(c).find((e) => e.id === id)?.balls, id);
+  }
+  assert.equal(mostText("ge:overwrite"), "1 every 12 Milestones"); assert.equal(mostText("ban-hammer"), "up to 12, plus passes");
+  const most = all.map(mostBalls); assert.deepEqual(most, [...most].sort((a, b) => b - a));
 });
 
 test("without any one of them, it isn't", () => {

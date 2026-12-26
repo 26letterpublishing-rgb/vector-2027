@@ -4,7 +4,7 @@
 // when the list reaches its edge. Only the balls near the screen have a skin; the others give theirs back.
 import * as THREE from "../vendor/three.module.min.js";
 import { abilityInfo } from "../engine/abilities.js";
-import { ballSections, firstBalls, needsLines } from "../engine/ballneeds.js";
+import { ballSections, firstBalls, mostText, needsLines } from "../engine/ballneeds.js";
 import { SECRETS } from "../engine/secretballs.js";
 import { RARE, ballAuras, ballMaterial, ballOrder, ballSize } from "./ballfx.js";
 import { escapeHtml } from "./history.js";
@@ -14,7 +14,7 @@ import { sound } from "./sound.js";
 import { ballColor, ballSkin, dropSkin, kindOf } from "./vending.js";
 
 const TALL = 1.7, PAINT_MS = 7; // the canvas: screens tall; time for new skins in one frame
-const cellHTML = (id) => `<button type="button" class="bg-ball" data-bg-ball="${escapeHtml(id)}" style="--ab:${ballColor(id)}"><span class="bg-spot"></span><b>${escapeHtml(abilityInfo(id).name)}</b><span class="bg-needs">${needsLines(id).map((l) => `<span>${escapeHtml(l)}</span>`).join("")}</span></button>`;
+const cellHTML = (id) => `<button type="button" class="bg-ball" data-bg-ball="${escapeHtml(id)}" style="--ab:${ballColor(id)}"><span class="bg-spot"></span><b>${escapeHtml(abilityInfo(id).name)}</b><i>${mostText(id)}</i><span class="bg-needs">${needsLines(id).map((l) => `<span>${escapeHtml(l)}</span>`).join("")}</span></button>`;
 export function openBallGallery(character) {
   const sections = ballSections((id) => Boolean(RARE[kindOf(id)])), count = sections.reduce((n, [, ids]) => n + ids.length, 0);
   let paused = false;
@@ -22,7 +22,7 @@ export function openBallGallery(character) {
     <header class="bg-head"><h2>Examine Balls <small data-bg-count>${count} balls</small></h2><button type="button" class="bg-x" data-bg-close aria-label="Close">✕</button>
       <nav class="bg-jump" aria-label="Sections">${sections.map(([t], i) => `<button type="button" class="chip-btn" data-bg-jump="${i}">${escapeHtml(t)}</button>`).join("")}</nav></header>
     <div class="bg-scroll" tabindex="0"><div class="bg-in">
-      <p class="fine">Tap a ball to see it on a Milestone card. Nothing is given.</p>
+      <p class="fine">Most common first, by the most balls each Ability can ever have. Tap one to see it on a Milestone card. Nothing is given.</p>
       ${sections.map(([title, ids, note], i) => `<section data-bg-sec="${i}"><h3>${escapeHtml(title)} <small>${ids.length}</small></h3>${note ? `<p class="fine">${escapeHtml(note)}</p>` : ""}
         <div class="bg-grid">${ids.map(cellHTML).join("")}</div></section>`).join("")}
       <canvas class="bg-canvas" aria-hidden="true"></canvas>
@@ -109,11 +109,11 @@ export function openBallGallery(character) {
     shown = true;
     const sec = document.createElement("section");
     sec.innerHTML = `<h3>??? <small>${SECRETS.length}</small></h3><div class="bg-grid">${SECRETS.map(cellHTML).join("")}</div>`;
-    layer.querySelector("[data-bg-sec]").before(sec);
+    [...layer.querySelectorAll("[data-bg-sec]")].pop().after(sec);
     for (const el of sec.querySelectorAll("[data-bg-ball]")) { const b = entry(el, list.length); list.push(b); bind(b); }
     layer.querySelector("[data-bg-count]").textContent = `${count + SECRETS.length} balls`;
     measure();
-    box.scrollTo({ top: 0, behavior: "instant" });
+    box.scrollTo({ top: sec.offsetTop, behavior: "instant" });
     sound.unlockFanfare();
   };
   const typed = codeWatcher();

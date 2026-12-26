@@ -8389,3 +8389,5 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - All 91 hallucinations were already listed there. #54 (the Training Dummy) couldn't play; its button now opens practice first.
 (* = mine, not confirmed by Jason.)
 - The two secret balls: "require the Konami code to be entered while looking at the balls to show them." Keyboard only: "it requires a pc. thats fine". \*They're gone again once the list is closed.
+- Order (same day): "rare balls are at the bottom and more common ones are at the top. Base these ratings by the maximum possible balls the ability could have." Sections by that number (`mostBalls`), Vector Score balls included. \*Ban Hammer (its passes) and Overwrite (1 every 12 Milestones) have no top: ranked at 12 and 1. \*Secret ones last.
+- The One's ball: "glowing too much. make it way more subtle." One soft light behind it, a rare glint, less shine.
