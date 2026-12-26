@@ -11,6 +11,7 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
+import { notePool, poolOf, returnLocks, useGoldenToken } from "../engine/tokenpool.js";
 import { addAward, ballsFor, recentOffers, rememberReroll, rollOffer } from "../engine/milestoneoffers.js";
 import { giveAttributeAwards } from "../engine/attrawards.js";
 import { timeoutSignal, watchStream } from "./watchdog.js";
@@ -1322,13 +1323,14 @@ export class LobbyHost {
     if (!entry || !rollOffer(c, entry)) return; // only the one they can choose now
     // Not its own cards, nor the last Milestones' (unless too few are left).
     const recent = recentOffers(c).slice(0, -1).flat(), keep = Array.isArray(locks) ? locks : [];
-    let out = rerollOptions(c, entry, keep, Math.random, recent);
-    if (out && out.options.length < entry.options.length) out = rerollOptions(c, entry, keep, Math.random);
+    const pool = poolOf(c, entry);
+    let out = rerollOptions(c, entry, keep, Math.random, recent, pool);
+    if (out && out.options.length < entry.options.length) out = rerollOptions(c, entry, keep, Math.random, [], pool);
     if (!out) return;
     notePassed(c, entry.options.filter((id) => !out.options.includes(id))); // swapped away: passed on
     entry.options = out.options;
     if (out.locked.length) entry.locked = out.locked; else delete entry.locked;
-    entry.balls = { ...ballsFor(lottery(c), out.options), ...Object.fromEntries(out.kept.map((id) => [id, entry.balls?.[id] || 1])) };
+    entry.balls = { ...ballsFor(pool, out.options), ...Object.fromEntries(out.kept.map((id) => [id, entry.balls?.[id] || 1])) };
     rememberReroll(c, out.options);
     entry.rerolled = true;
     this.save();
@@ -1552,6 +1554,7 @@ export class LobbyHost {
     if (message.type === "superior-reverence") return this.superiorReverence(playerId);
     if (message.type === "revered-advancement") return this.reveredAdvancement(playerId);
     if (message.type === "shake-eight") return this.shakeEight(playerId);
+    if (message.type === "golden-token") { if (useGoldenToken(this.characters[playerId]).ok) { this.save(); this.broadcast(); this.onChange(); } return; }
     if (message.type === "start-fame") return this.startFame(playerId); // the 15 Ball
     if (message.type === "dt-invert") return invertCheck(this, playerId, { checkId: String(message.checkId || "") }); // Inverted Outcome on another player's check
     if (message.type === "sh-read-receipts") return this.readReceipts(playerId);
@@ -2246,8 +2249,8 @@ export function refreshOffers(c, rng = Math.random) {
     if (!Array.isArray(m.options)) continue; // not opened: drawn later
     m.options.forEach((id, i) => {
       if (id === "xp" || !ownsAbility(c, id)) return;
-      const [fresh] = drawAbilities(c, rng, 1, m.options);
-      if (fresh) { m.options[i] = fresh; if (m.balls) m.balls[fresh] = ballsFor(lottery(c), [fresh])[fresh]; }
+      const [fresh] = drawAbilities(c, rng, 1, m.options, poolOf(c, m));
+      if (fresh) { m.options[i] = fresh; if (m.balls) m.balls[fresh] = ballsFor(poolOf(c, m), [fresh])[fresh]; }
       if (m.locked) { m.locked = m.locked.filter((k) => k !== i); if (!m.locked.length) delete m.locked; }
     });
     // Nothing left to swap in: the owned one goes.
@@ -2272,7 +2275,9 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
   // Well Rounded Master: at every 5th Milestone the XP can't be taken on its own; it comes with the Ability.
   const bonusXp = wellRoundedXp(c, n, entry.options, Array.isArray(bans) ? bans : []);
   if (pick === "xp" && bonusXp) return { ok: false, error: "This XP comes with the Ability you choose." };
+  const oldLocks = entry.token ? { ...c.lockedAbilities } : null; // the Golden Token's cards showed instead of them
   applyMilestoneMarks(c, entry.options, pick, { locks, bans });
+  if (oldLocks) returnLocks(c, oldLocks, pick);
   let text;
   const worth = entry.xp ?? n; // Superior Reverence: its own n, worth the party's Milestone
   const xp = milestoneXp(worth);
@@ -2285,6 +2290,7 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
     if (bonusXp) { c.xp = (c.xp || 0) + xp; addBigDice(c); text += ` and +${xp} XP`; }
   }
   c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
+  notePool(c); // (what the reward added)
   countPoolWait(c, pick); // pool balls stay out of the machine for 10 awards after one is chosen
   refreshOffers(c); // here, so a phone on its own does it too (it offered Lock-On twice; Jason, 2026-12-22)
   if (!c.pendingMilestones.length) delete c.pendingMilestones;
@@ -2601,6 +2607,10 @@ export class LobbyGuest {
   // 15 Minutes of Fame (the 15 Ball).
   startFame() {
     return this.sendLater({ type: "start-fame" }, { waiting: "15 Minutes of Fame", fail: (text) => this.handlers.onError?.(text) });
+  }
+  // The Golden Token: their next Milestone draws from its own pool.
+  useToken() {
+    return this.sendLater({ type: "golden-token" }, { apply: useGoldenToken, fail: (text) => this.handlers.onError?.(text) });
   }
   // Superior Reverence: spend 3 Reverence for a Milestone.
   superiorReverence() {

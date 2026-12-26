@@ -11,9 +11,10 @@ import { audioPrefs } from "./audioprefs.js";
 import { showNetResult } from "./netachievement.js";
 import { showGmGift } from "./giftcards.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, coreInfo, exertionMax, rollingDice } from "../engine/rules.js";
-import { milestoneXp, coinFlipsLeft, useCoinFlip, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, usesPracticeRoll, THE_ONE, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { milestoneXp, coinFlipsLeft, useCoinFlip, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, usesPracticeRoll, THE_ONE, ownsAbility, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { eightRoll } from "../engine/magic8.js";
+import { poolOf } from "../engine/tokenpool.js";
 import { checkLuck, fameOn } from "../engine/poolballs.js";
 import { showAttributeAward } from "./attraward.js";
 import { unlockedAttributes } from "../engine/attrawards.js";
@@ -426,7 +427,7 @@ export function showActionUnlockCard(character, info, onDone = () => {}) {
 export function showMilestoneCard(character, entry, handlers) {
   // Jidōhanbaiki (Ability): the draws drop out of the vending machine first.
   if (ownsAbility(character, "jidohanbaiki") && entry.options?.length) {
-    openVendingMachine({ character, pool: lottery(character).concat(entry.options.filter((id) => !lottery(character).some((e) => e.id === id)).map((id) => ({ id, balls: 1 }))), drawn: entry.options, onDone: (flight) => milestoneCards(character, entry, handlers, flight) });
+    openVendingMachine({ character, pool: poolOf(character, entry).concat(entry.options.filter((id) => !poolOf(character, entry).some((e) => e.id === id)).map((id) => ({ id, balls: 1 }))), drawn: entry.options, onDone: (flight) => milestoneCards(character, entry, handlers, flight) });
     return;
   }
   milestoneCards(character, entry, handlers);
@@ -438,11 +439,11 @@ export function showAttributeAwardCard(character, { count, xp }, onDone = () => 
   return showAttributeAward({ openModal, count, xp, attributes, play: () => sound.attributeAward(), onDone });
 }
 
-function milestoneCards(character, { n: entryN, xp = null, options, locked = [], rerolled = false, more = 0, balls = null }, { onPick, onLater = () => {}, onReroll = null }, flight = null) {
+function milestoneCards(character, { n: entryN, xp = null, options, locked = [], rerolled = false, more = 0, balls = null, token = false }, { onPick, onLater = () => {}, onReroll = null }, flight = null) {
   const n = xp ?? entryN; // Superior Reverence: worth the party's Milestone
   const reward = milestoneXp(n);
   // Rarity Detector (Jason, 2026-12-02): a rarity word on each card, from its balls in this lottery.
-  const pool = ownsAbility(character, "rarity-detector") ? lottery(character) : null;
+  const pool = ownsAbility(character, "rarity-detector") ? poolOf(character, { token }) : null;
   const rarityOf = (id) => rarityWord(pool?.find((e) => e.id === id)?.balls ?? (pool ? 1 : 0));
   const rarityHTML = (id) => {
     const word = rarityOf(id);
@@ -453,7 +454,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
   };
   // Jidōhanbaiki (Jason, 2026-12-22): each card's ball, and how many the machine held when it was drawn.
   const machine = ownsAbility(character, "jidohanbaiki");
-  const inMachine = machine ? lottery(character) : [];
+  const inMachine = machine ? poolOf(character, { token }) : [];
   const ballsOf = (id) => balls?.[id] ?? inMachine.find((e) => e.id === id)?.balls ?? 1;
   // One Free Reroll (Jason, 2026-12-02): once per award; locked cards (Lock-On) stay.
   const canReroll = Boolean(onReroll) && ownsAbility(character, "one-free-reroll") && !rerolled && options.length > 0;

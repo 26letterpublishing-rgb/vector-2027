@@ -233,9 +233,11 @@ export function cleanCharacter(raw) {
   // Milestones so far (Milestone-based implants, Guard Up), saved strikes, bans, locks and the last offers.
   if (raw.milestonesSeen) c.milestonesSeen = int(raw.milestonesSeen, 0, 9999, 0);
   if (raw.poolWait) { const wait = int(raw.poolWait, 0, POOL_WAIT, 0); if (wait) c.poolWait = wait; }
+  if (["ready", "spent"].includes(raw.goldenToken)) c.goldenToken = raw.goldenToken; // the Golden Token: one time only
   if (raw.sevenSpent) c.sevenSpent = true; // the 7 Ball: one time only
   const strikes = savedStrikes(raw); if (strikes.length) c.customStrikes = strikes;
   const known = (list, max) => [...new Set(Array.isArray(list) ? list : [])].filter((id) => typeof id === "string" && abilityInfo(id).kind).slice(0, max);
+  const had = known(raw.hadInPool, 600); if (had.length) c.hadInPool = had; // every Ability that has been in their pool
   const bans = known(raw.bannedAbilities, BAN_LIMIT); if (bans.length) c.bannedAbilities = bans;
   const locks = Object.entries(raw.lockedAbilities && typeof raw.lockedAbilities === "object" ? raw.lockedAbilities : {}).filter(([slot, id]) => /^[0-9]$/.test(slot) && known([id], 1).length);
   if (locks.length) c.lockedAbilities = Object.fromEntries(locks);

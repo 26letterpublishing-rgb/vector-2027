@@ -2,7 +2,7 @@
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
 import { milestoneForecast, poolLeanings, poolSources } from "../engine/abilitypool.js";
-import { STRIKE_RULES, abilityInfo, lottery, ownsAbility, savedStrikes, strikeEffects, ABILITY_SECTIONS, SECTIONS_AT, abilitySection, SUPERIOR_COST, REVERED_COST } from "../engine/abilities.js";
+import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects, ABILITY_SECTIONS, SECTIONS_AT, abilitySection, SUPERIOR_COST, REVERED_COST } from "../engine/abilities.js";
 import { ATTRIBUTES } from "../engine/config.js";
 import { app } from "../main.js";
 import { diceText, fmt } from "../engine/combat.js";
@@ -17,7 +17,9 @@ import { escapeHtml } from "../ui/history.js";
 import { REROLL_COST } from "../ui/rollconfirm.js";
 import { MAGIC_8, eightActive, revCost } from "../engine/magic8.js";
 import { BALL_15, poolActive } from "../engine/poolballs.js";
-import { eightCardHTML, fameCardHTML } from "../ui/magic8card.js";
+import { eightCardHTML, fameCardHTML, tokenCardHTML } from "../ui/magic8card.js";
+import { GOLDEN_TOKEN } from "../engine/goldentoken.js";
+import { nextPool } from "../engine/tokenpool.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
 import { armorSeconds } from "./equipment.js";
 import { calc, feeds, percent, viewerInt, viewerTier } from "./vitals.js";
@@ -257,7 +259,7 @@ export function abilitiesHTML(c) {
   // Insight "Unlearned Ability number" (INT 16): how many different Abilities the next Milestone could draw from.
   const { tier, times } = reveal(c);
   const watchOf = (a) => watchHTML(abilityWatch(c, a.id || a.name, combat.session ?? null), times);
-  const unlearned = tier >= 14 ? lottery(c).length : null;
+  const unlearned = tier >= 14 ? nextPool(c).length : null;
   // The Magic 8 Ball's awards, on everyone's tab while they last.
   const awards = eightActive(c).map((a) => `<div class="eight-now"><b>Magic 8 Ball</b><small>${escapeHtml(a.text)}</small></div>`).join("")
     + poolActive(c).map((a) => `<div class="eight-now"><b>${escapeHtml(a.name)}</b><small>${escapeHtml(a.text)}</small></div>`).join("");
@@ -269,6 +271,7 @@ export function abilitiesHTML(c) {
     const machine = info.kind === "jidohanbaiki";
     if (info.kind === MAGIC_8) return eightCardHTML(c, info, a.milestone); // tap to shake
     if (info.kind === BALL_15) return fameCardHTML(c, info, a.milestone); // tap to start
+    if (info.kind === GOLDEN_TOKEN) return tokenCardHTML(c, info, a.milestone); // tap to use
     return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
   // 10 or more (Jason, 2026-12-01): dropdown sections. Inside each, names
@@ -280,7 +283,7 @@ export function abilitiesHTML(c) {
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
     const key = `ab:${a.id || a.name}`;
     const machine = info.kind === "jidohanbaiki";
-    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}${info.kind === MAGIC_8 ? `<button type="button" class="chip-btn" data-eight ${c.eightUsed ? "disabled" : ""}>${c.eightUsed ? "Used this session" : "Shake it"}</button>` : ""}${info.kind === BALL_15 ? `<button type="button" class="chip-btn" data-fame ${c.fameUsed ? "disabled" : ""}>${c.fameUsed ? "Used this session" : "Start"}</button>` : ""}</details>`;
+    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}${watchOf(a)}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}${info.kind === MAGIC_8 ? `<button type="button" class="chip-btn" data-eight ${c.eightUsed ? "disabled" : ""}>${c.eightUsed ? "Used this session" : "Shake it"}</button>` : ""}${info.kind === BALL_15 ? `<button type="button" class="chip-btn" data-fame ${c.fameUsed ? "disabled" : ""}>${c.fameUsed ? "Used this session" : "Start"}</button>` : ""}${info.kind === GOLDEN_TOKEN ? `<button type="button" class="chip-btn" data-token ${c.goldenToken ? "disabled" : ""}>${c.goldenToken ? (c.goldenToken === "ready" ? "Ready" : "Used") : "Use it"}</button>` : ""}</details>`;
   };
   const rank = (a) => { const i = ATTRIBUTES.indexOf(abilityInfo(a.id || a.name).attr); return i < 0 ? ATTRIBUTES.length : i; };
   const name = (a) => abilityInfo(a.id || a.name).name || a.name || "";

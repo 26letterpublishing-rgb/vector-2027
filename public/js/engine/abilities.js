@@ -10,6 +10,7 @@
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
 import { BALL_2, BALL_3, BALL_4, BALL_5, BALL_7, BALL_9, BALL_10, BALL_11, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16, CUE, POOL, isPoolBall, partyMastery, poolBallsOut } from "./poolballs.js";
 import { EARTH, EARTH_RULES } from "./earth.js";
+import { GOLDEN_TOKEN, TOKEN_RULES } from "./goldentoken.js";
 import { PLANETS, PLANET_NEEDS } from "./planets.js";
 import { BOWLING, BOWLING_BALL } from "./bowlingball.js";
 import { MARBLE, MARBLE_RULES } from "./marble.js";
@@ -520,6 +521,11 @@ SKILL_ABILITIES[THE_ONE] = {
   needs: (c) => explodingAttributes(c) >= ONE_NEEDS.explode && vectorScoreOf(c) > ONE_NEEDS.score, ballsFor: () => 1,
   text: "Your exploding dice also explode when they roll a 1.",
 };
+SKILL_ABILITIES[GOLDEN_TOKEN] = { // (engine/goldentoken.js, engine/tokenpool.js)
+  title: "The Golden Token", attr: "CHA", requires: {}, tagText: "One time",
+  needs: (c) => attributeRating(c, "CHA") >= TOKEN_RULES.cha && vectorScoreOf(c) >= TOKEN_RULES.score, ballsFor: () => 1,
+  text: "Use it once: at your next Milestone, you choose only from Abilities that have never been in your pool, even ones from other Classes.",
+};
 SKILL_ABILITIES[EARTH] = {
   title: "Earth", attr: "HTH", requires: {}, tagText: "Healing",
   needs: (c) => attributeRating(c, "HTH") >= EARTH_RULES.hth && EARTH_RULES.skills.every((k) => skillLevel(c, k) >= EARTH_RULES.skill) && vectorScoreOf(c) >= EARTH_RULES.score, ballsFor: () => 1,
@@ -659,12 +665,12 @@ export function rarityWord(balls) {
 }
 // One Free Reroll on the GM's computer: new options for a waiting Milestone, keeping the slots in
 // keepSlots (Lock-On locks the player has set). Returns the new { options, locked } or null.
-export function rerollOptions(character, entry, keepSlots = [], rng = Math.random, exclude = []) {
+export function rerollOptions(character, entry, keepSlots = [], rng = Math.random, exclude = [], from = null) {
   if (!ownsAbility(character, "one-free-reroll") || entry?.rerolled || !entry?.options?.length) return null;
   const canLock = ownsAbility(character, "lock-on");
   const keep = new Set((canLock ? keepSlots : []).map(Number).filter((s) => Number.isInteger(s) && entry.options[s]));
   const kept = [...keep].map((s) => entry.options[s]);
-  const fresh = drawAbilities(character, rng, entry.options.length - keep.size, [...entry.options, ...exclude]);
+  const fresh = drawAbilities(character, rng, entry.options.length - keep.size, [...entry.options, ...exclude], from);
   const options = [];
   const locked = [];
   for (let slot = 0; slot < entry.options.length; slot += 1) {
@@ -917,6 +923,7 @@ const CARD_RULES = {
   "clear-eyes": ["Flashbangs no longer interrupt your actions"],
   "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
   ...Object.fromEntries(Object.entries(PLANETS).map(([id, p]) => [id, p.rules])),
+  [GOLDEN_TOKEN]: ["Use it once, on your Abilities tab", "At your next Milestone, you choose only from Abilities that have never been in your pool"],
   [EARTH]: ["You heal 1 Stability and 1 Core every second"],
   [BOWLING_BALL]: ["Momentum Attack adds +0.75 for each hex", "You drift twice as far after a Sprint"],
   [MARBLE]: ["+5 Move Speed"],
@@ -971,7 +978,7 @@ const SECTION_OF = {
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes", EARTH],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule", MARBLE],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],
-  Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded", "revered-advancement", BALL_10],
+  Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded", "revered-advancement", BALL_10, GOLDEN_TOKEN],
 };
 for (const [id, p] of Object.entries(PLANETS)) SECTION_OF[p.section].push(id);
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
@@ -1147,6 +1154,13 @@ export function lottery(character) {
   return open.length ? open : all;
 }
 
+// Every Ability in the game this character could own, whatever its requirements (the Golden Token): the ones for each of their
+// Attributes, the Skill and rare ones, every Class's, and the Ghost Eyes ones.
+export const everyAbilityId = (character) => [
+  ...attributeKeys(character).filter((a) => character?.attributes?.[a] && character.attributes[a].visible !== false).flatMap((a) => Object.keys(UNIVERSAL).map((kind) => abilityId(kind, a))),
+  ...Object.keys(SKILL_ABILITIES), ...Object.values(CLASS_ABILITIES).flat().map((e) => e.id), ...GHOST_EYES.map((e) => e.id),
+];
+
 function fullLottery(character) {
   const list = [];
   // Null too, for those who have it (Jason, 2026-12-22).
@@ -1184,9 +1198,10 @@ function fullLottery(character) {
 // exclude: ids already showing elsewhere (locked, or waiting in an unanswered
 // Milestone). They stay out of this draw but do NOT count as owned, so an
 // Ability that needs one of them (Quick Aim II, Anticipation II) can't sneak in.
-export function drawAbilities(character, rng = Math.random, n = 3, exclude = []) {
+// from: another pool to draw from (the Golden Token's).
+export function drawAbilities(character, rng = Math.random, n = 3, exclude = [], from = null) {
   const skip = new Set(exclude);
-  const pool = lottery(character).filter((e) => !skip.has(e.id));
+  const pool = (from || lottery(character)).filter((e) => !skip.has(e.id));
   const picks = [];
   while (picks.length < n && pool.length) {
     const total = pool.reduce((s, e) => s + e.balls, 0);

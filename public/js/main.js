@@ -415,7 +415,7 @@ function setUpGmMenu() {
       if (vitals && rc.reverence !== undefined) { vitals.reverence = Math.max(0, (vitals.reverence || 0) + (rc.reverence || 0) - (c.reverence || 0)); if (rc.reverenceUnlocked && !c.reverenceUnlocked) vitals.reverenceUnlocked = true; }
       // (Automatic Reverence earned outside the fight meanwhile, on a phone: it still counts after a reset too.)
       if (vitals?.uses && rc.revAuto) { const kept = carryAuto(vitals.uses.revAuto, c, rc); if (kept) vitals.uses.revAuto = kept; }
-      for (const key of ["xp", "reverence", "revAuto", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder", "eight", "poolParty"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
+      for (const key of ["xp", "reverence", "revAuto", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder", "eight", "poolParty", "goldenToken", "hadInPool"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
       // Before the fight starts, or taken out of it: the GM Menu's Heal, Restore and Permanently Kill change the roster, so they come from there.
       if (combat.state.status === "setup" || combat.unit(unitId).left) {
         if (rc.hp) c.hp = { ...rc.hp };

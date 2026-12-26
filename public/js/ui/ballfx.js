@@ -3,6 +3,7 @@
 // Big flashes stay at 3 a second or fewer. calm (reduced motion): the skins stand still and nothing flies.
 import * as THREE from "../vendor/three.module.min.js";
 import { EARTH_LOOK } from "./earthball.js";
+import { TOKEN_LOOK, newToken, tokenMove } from "./goldentokenball.js";
 import { PLANET_LOOK, planetColor, RINGED } from "./planetballs.js";
 
 const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
@@ -70,6 +71,8 @@ export const RARE = {
   saturn: { skin: 49, planet: 6, size: () => 1.35, off: (p) => { p(HALO, 0, 0, -1.05, 1.9, [1, 0.86, 0.6], 0.35); } },
   uranus: { skin: 50, planet: 7, size: () => 1.35, off: (p) => { p(HALO, 0, 0, -1.05, 1.9, [0.6, 0.95, 1], 0.4); } },
   neptune: { skin: 51, planet: 8, off: (p) => { p(HALO, 0, 0, -1.05, 2.5, [0.3, 0.5, 1], 0.75); } },
+  // The Golden Token: a gold token rattling in a clear, scratched capsule (ui/goldentokenball.js).
+  "golden-token": { skin: 52, token: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.5, GOLD, 0.45); twinkle(p, t, [1, 0.93, 0.65], 1, 0.8, 0.55); } },
   // Earth: the planet, turning under moving clouds (EARTH_LOOK in ui/earthball.js).
   earth: { skin: 44, earth: true, off: (p) => { p(HALO, 0, 0, -1.05, 2.55, [0.3, 0.62, 1], 0.7); } },
   // The Bowling Ball: all black, polished like a mirror, rolling (BOWLING_LOOK).
@@ -224,6 +227,11 @@ vec3 bowlingLook(vec3 n, vec3 p, vec3 up){
   return mix(c,vec3(.30,.32,.37)*max(0.,low)*smoothstep(.35,1.,h),smoothstep(1.05,.97,h));
 }`;
 const time = { value: 0 };
+// The one gold token inside every Golden Token ball.
+const token = newToken(), coin = { value: new THREE.Matrix3() }, coinAt = { value: new THREE.Vector3() };
+const showToken = () => { coin.value.fromArray(token.axes.flat()); coinAt.value.set(...token.at); };
+for (let i = 0; i < 90; i += 1) tokenMove(token, 1 / 60);
+showToken();
 // The ball's material: the plain skin, or a living one for a rare ball (its icon stays on both sides).
 export function ballMaterial(kind, own, map) {
   if (FLAT.has(kind)) return new THREE.MeshBasicMaterial({ map, transparent: true });
@@ -237,6 +245,7 @@ export function ballMaterial(kind, own, map) {
     m.customProgramCacheKey = () => "ball-spin";
   }
   if (!rare || rare.plain) return m;
+  if (rare.token) m.transparent = true; // (it still hides the glow of what is behind it)
   if (rare.marble) Object.assign(m, { map: null, transparent: true, roughness: 0.04 });
   if (RINGED(rare.planet)) m.transparent = true; // (it still hides what is behind it: the empty part is discarded)
   if (rare.clear) Object.assign(m, { transparent: true, depthWrite: false, roughness: 0.02 });
@@ -246,6 +255,14 @@ export function ballMaterial(kind, own, map) {
     if (rare.planet) {
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; uniform mat4 modelViewMatrix; varying vec3 vP;\n${PLANET_LOOK}`)
         .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${planetColor(rare.planet)}`);
+      return;
+    }
+    if (rare.token) {
+      Object.assign(s.uniforms, { uCoin: coin, uCoinAt: coinAt });
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform mat4 modelViewMatrix;\n${TOKEN_LOOK}`)
+        .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+          vec3 tn=normalize(vNormal); mat3 tm=transpose(mat3(modelViewMatrix)); vec4 tk=tokenLook(tn.xy,tn,normalize(tm*tn),normalize(tm*vec3(tn.xy,-tn.z)));
+          gl_FragColor=vec4(pow(tk.rgb,vec3(2.2)),tk.a);`);
       return;
     }
     if (rare.earth) {
@@ -290,7 +307,7 @@ export function ballMaterial(kind, own, map) {
         float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
-  m.customProgramCacheKey = () => (rare.planet ? `ball-planet-${rare.planet}` : rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
+  m.customProgramCacheKey = () => (rare.token ? "ball-token" : rare.planet ? `ball-planet-${rare.planet}` : rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
   return m;
 }
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);
@@ -317,7 +334,9 @@ export function ballAuras(scene, { calm = false, max = 2600 } = {}) {
   return {
     // balls: [{ kind, own, at: Vector3 (world), r, seed }]
     update(balls, camera, renderer, now, less = 1) {
+      const was = time.value;
       time.value = calm ? 0.35 : now / 1000 % 4000;
+      if (!calm && balls.some((b) => RARE[b.kind]?.token)) { tokenMove(token, Math.min(0.033, Math.max(0, time.value - was))); showToken(); }
       const H = renderer.getDrawingBufferSize(buf).y;
       light.n = solid.n = 0;
       if (!calm) {

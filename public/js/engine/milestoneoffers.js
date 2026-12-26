@@ -4,7 +4,9 @@
 // An award only carries a seed. Opening it draws from the character as they are at that moment; the seed makes the
 // GM's computer and a phone that can't reach it draw the same three. Once drawn they stay: closing never rerolls.
 // "each milestone award, the options for the previous three milestones are not in the pool": character.recentOffers.
-import { drawWithLocks, lottery } from "./abilities.js";
+import { drawAbilities, drawWithLocks, lottery } from "./abilities.js";
+import { tokenReady } from "./goldentoken.js";
+import { notePool, tokenPool } from "./tokenpool.js";
 
 export const RECENT_MILESTONES = 3;
 const CHOICES = 3;
@@ -39,6 +41,15 @@ export function rollOffer(c, entry) {
   const seenNow = c.milestonesSeen;
   c.milestonesSeen = entry.seen ?? seenNow ?? 0;
   try {
+    notePool(c);
+    if (tokenReady(c)) { // the Golden Token: three they have never seen, from its own pool
+      const pool = tokenPool(c);
+      entry.token = true;
+      c.goldenToken = "spent";
+      entry.options = drawAbilities(c, seeded(entry.seed ?? 1), CHOICES, [], pool);
+      entry.balls = ballsFor(pool, entry.options);
+      return true;
+    }
     const locked = new Set(Object.values(c.lockedAbilities || {})); // Lock-On: a locked card always comes back
     const recent = recentOffers(c).map((list) => list.filter((id) => !locked.has(id)));
     const pool = lottery(c);
@@ -53,8 +64,8 @@ export function rollOffer(c, entry) {
     entry.balls = ballsFor(pool, out.options);
   } finally {
     if (seenNow === undefined) delete c.milestonesSeen; else c.milestonesSeen = seenNow;
+    if (entry.options) remember(c, entry.options);
   }
-  remember(c, entry.options);
   return true;
 }
 // How many balls each offer had in the machine when it was drawn.

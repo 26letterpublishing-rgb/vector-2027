@@ -1,7 +1,8 @@
 // The character sheet (filing-cabinet tabs on the right edge): Stats, XP spending.
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
-import { SKILL_ABILITIES, abilityInfo, lottery, savedStrikes } from "../engine/abilities.js";
+import { SKILL_ABILITIES, abilityInfo, savedStrikes } from "../engine/abilities.js";
+import { nextPool } from "../engine/tokenpool.js";
 import { checkTotal } from "../engine/dice.js";
 import { MONTHS } from "../engine/playclock.js";
 import { limitNote } from "../ui/limitnote.js";
@@ -357,13 +358,18 @@ export function renderSheet() {
     if (!lobbyClient) { b.disabled = true; return; }
     b.addEventListener("click", () => { b.disabled = true; lobbyClient.startFame(); });
   });
+  $("sheetBody").querySelectorAll("[data-token]").forEach((b) => { // the Golden Token: once, so ask first
+    if (!lobbyClient) { b.disabled = true; return; }
+    b.addEventListener("click", () => confirmBox({ kicker: "one time only", title: "Use the Golden Token?", text: "At your next Milestone, you choose only from Abilities that have never been in your pool.",
+      yes: "Use it", no: "Cancel", color: "#ffc93c", safe: true, onYes: () => { b.disabled = true; lobbyClient.useToken(); } }));
+  });
   $("sheetBody").querySelectorAll("[data-revered]").forEach((b) => { // Revered Advancement: the same way
     if (!lobbyClient) { b.remove(); return; }
     b.addEventListener("click", () => { b.disabled = true; lobbyClient.reveredAdvancement(); });
   });
   $("sheetBody").querySelectorAll("[data-machine]").forEach((b) => b.addEventListener("click", () => {
     const who = b.closest(".endless") ? app.endless?.c : c;
-    if (who) openVendingMachine({ character: who, pool: lottery(who) });
+    if (who) openVendingMachine({ character: who, pool: nextPool(who) });
   }));
   startProfileFx($("sheetBody"));
   if (tab === "network" && guest) stampDead($("sheetBody"), c); // a dead character's card

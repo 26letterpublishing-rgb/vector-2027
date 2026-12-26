@@ -96,6 +96,7 @@ export const ABILITY_DETAILS = {
   saturn: { use: "It works by itself, on the first hit that would damage you, even a small one. Fire and other damage over time go around it.", example: "A bullet would do 400 damage to you. The ring stops all of it. For the next 60 seconds you have no ring." },
   uranus: { use: "Always on, with any kind of attack. Mechs don't fall over.", example: "Your pistol shot is a critical hit. The guard takes the damage and falls prone." },
   neptune: { use: "Always on in a fight. A miss doesn't end it, but attacking someone else does.", example: "You hit the same guard three times: the first hit does its normal damage, the second does ×1.25, and the third does ×1.5." },
+  "golden-token": { use: "Tap it on your Abilities tab, then open your next Milestone. It works once.", example: "You're a Black Courier. Your next Milestone offers a Chaos Engineer's Ability and two others you have never been offered. Locked cards wait for the Milestone after that." },
   earth: { use: "Always on, in and out of fights. It stops while you're down.", example: "You have 4 Stability and 6 Core. 3 seconds later you have 7 Stability and 9 Core." },
   "the-bowling-ball": { use: "Move, then Punch or Slash as your next action. The drift happens by itself during the action after a Sprint.", example: "You move 8 hexes and punch: ×7 damage instead of ×3." },
   "the-marble": { use: "Always on, whenever you move.", example: "Your Move Speed was 9. Now it is 14, so a 10-hex run takes 2.1 seconds instead of 3.3." },

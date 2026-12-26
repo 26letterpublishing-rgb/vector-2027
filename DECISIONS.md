@@ -8339,3 +8339,17 @@ Jason asked for ideas with Earth's formula (one Attribute at 10, three Skills at
 - **Uranus** (PER; Awareness, Investigate, Technology): critical hits knock people prone, any kind of attack, never a Mech. \*Explosions and Drones too.
 - **Neptune** (INT; Mathematics, Investigate, Intuition), Pressure: each hit in a row on the same enemy adds +0.25 to a damage multiplier of its own; it starts over when you attack someone else. \*The first hit is plain, the second ×1.25, the third ×1.5. \*A miss doesn't end it. \*One attack counts once.
 - Files: engine/planets.js, engine/planetfight.js, ui/planetballs.js, tests/planets.test.js. Preview: "03 Other Resources/The Planets Preview.html".
+
+## The Golden Token (2026-12-25)
+Jason: "The ball would look like two halves of clear plastic, with a gold arcade token that rattles around inside of it." Needs Charm 17 and a
+Vector Score of 180, 1 ball. "Use the Golden Token in your ability tab / One time use."
+- The next Milestone drawn offers three Abilities that have never been in the character's pool, 1 ball each, even from other Classes: "only those,
+  and only once. Its a way to guarantee a choice of 3 never-before-seen abilities." A Milestone whose cards are already drawn doesn't use it up.
+- "leave out abilities that could possibly do nothing (assume characters are "naked") ... and leave out the II-V upgrades". The lists, with the
+  reason for each, are `TOKEN_LEAVES_OUT` in engine/goldentoken.js: upgrades, needs another Ability, a Skill or Attribute, gear, the Black Market*,
+  Cybernetics, Drones, Null*.
+- Lock-On: "you could get all three if you used the lock ability on the two you didn't pick". Cards locked earlier wait for the next Milestone, so
+  all three offers are new*.
+- One Free Reroll at that Milestone draws from the same pool*. The spent token stays on the Abilities tab as "used"*. It asks before it is used*.
+- For characters made before this, everything in their pool, offered, passed on, banned, or locked counts as already seen.
+- The plastic is "a tiny bit scratched up and a tiny bit foggy".
