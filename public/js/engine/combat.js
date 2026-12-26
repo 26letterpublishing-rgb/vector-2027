@@ -30,6 +30,7 @@ import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect,
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { spendReverence as spendRev, lastAuto } from "./revglitch.js"; // #68 the Reverence glitch
+import { throwFar, throwMults } from "./baseball.js"; // Base Ball: throws
 import { EYE_BALL, eyeTiming, withEyeAmp } from "./eyeball.js"; // The Eye Ball: the Tripod shot
 import { SIX_BALL, spendSix, turnsSix, withSix } from "./sixball.js"; // the Existential 6 Ball
 import { eightRoll, withEightAmp } from "./magic8.js"; // the Magic 8 Ball's awards
@@ -2406,7 +2407,7 @@ export class Combat {
     let n = attributeRating(unit.character, "STR") + skillLevel(unit.character, "Athletics");
     if (unit.prone) n = Math.floor(n / 2);
     if (back) n = Math.floor(n / 2);
-    return Math.max(1, n);
+    return Math.max(1, n) * throwFar(unit.character);
   }
   liveGrenades() { return (this.state.rockets || []).filter((r) => r.grenade && !r.bomblet); }
   throwBackable(unit) {
@@ -3821,7 +3822,7 @@ export class Combat {
     // Electric damage against a Mech: ×2 (Jason). No weapon is Electric yet.
     const zap = pf.electric && this.inMech(this.unit(p.targetId)) ? { electric: MECH_RULES.electricMultiplier } : {};
     // Each named multiplier is its own (Jason, 2026-12-08), so the Amp scales each one.
-    const mults = [];
+    const mults = [...throwMults(A, pf)]; // Base Ball: a thrown Spear
     // Gambler's Revolver's Lucky Chamber: ×1.25 (it doesn't stack).
     if (pf.lucky) mults.push({ key: "lucky", label: "Lucky 6", value: pf.lucky });
     if (p.exactShare) mults.push({ key: "whip", label: "Whip crack, 3 hexes", value: p.exactShare });
@@ -5509,7 +5510,7 @@ export class Combat {
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
       const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
-      const damage = computeDamage({ raw, core, strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}), joker: ownsAbility(A, "joker") });
+      const damage = computeDamage({ raw, core, strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), mults: [AF.aftermarketMult(pf), ...throwMults(A, pf)].filter(Boolean), joker: ownsAbility(A, "joker") });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       if (r.nullified) continue; // it never touched them
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
@@ -5521,7 +5522,7 @@ export class Combat {
       if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
     // Map objects in the blast (no phase: as a fighter in Decision would take it).
-    this.blastObjects(p.blast.objects, (v) => CT.withChaos(this, computeDamage({ raw, core, strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.redline(attacker), ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}) }), attacker).applied, attacker.id);
+    this.blastObjects(p.blast.objects, (v) => CT.withChaos(this, computeDamage({ raw, core, strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.redline(attacker), mults: [AF.aftermarketMult(pf), ...throwMults(A, pf)].filter(Boolean) }), attacker).applied, attacker.id);
     if ((p.blast.objects || []).length) this.objectsChanged();
     this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });

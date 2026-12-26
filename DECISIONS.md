@@ -8297,3 +8297,10 @@ Jason: "I want another extremely rare Ability added. The Eye Ball. Unlocks after
 - \*Not on a Called Shot or a weapon without multipliers (an Amp would do nothing there).
 - \*It is not a pool ball: no 10 Milestone wait. Its card is Perception's gold.
 - Files: engine/eyeball.js, EYE_LOOK in ui/ballfx.js (the iris always faces the viewer), tests/eyeball.test.js.
+
+## Base Ball (2026-12-25)
+Jason: "Another extremely rare ball. Base Ball. Unlocked at STR 13, and Vector Score 70+. Double your Throw Range and Thrown Weapon/Object damage." Approved from "03 Other Resources/Base Ball Preview.html" ("1 Yes 2 Yes 3 Yes"). 1 ball.
+- Range x2 for grenades, throwing one back, the Spear, Chairs, Propane Tanks, and Crates (1 hex becomes 2). Being prone and throwing back still halve it first.
+- Damage x2 for the thrown Spear, every grenade, and thrown objects. It is its own multiplier, so an Amp raises it (Amp x2 makes it x4). Thrown objects never use Amps: a plain x2.
+- \*A grenade counts as yours even if you drop it. \*Rockets and Drones are not throws. \*The number a throw has to reach still goes up by 1 per 2 hexes. \*Not a pool ball: no 10 Milestone wait.
+- Files: engine/baseball.js, `spin` in ui/ballfx.js, `baseball` in ui/ballskins.js, tests/baseball.test.js.

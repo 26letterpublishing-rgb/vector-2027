@@ -16,6 +16,7 @@ import { damageSum } from "./dice.js";
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { ownsAbility } from "./abilities.js";
 import * as BM from "./bmweapons.js"; // Black Market weapons
+import { throwFar, throwMults } from "./baseball.js"; // Base Ball
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket
 import { isUnseen, missOldSpot } from "./unseen.js";
 
@@ -74,9 +75,9 @@ export const objectMethods = {
   // How far they can throw it (hexes).
   throwObjectRange(unit, o) {
     const k = THROW_OBJECT_RULES.kinds[o.type];
-    if (k.range) return k.range;
     const c = unit.character;
-    return Math.max(1, Math.ceil((attributeRating(c, "STR") + skillLevel(c, "Brawn")) / THROW_OBJECT_RULES.strPer));
+    if (k.range) return k.range * throwFar(c);
+    return throwFar(c) * Math.max(1, Math.ceil((attributeRating(c, "STR") + skillLevel(c, "Brawn")) / THROW_OBJECT_RULES.strPer));
   },
   // Can they throw it at that hex? { ok, error }.
   throwObjectPlan(unit, hex) {
@@ -145,7 +146,7 @@ export const objectMethods = {
       if (u.defeated) continue;
       if (isUnseen(u)) { missOldSpot(this, attacker, u); continue; }
       const phase = this.effectivePhase(u);
-      const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase, phaseMult: this.phaseDamage(null, u, phase) });
+      const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase, phaseMult: this.phaseDamage(null, u, phase), mults: throwMults(attacker.character, pf) });
       const dealt = this.dealDamage(attacker, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: `the thrown ${def.name}` });
       // Always interrupts, even when armor takes all of it (Jason: "If you're hit with a chair, your action is always interrupted!").
       if (dealt?.nullified || !this.canInterrupt(u)) continue;

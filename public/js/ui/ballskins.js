@@ -42,7 +42,27 @@ function poolNumber(g, x, y, r, n) {
 }
 export const drawEight = (g, x, y, r) => poolNumber(g, x, y, r, "8");
 
+// Base Ball: the seam of a real baseball, one closed curve round the ball, with a V of red stitches all along it.
+const seamAt = (t) => { const p = [0.72 * Math.cos(t) + 0.28 * Math.cos(3 * t), 0.898 * Math.sin(2 * t), 0.72 * Math.sin(t) - 0.28 * Math.sin(3 * t)], l = Math.hypot(...p); return p.map((v) => v / l); };
+function onBall(g, W, H, points) { // a shape given by points on the ball, flat on its picture
+  let first = null;
+  const flat = points.map(([x, y, z]) => { const l = Math.hypot(x, y, z); let u = (Math.atan2(x, z) / TAU) * W + W / 2; if (first == null) first = u; else u += Math.round((first - u) / W) * W; return [u, (0.5 - Math.asin(y / l) / Math.PI) * H]; });
+  wrap(g, W, () => shape(g, flat));
+}
+function baseball(g, W, H) {
+  fill(g, W, H, "#f6f1e6");
+  const n = 60;
+  for (let i = 0; i < n * 3; i += 1) {
+    const t = (i / (n * 3)) * TAU, p = seamAt(t), q = seamAt(t + TAU / (n * 3)), d = q.map((v, k) => v - p[k]), s = [p[1] * d[2] - p[2] * d[1], p[2] * d[0] - p[0] * d[2], p[0] * d[1] - p[1] * d[0]], m = Math.hypot(...s), e = Math.hypot(...d);
+    const at = (along, side) => p.map((v, k) => v + (d[k] / e) * along + (s[k] / m) * side);
+    g.fillStyle = "#a8957f"; onBall(g, W, H, [at(-0.002, -0.009), at(e + 0.002, -0.009), at(e + 0.002, 0.009), at(-0.002, 0.009)]);
+    if (i % 3) continue;
+    g.fillStyle = "#c4000f";
+    for (const k of [-1, 1]) onBall(g, W, H, [at(0, 0.012 * k), at(0.058, 0.012 * k), at(0.128, 0.17 * k), at(0.07, 0.17 * k)]);
+  }
+}
 export const PATTERNS = {
+  baseball,
   // The Eye Ball: an iris on each side (in the machine it's the moving one in ui/ballfx.js).
   eyeball: (g, W, H, [a], _o, r) => {
     fill(g, W, H, "#f8f4ec"); g.strokeStyle = "#c8423f"; g.lineWidth = 2;
@@ -125,7 +145,7 @@ export const DESIGNS = {
   "one-free-reroll": ["cards", "@", "W", "K", "⚀⚂⚃⚄"], "well-rounded": ["beach", "@", "R", "B"], "revered-advancement": ["up", "Y", "W"],
   "pool-cue": ["cue"], "pool-2": ["pool", "p2", "", "", "2"], "pool-3": ["pool", "p3", "", "", "3"], "pool-4": ["pool", "p4", "", "", "4"], "pool-5": ["pool", "p5", "", "", "5"], "pool-7": ["pool", "p7", "", "", "7"],
   "pool-9": ["poolStripe", "p9", "", "", "9"], "pool-10": ["poolStripe", "p2", "", "", "10"], "pool-11": ["poolStripe", "p3", "", "", "11"], "pool-12": ["poolStripe", "p4", "", "", "12"], "pool-13": ["poolStripe", "p5", "", "", "13"], "pool-14": ["poolStripe", "p6", "", "", "14"], "pool-15": ["poolStripe", "p7", "", "", "15"], "pool-16": ["poolRainbow", "K", "", "", "16"],
-  "eye-ball": ["eyeball", "@"],
+  "eye-ball": ["eyeball", "@"], "base-ball": ["baseball"],
   "the-one": ["pool", "Y", "", "", "1"], "magic-8-ball": ["pool", "0", "", "", "8"], "existential-6-ball": ["pool", "6", "", "", "6"],
   // --- Drone Shepherd: sky blues and warning colors ---
   "ds:lay-of-the-land": ["camo", "G", "E", "F"], "ds:tiny-guns": ["dots", "S", "K", "", 16], "ds:distractions": ["confetti", "W", "M", "C", 90], "ds:hush-rotors": ["swirl", "N", "A"],
@@ -180,7 +200,7 @@ export function paintBall(g, W, H, kind, own, icon = null) {
   g.save(); g.setTransform(W / 512, 0, 0, H / 256, 0, 0);
   g.filter = "none";
   PATTERNS[pattern](g, 512, 256, cols, option, seeded(id));
-  if (pattern.startsWith("pool") || pattern === "cue" || pattern === "eyeball") { g.restore(); return; } // its number is its icon
+  if (pattern.startsWith("pool") || pattern === "cue" || pattern === "eyeball" || pattern === "baseball") { g.restore(); return; } // its number is its icon
   // The Ability's icon on both sides, on a dark disc so every color reads.
   const ring = cols[0] === COLORS.K || cols[0] === COLORS.N ? cols[1] || own : cols[0];
   for (const x of [128, 384]) { g.fillStyle = ring; disc(g, x, 128, 54); g.fillStyle = "#0b0e14"; disc(g, x, 128, 49); if (icon) g.drawImage(icon, x - 37, 91, 74, 74); }

@@ -60,6 +60,8 @@ export const RARE = {
       p(HALO, Math.cos(a) * d, Math.sin(a) * d, -1.05, 2.35, C, 0.5 + 0.2 * Math.sin(t * 1.3)); p(HALO, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, -1.06, 2.5, [0.75, 0.95, 1], 0.28);
       if (k > 0.955) p(RING, 0, 0, 1.02, 1 + (k - 0.955) * 40, C, 1 - (k - 0.955) / 0.045);
       twinkle(p, t, [0.85, 1, 0.97], 3, 0.6, 0.8); } },
+  // Base Ball: it spins like a pitch.
+  "base-ball": { skin: 41, plain: true, spin: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, WHITE, 0.45); for (let i = 0; i < 5; i += 1) { const k = fr(t * 1.6 + i / 5); p(DOT, 1.1 + k * 1.1, (rnd(i) - 0.5) * 1.3, -0.4, 0.3 * (1 - k), WHITE, 0.6 * (1 - k)); } } },
   // The Eye Ball: it always looks out of the machine, glances around and blinks (EYE_LOOK).
   "eye-ball": { skin: 40, eye: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.5, GOLD, 0.5 + 0.15 * Math.sin(t * 1.7)); } },
   // Living gold, the brightest ball there is. The glow is behind it, so its neighbors keep their colors.
@@ -180,6 +182,14 @@ const time = { value: 0 };
 export function ballMaterial(kind, own, map) {
   if (FLAT.has(kind)) return new THREE.MeshBasicMaterial({ map, transparent: true });
   const rare = RARE[kind], m = new THREE.MeshPhysicalMaterial({ map: rare?.clear ? null : map, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
+  if (rare?.spin) { // the whole ball turns inside its own outline
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uT = time;
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uT;\nvec3 pitch(vec3 v){ float a=uT*2.6, c=cos(a), s=sin(a); vec3 k=normalize(vec3(.8,.5,.33)); return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c); }")
+        .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = pitch(objectNormal);").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed = pitch(transformed);");
+    };
+    m.customProgramCacheKey = () => "ball-spin";
+  }
   if (!rare || rare.plain) return m;
   if (rare.clear) Object.assign(m, { transparent: true, depthWrite: false, roughness: 0.02 });
   m.onBeforeCompile = (s) => {
