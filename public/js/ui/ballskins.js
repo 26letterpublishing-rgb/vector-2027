@@ -43,6 +43,12 @@ function poolNumber(g, x, y, r, n) {
 export const drawEight = (g, x, y, r) => poolNumber(g, x, y, r, "8");
 
 export const PATTERNS = {
+  // The Eye Ball: an iris on each side (in the machine it's the moving one in ui/ballfx.js).
+  eyeball: (g, W, H, [a], _o, r) => {
+    fill(g, W, H, "#f8f4ec"); g.strokeStyle = "#c8423f"; g.lineWidth = 2;
+    for (let i = 0; i < 14; i += 1) { let x = i % 2 ? 0 : 256, y = 30 + r() * 196; const d = r() < 0.5 ? -1 : 1; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k += 1) { x += d * 13; y += (r() - 0.5) * 26; g.lineTo(x, y); } g.stroke(); }
+    for (const x of [128, 384]) { g.fillStyle = "#5a4310"; disc(g, x, 128, 44); g.fillStyle = a; disc(g, x, 128, 40); g.strokeStyle = "rgba(90,60,0,.55)"; for (let i = 0; i < 28; i += 1) { const t = (i / 28) * TAU; g.beginPath(); g.moveTo(x + Math.cos(t) * 18, 128 + Math.sin(t) * 18); g.lineTo(x + Math.cos(t) * 39, 128 + Math.sin(t) * 39); g.stroke(); } g.fillStyle = "#000"; disc(g, x, 128, 17); g.fillStyle = "#fff"; disc(g, x - 9, 118, 6); }
+  },
   cue: (g, W, H) => { fill(g, W, H, "#f6f3ea"); g.fillStyle = "#d3161c"; for (const x of [128, 384]) disc(g, x, 128, 9); },
   // Stripes, 9 and up: a white ball with a wide band.
   poolStripe: (g, W, H, [a], n) => { fill(g, W, H, "#f7f4ec"); g.fillStyle = a; g.fillRect(0, 56, W, 144); for (const x of [128, 384]) poolNumber(g, x, 128, 50, n); },
@@ -119,6 +125,7 @@ export const DESIGNS = {
   "one-free-reroll": ["cards", "@", "W", "K", "⚀⚂⚃⚄"], "well-rounded": ["beach", "@", "R", "B"], "revered-advancement": ["up", "Y", "W"],
   "pool-cue": ["cue"], "pool-2": ["pool", "p2", "", "", "2"], "pool-3": ["pool", "p3", "", "", "3"], "pool-4": ["pool", "p4", "", "", "4"], "pool-5": ["pool", "p5", "", "", "5"], "pool-7": ["pool", "p7", "", "", "7"],
   "pool-9": ["poolStripe", "p9", "", "", "9"], "pool-10": ["poolStripe", "p2", "", "", "10"], "pool-11": ["poolStripe", "p3", "", "", "11"], "pool-12": ["poolStripe", "p4", "", "", "12"], "pool-13": ["poolStripe", "p5", "", "", "13"], "pool-14": ["poolStripe", "p6", "", "", "14"], "pool-15": ["poolStripe", "p7", "", "", "15"], "pool-16": ["poolRainbow", "K", "", "", "16"],
+  "eye-ball": ["eyeball", "@"],
   "the-one": ["pool", "Y", "", "", "1"], "magic-8-ball": ["pool", "0", "", "", "8"], "existential-6-ball": ["pool", "6", "", "", "6"],
   // --- Drone Shepherd: sky blues and warning colors ---
   "ds:lay-of-the-land": ["camo", "G", "E", "F"], "ds:tiny-guns": ["dots", "S", "K", "", 16], "ds:distractions": ["confetti", "W", "M", "C", 90], "ds:hush-rotors": ["swirl", "N", "A"],
@@ -173,7 +180,7 @@ export function paintBall(g, W, H, kind, own, icon = null) {
   g.save(); g.setTransform(W / 512, 0, 0, H / 256, 0, 0);
   g.filter = "none";
   PATTERNS[pattern](g, 512, 256, cols, option, seeded(id));
-  if (pattern.startsWith("pool") || pattern === "cue") { g.restore(); return; } // its number is its icon
+  if (pattern.startsWith("pool") || pattern === "cue" || pattern === "eyeball") { g.restore(); return; } // its number is its icon
   // The Ability's icon on both sides, on a dark disc so every color reads.
   const ring = cols[0] === COLORS.K || cols[0] === COLORS.N ? cols[1] || own : cols[0];
   for (const x of [128, 384]) { g.fillStyle = ring; disc(g, x, 128, 54); g.fillStyle = "#0b0e14"; disc(g, x, 128, 49); if (icon) g.drawImage(icon, x - 37, 91, 74, 74); }

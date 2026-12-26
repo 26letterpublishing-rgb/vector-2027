@@ -30,6 +30,7 @@ import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect,
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { spendReverence as spendRev, lastAuto } from "./revglitch.js"; // #68 the Reverence glitch
+import { EYE_BALL, eyeTiming, withEyeAmp } from "./eyeball.js"; // The Eye Ball: the Tripod shot
 import { SIX_BALL, spendSix, turnsSix, withSix } from "./sixball.js"; // the Existential 6 Ball
 import { eightRoll, withEightAmp } from "./magic8.js"; // the Magic 8 Ball's awards
 import { BALL_3, BALL_4, POOL, fameOn, ownsBall } from "./poolballs.js"; // the other pool balls
@@ -2317,8 +2318,13 @@ export class Combat {
       timing.recovery.causes.push(`Overheat +${g.weapon.overheat}s`);
       timing.total += g.weapon.overheat;
     }
+    // The Eye Ball: the Tripod is up and every Aim is in. (Not on a Called Shot*: it has no multipliers to boost.)
+    const eyeShown = canAimNow && !choice.called && !g.weapon.noMult && Boolean(unit.prone) && Boolean(g.weapon.tripod) && unit.tripodUid === g.uid && ownsAbility(unit.character, EYE_BALL);
+    const canEye = eyeShown && aims + held >= GUN_RULES.maxAims;
+    const eye = canEye && Boolean(choice.eye);
+    if (eye) timing = eyeTiming(timing);
     // Unpredictable (Chaos Engineer): aiming never helps against them (the time is still spent).
-    const profile = this.gunProfile(unit.character, g.weapon, { aims: ownsAbility(target.character, "ce:unpredictable") ? 0 : aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false });
+    const profile = this.gunProfile(unit.character, g.weapon, { aims: ownsAbility(target.character, "ce:unpredictable") ? 0 : aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon, bank, eye, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false });
     const bm = BM.bmFirePlan(this, unit, choice, { g, target, distance, aims, held, fire }); // Black Market weapons: reach, X-Ray Scope, Sweep
     if (bm.error) return { ok: false, error: bm.error };
     // Called Shot: one aimed shot, double Preparation.
@@ -2326,7 +2332,7 @@ export class Combat {
     if (cs.error) return { ok: false, error: cs.error };
     const called = cs.slot;
     if (called) timing = CS.calledTiming(timing);
-    return { ok: true, called, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, breath, canAimNow, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close, ...bm };
+    return { ok: true, called, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, breath, eye, eyeShown, canEye, canAimNow, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close, ...bm };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -2574,13 +2580,13 @@ export class Combat {
   // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
   // high: levels the shooter stands above the target (+1 To-Hit each); the
   // Bearkiller's fixed close-range To-Hit ignores it like everything else.
-  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false, tripod = false, fan = false, noon = false, bank = false, grape = false }) {
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false, tripod = false, fan = false, noon = false, bank = false, grape = false, eye = false }) {
     if (grape && w.grape) w = { ...w, spread: w.grape };
     aims = FT.jamAims(this, character, aims); // Signal Jam: Aim gives nothing
     const base = {
       kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: w.skill || "Firearms", skillShort: w.skill === "Ordnance" ? "ORD" : "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
-      damageDice: [...w.damageDice], damageAttr: w.damageAttribute,
+      damageDice: [...w.damageDice], damageAttr: w.damageAttribute, ...(eye ? { eye: true } : {}),
     };
     const fixed = closeRangeToHit(w, distance);
     if (fixed != null) return { ...base, extraDice: [], aims: 0, range: 0, close: true, modifier: fixed, mods: { CLOSE: fixed } };
@@ -2824,12 +2830,12 @@ export class Combat {
       // Who each burst goes at: split (1st, 2nd, 1st …), the line, or one target.
       const order = group || (suppress ? suppress.ids : split ? Array.from({ length: v.bursts }, (_, i) => split[i % split.length]) : Array(v?.bursts || 0).fill(target.id));
       const bursts = v ? { auto: !group, bursts: v.bursts, burstIndex: 0, burstTargets: order, ...(group ? { shared: true, group: true } : {}), ...(suppress ? { suppress: true } : {}), ...(split ? { targets: split } : {}) } : {};
-      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, bank: plan.bank, grape: plan.grape, ...bursts, ...(called ? { called } : {}), timing: phaseSeconds(timing), detail: timing };
+      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, bank: plan.bank, grape: plan.grape, ...(plan.eye ? { eye: true } : {}), ...bursts, ...(called ? { called } : {}), timing: phaseSeconds(timing), detail: timing };
       unit.lastAutoUid = auto ? g.uid : null;
       if (plan.breath) this.spendBreath(unit);
       BM.bmChooseFire(this, unit, plan); // Black Market weapons: Sweep, the Erasure Beam's line
       unit.atb = 0;
-      const extras = [called ? `Called Shot: ${CS.slotName(called)}` : "", group ? `${g.weapon.cone ? "Cone" : "Rail line"}: ${group.map((id) => this.unit(id).character.name).join(", ")}` : "", suppress ? `Suppressing Fire at ${suppress.ids.map((id) => this.unit(id).character.name).join(", ")}` : "", split ? `Full Auto split ${split.map((id) => this.unit(id).character.name).join(" / ")}` : "", fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
+      const extras = [called ? `Called Shot: ${CS.slotName(called)}` : "", group ? `${g.weapon.cone ? "Cone" : "Rail line"}: ${group.map((id) => this.unit(id).character.name).join(", ")}` : "", suppress ? `Suppressing Fire at ${suppress.ids.map((id) => this.unit(id).character.name).join(", ")}` : "", split ? `Full Auto split ${split.map((id) => this.unit(id).character.name).join(" / ")}` : "", fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", plan.eye ? "The Eye Ball" : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s · ${g.mag}/${g.weapon.magazine} in the magazine`],
@@ -3553,7 +3559,7 @@ export class Combat {
       const auto = Boolean(v);
       const both = Boolean(a.both && g.weapon.both && g.mag >= (g.weapon.both.count || 2));
       g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? g.weapon.both.count || 2 : g.weapon.roundsPerShot || 1));
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: ownsAbility(target.character, "ce:unpredictable") ? 0 : (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid, fan: Boolean(a.fan), noon: Boolean(a.noon), bank: Boolean(a.bank), grape: Boolean(a.grape) && g.item.grape !== false });
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: ownsAbility(target.character, "ce:unpredictable") ? 0 : (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid, fan: Boolean(a.fan), noon: Boolean(a.noon), bank: Boolean(a.bank), eye: Boolean(a.eye), grape: Boolean(a.grape) && g.item.grape !== false });
       // LeMat: the grapeshot barrel is spent until the next Reload.
       if (a.grape && g.weapon.grape) g.item.grape = false;
       // Gentleman's Duel: +3 against someone aiming or firing at you right now.
@@ -3784,7 +3790,7 @@ export class Combat {
   // doesn't shoot a bullet (Jason, 2026-12-06). Not a Mech's weapons*.
   armAmpFor(A, pf) {
     // Black Market weapons: × the weapon's Amp and Amp rounds. Aftermarket: × its Amp ×1.2.
-    return withEightAmp(A, AF.aftermarketAmp(pf, BM.withBmAmp(pf, this.cyberArmAmp(A, pf))));
+    return withEightAmp(A, withEyeAmp(pf, AF.aftermarketAmp(pf, BM.withBmAmp(pf, this.cyberArmAmp(A, pf)))));
   }
   cyberArmAmp(A, pf) {
     if (pf.damageAttr !== "STR" || pf.noMult || pf.mech || pf.kind === "gun") return {};

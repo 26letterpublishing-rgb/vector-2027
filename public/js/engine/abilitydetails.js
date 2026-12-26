@@ -89,6 +89,7 @@ export const ABILITY_DETAILS = {
   "revered-advancement": { use: "Tap the button under your Reverence.", example: "You have 9 Reverence. Spend 8 and a Milestone reward is yours to choose, with 1 Reverence left." },
   "the-one": { use: "Always on.", example: "You roll a 1 on a d8 that can explode. It adds a d10, just as an 8 would." },
   "existential-6-ball": { use: "Always on, whenever you hit someone in a fight.", example: "Their HP icons each take 40 damage. You hit, and the next one becomes a 6 Ball. Your next hit for 46 loses only 6 to it, and 40 carries on." },
+  "eye-ball": { use: "Tap the eye in the Fire Gun window, with a Tripod set up and all 4 Aims.", example: "Your Perception multiplier is ×12. With the Eye open it's ×48, and the shot takes 12 more seconds in all." },
   "magic-8-ball": { use: "Tap it on your Abilities tab, once per session.", example: "You shake it and it shows a 5. Everyone in the party has a ×2 Amp for the rest of the session." },
   "pool-cue": { use: "Always on.", example: "The GM can't raise any of your Network settings. They all stay at 0." },
   "pool-2": { use: "Always on, whenever you hit someone in a fight.", example: "You hit for 40. They take 40, and then they take 40 again." },

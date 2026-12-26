@@ -100,6 +100,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - The fly in the Stats web (2026-12-23): hallucination #91, `ui/webfly.js`; the web, its shaking and sounds are shared with #90 in `ui/silkweb.js`, the fly's drawing is `drawHousefly` in ui/housefly.js.
 - `app.showMap()` returns what puts the Stats view back; a hallucination that borrows the map calls it when it ends, and ends if the player switches to the Stats view (`onStats`).
 - A character's Record (2026-12-23): `engine/record.js`. Fights count in `combat.state.tally`; `syncRecord` (fight/partysync.js) moves it into the roster, safely any number of times. New damage calls `tallyHit`, and `defeat(unit, by)` needs `by` for a Takedown.
+- The Eye Ball (2026-12-25): `engine/eyeball.js` (rules), the eye row in `openFirePrompt`, `a.eye` on the action and `pf.eye` on the profile. A rare ball with its own shader sets `eye: true` in `RARE` (ui/ballfx.js).
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").
 - `public/js/net/room.js`: `HostRoom` (GM: authoritative, sends ~30 Hz `sync` snapshots + events)

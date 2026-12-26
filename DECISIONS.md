@@ -8287,3 +8287,13 @@ Jason: "we need to give them a new ability that shows Black Market trust levels,
 - Same day, Jason on the first version ("too obvious it's a scribble moving from right to left"): the line is now live, a new shape every frame (`waveAt`), "a tiny bit tricky": for a moment a trustworthy dealer can read as risky, a risky one as trustworthy or a cheat, and a cheat as risky. \*About 0.8-1.6 s at a time, 3 out of 4 stretches of 5 s; never two steps off, and right at least 75% of the time.
 - Jason: "Add a static sound that plays quietly while the tab shows the line. The sound should match the line somehow." The sound is set from the drawn line itself (`voiceOf`, ui/dealersound.js): \*a clean signal hums, static hisses and crackles. Effects volume.
 - Jason: "you would need to click each dealer to see their line first, otherwise all would play over top of each other." Each dealer has a \*"tune in" / "tune out" button; one line at a time.
+
+## The Eye Ball (2026-12-25)
+Jason: "I want another extremely rare Ability added. The Eye Ball. Unlocks after the highest Aim Ability that reduces your aim time and Vector score 100+. One ball only. When using a tripod and maximum aim actions, an eyeball icon can be toggled on. Doing so adds Amp x4 but also +6 seconds of preparation and recovery." Approved from "03 Other Resources/The Eye Ball Preview.html" (look and rules: "1 yes 2 yes 3 yes").
+- The highest Aim Ability is Quick Aim V. A Vector Score of exactly 100 is enough. 1 ball.
+- The Amp works like every other Amp: it raises each multiplier above ×1 and multiplies with the attacker's other Amps (a critical is 16 times the damage, a critical on a target in Recovery 64 times).
+- Preparation and Recovery each get the full 6 seconds; Attributes and Skills never shorten them.
+- \*The eye shows in the Fire Gun window once the Tripod is up on that gun and you're prone; it opens at 4 Aims. Held Aim and Deep Breath count as Aims. \*It starts closed for every shot.
+- \*Not on a Called Shot or a weapon without multipliers (an Amp would do nothing there).
+- \*It is not a pool ball: no 10 Milestone wait. Its card is Perception's gold.
+- Files: engine/eyeball.js, EYE_LOOK in ui/ballfx.js (the iris always faces the viewer), tests/eyeball.test.js.

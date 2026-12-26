@@ -60,6 +60,8 @@ export const RARE = {
       p(HALO, Math.cos(a) * d, Math.sin(a) * d, -1.05, 2.35, C, 0.5 + 0.2 * Math.sin(t * 1.3)); p(HALO, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, -1.06, 2.5, [0.75, 0.95, 1], 0.28);
       if (k > 0.955) p(RING, 0, 0, 1.02, 1 + (k - 0.955) * 40, C, 1 - (k - 0.955) / 0.045);
       twinkle(p, t, [0.85, 1, 0.97], 3, 0.6, 0.8); } },
+  // The Eye Ball: it always looks out of the machine, glances around and blinks (EYE_LOOK).
+  "eye-ball": { skin: 40, eye: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.5, GOLD, 0.5 + 0.15 * Math.sin(t * 1.7)); } },
   // Living gold, the brightest ball there is. The glow is behind it, so its neighbors keep their colors.
   "the-one": { skin: 24, size: (t) => 1 + 0.035 * Math.sin(t * 3), off: (p, t) => { const b = 0.5 + 0.5 * Math.sin(t * 3); p(HALO, 0, 0, -1.05, 4.2 + 0.6 * b, GOLD, 1); p(HALO, 0, 0, -1.05, 3 + 0.3 * b, [1, 0.95, 0.7], 1); halo(p, GOLD, 0.55 + 0.35 * b, 2.25); p(STAR, 0, 0, -1.1, 5.4 + 0.6 * b, [1, 0.9, 0.55], 1); p(RING, 0, 0, -1.05, 1.6 + fr(t * 0.6) * 2.4, GOLD, 0.9 * (1 - fr(t * 0.6))); rise(p, t, GOLD, 14, 0.7, 2.9, 0.28); orbit(p, t, [1, 0.95, 0.7], 6, 1.45, 1.7, 0.4, 0.36); twinkle(p, t, WHITE, 3, 1.2, 1.1); } },
   // Neon grid racing round, every color in turn, with a comet circling it.
@@ -157,6 +159,22 @@ vec4 look(vec3 p, vec2 u, float t){
   else { float r=pow(.5+.5*cos(a*6.28318*12.+t*2.5),3.); c=mix(vec3(.85,.5,.04),vec3(1.,.97,.8),r*(.45+.55*abs(y)))+.18*sin(t*2.5); g=.65+r*.7; }
   return vec4(max(c,0.),g);
 }`;
+// The Eye Ball. n: which way this spot faces the viewer (the iris stays in front); p: the spot on the ball (the veins roll with it).
+const EYE_LOOK = /* glsl */`
+vec2 glance(float k){ return vec2(h1(k)-.5,h1(k+31.)-.5)*vec2(.95,.6); }
+vec4 eyeLook(vec3 n, vec3 p, float t){
+  float s=t*.75, k=floor(s); vec2 g=mix(glance(k),glance(k+1.),smoothstep(.0,.12,fract(s)));
+  vec3 d=normalize(vec3(g,1.)); float a=acos(clamp(dot(n,d),-1.,1.));
+  vec3 u=normalize(vec3(d.z,0.,-d.x)), v=cross(d,u); float w=atan(dot(n,v),dot(n,u));
+  float pu=.18+.05*sin(t*.9); vec3 c;
+  float q=clamp((a-pu)/(.52-pu),0.,1.), fib=.78+.2*sin(w*23.+sin(w*7.)*2.)+.1*sin(w*61.);
+  vec3 iris=vec3(1.,.78,.2)*fib*(.6+.55*min(1.,q*1.6))*mix(1.,.3,smoothstep(.86,1.,q));
+  float b=abs(ns(p*3.2)-.5), vein=smoothstep(.035,0.,b)*smoothstep(.75,1.25,a);
+  vec3 white=mix(vec3(.97,.95,.92),vec3(.8,.16,.15),vein*.85);
+  c=mix(vec3(.01),iris,smoothstep(pu-.015,pu+.015,a)); c=mix(c,white,smoothstep(.505,.535,a));
+  float bl=fract(t*.23), lid=1.1*max(0.,1.-abs(bl-.5)/.03); if(lid>0.&&abs(n.y)>1.-lid) c=vec3(.1,.085,.12);
+  return vec4(c,.22);
+}`;
 const time = { value: 0 };
 // The ball's material: the plain skin, or a living one for a rare ball (its icon stays on both sides).
 export function ballMaterial(kind, own, map) {
@@ -177,13 +195,13 @@ export function ballMaterial(kind, own, map) {
           gl_FragColor=vec4(mix(vec3(.62,.85,1.),vec3(1.),clamp(win+sm+sl,0.,1.)),clamp(.07+rim*.85+low*.35+win+sm+sl,0.,1.));`);
       return;
     }
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${LOOK}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${LOOK}${rare.eye ? EYE_LOOK : ""}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
-        vec4 lk=look(normalize(vP),vU,uT); lk.rgb=pow(min(lk.rgb,vec3(1.5)),vec3(2.2));
-        float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=smoothstep(47.,44.,dc);
+        vec4 lk=${rare.eye ? "eyeLook(normalize(vNormal),normalize(vP),uT)" : "look(normalize(vP),vU,uT)"}; lk.rgb=pow(min(lk.rgb,vec3(1.5)),vec3(2.2));
+        float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
-  m.customProgramCacheKey = () => (rare.clear ? "ball-glass" : "ball-rare");
+  m.customProgramCacheKey = () => (rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
   return m;
 }
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);

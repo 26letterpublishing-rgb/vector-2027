@@ -699,6 +699,7 @@ function handleIntent(seat, { action, args = {} }) {
         clean.sweep = Boolean(choice.sweep); // Black Market weapons: Heliostat Sweep
         if (Array.isArray(choice.targetIds)) clean.targetIds = choice.targetIds.filter((id) => typeof id === "string").slice(0, 3);
         clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
+        clean.eye = Boolean(choice.eye); // The Eye Ball
         clean.breath = Boolean(choice.breath); // Deep Breath
         clean.twoHanded = Boolean(choice.twoHanded);
         clean.reload = Boolean(choice.reload);

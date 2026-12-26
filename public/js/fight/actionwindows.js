@@ -1,6 +1,7 @@
 // Action windows: Melee, Tackle, Fire Gun, Slash, Fire Rocket, Custom Strikes and the Mech's Minigun and Laser Sword.
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
+import { EYE } from "../engine/eyeball.js"; // The Eye Ball
 import { SPRINT, STRIKE_RULES, clampStrike, isPlainStrike, ownsAbility, savedStrikes, strikeEffects } from "../engine/abilities.js";
 import { Combat, diceText, fmt, rocketFlightSeconds } from "../engine/combat.js";
 import { ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GRENADES, GRENADE_RULES, GUN_RULES, MECH_WEAPONS, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
@@ -413,6 +414,10 @@ function drawBreath(node, c, pick, plan, usable) {
   const on = plan.ok ? plan.breath : pick.breath && can;
   row.innerHTML = `<button type="button" data-brt="0" class="${on ? "" : "on"}">No</button><button type="button" data-brt="1" class="${on ? "on" : ""}" ${can ? "" : "disabled"}>Yes <small>${left} left</small></button>`;
 }
+// The Eye Ball (Jason, 2026-12-25): an eye to tap open once the Tripod is up and every Aim is in.
+const eyeIcon = (open) => (open
+  ? '<svg viewBox="0 0 64 40" width="42" height="26" aria-hidden="true"><path d="M3 20Q32-10 61 20Q32 50 3 20Z" fill="#fff" stroke="#f7d85b" stroke-width="3"/><circle cx="32" cy="20" r="11" fill="#f7d85b"/><circle cx="32" cy="20" r="5.5"/></svg>'
+  : '<svg viewBox="0 0 64 40" width="42" height="26" aria-hidden="true"><path d="M4 16Q32 42 60 16M14 25l-6 8M26 30l-3 9M38 30l3 9M50 25l6 8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>');
 // Fire Gun (Jason, 2026-11-28): pick the target, the gun, how many times to
 // Aim (0-4, unlocked at PER 4), one or two hands, and whether to Reload after.
 // Everything below updates live as the choices change.
@@ -427,7 +432,8 @@ export function openFirePrompt(unitId) {
     ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${colorName(g.color)} ` : "")}${escapeHtml(g.name)} <small>${g.jammed ? "JAMMED" : `${g.mag}/${g.magazine}`}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
   const aimHTML = fire.canAim
     ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
-        <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>${breathHTML(c)}`
+        <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>${breathHTML(c)}
+        <div class="fire-row" data-eye-row hidden><span class="fire-label">The Eye Ball<small>Amp ×${EYE.amp}, +${EYE.seconds} s Preparation, +${EYE.seconds} s Recovery</small></span><div class="fire-seg" data-eye></div></div>`
     : ""; // no Aim yet: nothing shown (no hint of what's to come)
   // Drawing (Jason, 2026-11-28: "it needs to be clearer"): a holstered gun
   // is drawn as part of the shot, adding the draw time to Preparation.
@@ -561,11 +567,17 @@ export function openFirePrompt(unitId) {
     const aims = node.querySelector("[data-aims]");
     if (aims) aims.textContent = String(plan.ok ? plan.aims : pick.aims);
     drawBreath(node, c, pick, plan, plan.ok && plan.canAimNow && plan.heldAims < GUN_RULES.maxAims);
+    const eyeRow = node.querySelector("[data-eye-row]");
+    if (eyeRow) {
+      if (!plan.canEye) pick.eye = false;
+      eyeRow.hidden = !plan.eyeShown;
+      node.querySelector("[data-eye]").innerHTML = `<button type="button" data-eyb="${plan.eye ? 0 : 1}" class="${plan.eye ? "on" : ""}" aria-pressed="${Boolean(plan.eye)}" ${plan.canEye ? "" : "disabled"} style="display:inline-flex;align-items:center;justify-content:center;gap:8px">${eyeIcon(plan.eye)}${plan.eye ? "Open" : plan.canEye ? "Closed" : "Needs all 4 Aims"}</button>`;
+    }
     const sum = node.querySelector("[data-fire-summary]");
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     // The stopwatch at the top follows the choices (Aim, Draw, Reload).
     const top = node.querySelector("[data-prompt-timing]");
-    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.called ? " · Called Shot" : ""}${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.both ? " · Both Barrels" : ""}${plan.fan ? " · Fan the Hammer" : ""}${plan.suppress ? " · Suppressing Fire" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
+    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.called ? " · Called Shot" : ""}${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.both ? " · Both Barrels" : ""}${plan.fan ? " · Fan the Hammer" : ""}${plan.suppress ? " · Suppressing Fire" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}${plan.eye ? " · The Eye Ball" : ""}`);
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
@@ -624,6 +636,7 @@ export function openFirePrompt(unitId) {
         if (b.dataset.gun) { pick.gunUid = b.dataset.gun; pick.twoHanded = false; }
         if (b.dataset.aim) pick.aims = Math.max(0, Math.min(GUN_RULES.maxAims - (pick.breath ? 1 : 0), pick.aims + Number(b.dataset.aim)));
         if (b.dataset.brt) { pick.breath = b.dataset.brt === "1"; if (pick.breath) pick.aims = Math.min(pick.aims, GUN_RULES.maxAims - 1); }
+        if (b.dataset.eyb) pick.eye = b.dataset.eyb === "1";
         if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
         if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
         if (b.dataset.bst) pick.burst = b.dataset.bst === "1";
@@ -653,6 +666,7 @@ function bmLines(c, g, plan, line) {
   const loaded = Math.min(plan.gun?.item?.ampRounds || 0, plan.gun?.mag || 0);
   let out = "";
   if (amp !== 1 || loaded) out += line("Amp", [amp !== 1 ? `×${fmt(amp, 2)} ${w.name}` : "", loaded ? `Amp rounds ×1.25 (${loaded} loaded, fired first)` : ""].filter(Boolean).join(" · "));
+  if (plan.eye) out += line("Amp", `×${EYE.amp} The Eye Ball`);
   if (w?.blackMarket && w.special) out += line("Special", w.special);
   if (plan.sweep) out += line("Sweep", `${plan.sweep.map((id) => combat.unit(id).character.name).join(", ")}: each its own To-Hit at ${w.sweep.toHit}, one battery shot`);
   return out;
