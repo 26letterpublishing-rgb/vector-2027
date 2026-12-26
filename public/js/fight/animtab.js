@@ -9,12 +9,13 @@ import { MAX_DAMAGE, capDamage, computeDamage, damageMultipliers, damageAmp, fig
 import { fmtDamage } from "../engine/bignum.js";
 import { wornArmor } from "../engine/shop.js";
 import { endlessHTML, fastForward, newEndless, takeReward } from "../ui/endless.js";
+import { openBallGallery } from "../ui/ballgallery.js";
 import { escapeHtml } from "../ui/history.js";
 import { showMilestoneCard } from "../ui/playerui.js";
 import { sound } from "../ui/sound.js";
 import { abilitiesHTML } from "./actionstab.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
-import { $, ENCOUNTER, app, closePanels, combat, damageShow, guest, map, openSheet, playAttackFx, roller } from "../main.js";
+import { $, ENCOUNTER, app, closePanels, combat, damageShow, guest, map, openPractice, openSheet, playAttackFx, roller } from "../main.js";
 // Jason (2026-12-06): a preview button first closes the sheet, then plays, so the animation can be seen.
 const SHEET_CLOSE_MS = 350;
 const thenPlay = (fn) => () => { closePanels(); setTimeout(fn, SHEET_CLOSE_MS); };
@@ -115,7 +116,8 @@ export function animationsHTML(c) {
   c = animTarget().character;
   const others = combat.state.units.filter((u) => u.id !== animTarget().id && u.pos);
   const who = combat.state.units.map((u) => [u.id, escapeHtml(u.character.name)]);
-  return `<div class="equip-head">Level Up Endless <small>Abilities playtest</small></div>
+  return `<button type="button" class="bg-open" data-anim-balls>🎱 Examine Balls</button>
+    <div class="equip-head">Level Up Endless <small>Abilities playtest</small></div>
     ${endlessHTML(app.endless, abilitiesHTML)}
     <div class="anim-intro">Plays a sample hit on <b>${escapeHtml(c.name)}</b>, wearing their armor. Nobody loses HP or armor.</div>
     <div class="setting"><div>Who gets hit</div>${seg("target", who)}</div>
@@ -178,6 +180,13 @@ const firstSkill = (c) => (Array.isArray(c.skills) ? c.skills.map((s) => s?.name
 // after(c) the step that makes it show, hint(c) what the player does next.
 const GHOST_STAGE = {
   "inbox-death": { after: async () => { await wait(300); $("inboxBtn")?.click(); }, hint: () => "Tap the GM's message to open it." },
+  // It lives in practice: open that first, and wait for the Training Dummy to stand there.
+  scarecrow: { before: async (c) => {
+    openPractice(c);
+    const there = () => { const f = document.querySelector(".practice-layer iframe"); return f?.contentWindow?.vectorScarecrow && f.contentDocument.querySelectorAll("#map .token").length > 1; };
+    for (let i = 0; i < 50 && !there(); i += 1) await wait(200);
+    await wait(900);
+  } },
   "badge-99": { hint: () => "Watch the Inbox button." },
   "name-swap": { hint: () => "Another player's sheet: it ends when you scroll, change tabs, or 15 s after a tap." },
   // Explore Features has no play clock (rooms only): show it while the clock races, then hide it again.
@@ -270,6 +279,7 @@ export function bindAnimations(root) {
   root.querySelectorAll("[data-anim-fx]").forEach((b) => b.addEventListener("click", thenPlay(() => playAnimFx(b.dataset.animFx))));
   root.querySelectorAll("[data-anim-show]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); thenPlay(() => SHOWS[b.dataset.animShow]?.[1]())(); }));
   root.querySelectorAll("[data-anim-ghost]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); previewHallucination(root, b.dataset.animGhost); }));
+  root.querySelector("[data-anim-balls]")?.addEventListener("click", () => { sound.unlock?.(); openBallGallery(animTarget().character); });
   root.querySelector("[data-anim-ghost-install]")?.addEventListener("click", thenPlay(() => installMoment()));
   root.querySelector("[data-anim-ghost-clear]")?.addEventListener("click", () => location.reload());
   // Level Up Endless (Abilities playtest).

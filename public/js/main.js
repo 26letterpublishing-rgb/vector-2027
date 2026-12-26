@@ -3315,9 +3315,10 @@ export let lobbyClient = null;
 // Practice from the home screen (Jason, 2026-12-15): duel.html?practice in a frame over this screen, so the room stays
 // connected. It closes by itself when the GM starts a fight. The frame shares this tab's sessionStorage.
 let practiceLayer = null;
-function openPractice() {
-  if (practiceLayer || !lobbyClient?.character) return;
-  try { sessionStorage.setItem("vector.practice", JSON.stringify(lobbyClient.character)); } catch { return; }
+export function openPractice(who = null) { // who: Explore Features (hallucination #54)
+  const character = who || lobbyClient?.character;
+  if (practiceLayer || !character) return;
+  try { sessionStorage.setItem("vector.practice", JSON.stringify(character)); } catch { return; }
   practiceLayer = document.createElement("div");
   practiceLayer.className = "gm-menu-layer practice-layer";
   practiceLayer.innerHTML = `<iframe title="Practice" src="./duel.html?practice"></iframe>`;
@@ -3376,7 +3377,7 @@ function practicePill() {
   pill.id = "practiceOpen";
   pill.type = "button";
   pill.textContent = "🎯 practice";
-  pill.addEventListener("click", openPractice);
+  pill.addEventListener("click", () => openPractice());
   $("viewGm").parentElement.appendChild(pill);
   statsPill();
 }

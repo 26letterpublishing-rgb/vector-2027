@@ -8381,3 +8381,10 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
   recording, so the call skips the first 4 s*. The GM's Inbox says nothing*.
 - "The secret balls should have question marks for their descriptions": the card, its details, and the Abilities tab say "???"; the label too*.
   The names still show, and the Telepathy Skill on the sheet still says what it does*.
+
+## Examine Balls in Explore Features (Jason, 2026-12-26)
+- "add a big "examine balls" button that opens up a scrollable list of every ability ball. clicking one will bring up how they look in a Milestone." "It should also show the ball requirements."
+- The button is at the top of the Animations tab. Every ball, in sections, with its lowest requirements; a tap shows a real Milestone card with that ball. Nothing is given.
+- *The number on the card is how many balls it has when its requirements are just met.
+- All 91 hallucinations were already listed there. #54 (the Training Dummy) couldn't play; its button now opens practice first.
+(* = mine, not confirmed by Jason.)

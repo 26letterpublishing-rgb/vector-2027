@@ -57,7 +57,7 @@ const MAX_SHOWN = 160; // a huge lottery is shown in proportion
 const CASE = { x0: -0.85, x1: 0.85, y0: 1.25, y1: 2.95, z0: -0.43, z1: 0.56 };
 const CHUTE_X = [-0.6, -0.17, 0.26]; // the coin slot sits to the right
 
-const ballColor = (id) => abilityColor(abilityInfo(id));
+export const ballColor = (id) => abilityColor(abilityInfo(id));
 
 // A ball's skin (ui/ballskins.js): its own pattern, the Ability's icon on two sides. The icon comes a moment later.
 const SKIN_W = 384, SKIN_H = 192;
@@ -83,8 +83,9 @@ function skinOf(id) {
   skinCache.set(key, skin);
   return skin;
 }
-const ballSkin = (id) => skinOf(id).texture;
-const kindOf = (id) => FAMILY(abilityInfo(id).kind);
+export const ballSkin = (id) => skinOf(id).texture;
+export function dropSkin(id) { const key = `${id} ${ballColor(id)}`; skinCache.get(key)?.texture.dispose(); skinCache.delete(key); } // (Examine Balls: too many to keep)
+export const kindOf = (id) => FAMILY(abilityInfo(id).kind);
 // The red sign: 自動販売機 / JIDŌHANBAIKI, lit.
 function signTexture() {
   const c = document.createElement("canvas");
