@@ -5,6 +5,11 @@
 const KEY = "vector.exploreOpen";
 const WORD = [..."COVERT"];
 const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+// A follower of the code: call it with each key; true when the last ones were the whole code.
+export function codeWatcher() {
+  let last = [];
+  return (key) => { last = [...last, key.length === 1 ? key.toLowerCase() : key].slice(-KONAMI.length); const done = last.length === KONAMI.length && last.every((k, i) => k === KONAMI[i]); if (done) last = []; return done; };
+}
 // The pixel logo's columns: V E C T O R, 5/4/4/3/4/4 cells wide with a one-cell gap (ui/terminal.js LETTERS).
 const PIXEL = [["V", 0, 5], ["E", 6, 4], ["C", 11, 4], ["T", 16, 3], ["O", 20, 4], ["R", 25, 4]];
 const PIXEL_COLS = 29;
@@ -26,8 +31,9 @@ export function letterAt(logo, clientX) {
 
 // isTitle(): the title screen is showing. onChange(open): Explore Features was shown or hidden.
 export function watchSecretExplore({ isTitle, onChange }) {
-  let spelled = 0, keyed = 0, lastTap = 0;
-  const flip = () => { const open = !exploreOpen(); setOpen(open); spelled = 0; keyed = 0; onChange(open); };
+  let spelled = 0, lastTap = 0;
+  const typed = codeWatcher();
+  const flip = () => { const open = !exploreOpen(); setOpen(open); spelled = 0; onChange(open); };
   document.addEventListener("pointerdown", (e) => {
     if (!isTitle()) return;
     const logo = e.target.closest?.(".term-logo");
@@ -41,8 +47,6 @@ export function watchSecretExplore({ isTitle, onChange }) {
   });
   document.addEventListener("keydown", (e) => {
     if (!isTitle() || e.target.matches?.("input, textarea")) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    keyed = k === KONAMI[keyed] ? keyed + 1 : k === KONAMI[0] ? 1 : 0;
-    if (keyed === KONAMI.length) flip();
+    if (typed(e.key)) flip();
   });
 }

@@ -1,5 +1,6 @@
 // Examine Balls: every ball is listed once, and its requirements are the ones the lottery really uses.
 import { test } from "node:test";
+import { codeWatcher } from "../public/js/ui/secretexplore.js";
 import assert from "node:assert/strict";
 import { ballNeeds, ballSections, firstBalls, needsLines } from "../public/js/engine/ballneeds.js";
 import { CLASS_ABILITIES, SKILL_ABILITIES, UNIVERSAL, lottery } from "../public/js/engine/abilities.js";
@@ -36,6 +37,13 @@ function give(c, need, id) {
   const [re, fn] = NOTES.find(([r]) => r.test(need.note)); fn(c, Number(re.exec(need.note)[1]));
 }
 const inPool = (c, id) => lottery(c).some((e) => e.id === id);
+
+test("the code: whole, in order, and an extra Up first doesn't break it", () => {
+  const keys = ["ArrowUp", "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "B", "a"];
+  const typed = codeWatcher();
+  assert.deepEqual(keys.map(typed).indexOf(true), 10);
+  for (const id of SECRETS) { assert.ok(needsLines(id).length >= 3); assert.equal(firstBalls(id), 1); }
+});
 
 test("every ball is listed once, but never the secret ones", () => {
   const every = [...Object.keys(SKILL_ABILITIES).filter((id) => !SECRETS.includes(id)), ...Object.keys(UNIVERSAL).flatMap((k) => [...ATTRIBUTES, "NUL"].map((a) => `${k}:${a}`)), ...Object.values(CLASS_ABILITIES).flat().map((e) => e.id), ...GHOST_EYES.map((e) => e.id)];

@@ -19,7 +19,7 @@ import { PLANETS, PLANET_NEEDS } from "./planets.js";
 import { POOL, isPoolBall } from "./poolballs.js";
 import { SIX, SIX_BALL } from "./sixball.js";
 import { SOCCER, SOCCER_BALL } from "./soccerball.js";
-import { SECRETS } from "./secretballs.js";
+import { LOGO_BALL, SECRET, SECRETS, TELEPATHY } from "./secretballs.js";
 import { GUN_RULES } from "./config.js";
 
 const at = (attr, min) => ({ attr, min }), skill = (name, min) => ({ skill: name, min }), own = (id) => ({ own: id }), any = (...list) => ({ any: list });
@@ -41,6 +41,8 @@ const NEEDS = {
   [SOCCER_BALL]: [at("DEX", SOCCER.dex), ...SOCCER.skills.map((s) => skill(s, SOCCER.skill)), score(SOCCER.score)],
   [MARBLE]: [skill("Athletics", MARBLE_RULES.athletics), score(MARBLE_RULES.score)],
   [BASE_BALL]: [at("STR", BASE.str), score(BASE.score)],
+  // (Only shown in Examine Balls once the code is entered.)
+  ...Object.fromEntries([[TELEPATHY, "Any Race but Human"], [LOGO_BALL, "Human"]].map(([id, who]) => [id, [note(who), score(SECRET.score), note(`${SECRET.chance * 100}% chance each Milestone`)]])),
   [EYE_BALL]: [own("quick-aim-5"), score(EYE.score)],
   [MAGIC_8]: [at("NUL", EIGHT.nul), over(EIGHT.score)],
   [SIX_BALL]: [at("NUL", SIX.rating), at("PER", SIX.rating), over(SIX.score)],
@@ -92,6 +94,7 @@ export function firstBalls(id) {
   ballNeeds(id).forEach(read);
   const at = (table, level = 0) => { let n = 0; for (const [k, b] of Object.entries(table)) if (level >= Number(k)) n = b; return n; };
   const s = SKILL_ABILITIES[id], e = CLASS_OF[id]?.[1];
+  if (SECRETS.includes(id)) return 1;
   if (id === "revered-advancement") return REVERED_BALLS.at(-1)[1];
   if (id === "well-rounded") return WELL_ROUNDED.balls.at(-1)[1];
   if (s?.sources || s?.balls) return (s.sources || [s]).reduce((n, x) => n + at(x.balls, levels[x.skill || x.rating]), 0);

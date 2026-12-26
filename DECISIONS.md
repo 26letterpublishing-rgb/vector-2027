@@ -8388,3 +8388,4 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - *The number on the card is how many balls it has when its requirements are just met.
 - All 91 hallucinations were already listed there. #54 (the Training Dummy) couldn't play; its button now opens practice first.
 (* = mine, not confirmed by Jason.)
+- The two secret balls: "require the Konami code to be entered while looking at the balls to show them." Keyboard only: "it requires a pc. thats fine". \*They're gone again once the list is closed.
