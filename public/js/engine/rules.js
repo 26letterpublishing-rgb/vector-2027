@@ -3,6 +3,7 @@
 import { refillExtra } from "./extrastability.js";
 import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS, MINI_RULES } from "./config.js";
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
+import { mercuryFactor } from "./planets.js"; // Mercury
 import { platingThreshold, reflexFactor, legsFactor, lungsExertion, painEditor } from "./cybernetics.js";
 import { wornMoveMod } from "./gearmove.js";
 import { marbleSpeed } from "./marble.js";
@@ -112,7 +113,7 @@ export function decisionFillSeconds(character) {
   const { scale, offset, power, minimumSeconds = 0 } = CONFIG.decisionFill;
   const x = attributeRating(character, "REA") + skillLevel(character, "Initiative");
   // Reflex Wiring (Cybernetic): twice as fast (no cap: Jason, 2026-12-06).
-  return Math.max(minimumSeconds, scale * Math.pow(Math.max(0.01, x + offset), -power)) / reflexFactor(character);
+  return Math.max(minimumSeconds, scale * Math.pow(Math.max(0.01, x + offset), -power)) / reflexFactor(character) / mercuryFactor(character);
 }
 
 // Decision meter speed in % per second.

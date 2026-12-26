@@ -13,6 +13,7 @@
 //     ally's Poise). Nerve Read rides on Call Out.
 // Each is used once per fight (unit.used[id]) unless it's marked `repeat`; `owner` is the Ability it comes from
 // when one Ability has two buttons. combat: an engine/combat.js Combat.
+import { protectedFrom, struck } from "./planetfight.js"; // Venus
 import { CONFIG } from "./config.js";
 import { ownSprite, shapeshift, canShapeshiftTo } from "./creation.js";
 import { hexDistance } from "./hexgrid.js";
@@ -78,7 +79,7 @@ function fightAbilityOptionsSeen(combat, unitId) {
     }
     if (!used && a.id === "bc:special-delivery") {
       const here = combat.hexOf(unit);
-      const near = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && hexDistance(here, seenHex(combat, unit, u)) <= SPECIAL_DELIVERY.range);
+      const near = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && !protectedFrom(combat, unit, u) && hexDistance(here, seenHex(combat, unit, u)) <= SPECIAL_DELIVERY.range);
       const canFly = flightFrom(combat, here, SPECIAL_DELIVERY.range);
       targets = near.filter((u) => canFly(seenHex(combat, unit, u))).map((u) => ({ id: u.id, name: u.character.name }));
       if (!targets.length) note = near.length ? "walls block the way" : "no one within 10 hexes";
@@ -182,6 +183,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
   } else if (id === "bc:special-delivery") {
     const target = option.targets.some((t) => t.id === targetId) ? combat.unit(targetId) : null;
     if (!target) return { ok: false, error: "Pick where the package lands." };
+    struck(combat, unit); // Venus
     (unit.used ||= {})[id] = true;
     const hex = seenHex(combat, unit, target);
     const strike = sendStrike(combat, unit, "package", hex); // engine/strikes.js: it lands there after 5 s

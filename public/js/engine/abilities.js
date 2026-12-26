@@ -10,6 +10,7 @@
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
 import { BALL_2, BALL_3, BALL_4, BALL_5, BALL_7, BALL_9, BALL_10, BALL_11, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16, CUE, POOL, isPoolBall, partyMastery, poolBallsOut } from "./poolballs.js";
 import { EARTH, EARTH_RULES } from "./earth.js";
+import { PLANETS, PLANET_NEEDS } from "./planets.js";
 import { BOWLING, BOWLING_BALL } from "./bowlingball.js";
 import { MARBLE, MARBLE_RULES } from "./marble.js";
 import { BASE, BASE_BALL } from "./baseball.js";
@@ -524,6 +525,11 @@ SKILL_ABILITIES[EARTH] = {
   needs: (c) => attributeRating(c, "HTH") >= EARTH_RULES.hth && EARTH_RULES.skills.every((k) => skillLevel(c, k) >= EARTH_RULES.skill) && vectorScoreOf(c) >= EARTH_RULES.score, ballsFor: () => 1,
   text: "You heal 1 Stability and 1 Core every second.",
 };
+// The seven other planets (engine/planets.js): one Attribute at 10, three Skills at 3, Vector Score 60.
+for (const [id, p] of Object.entries(PLANETS)) SKILL_ABILITIES[id] = {
+  title: p.title, attr: p.attr, requires: {}, tagText: p.tagText, text: p.text, ballsFor: () => 1,
+  needs: (c) => attributeRating(c, p.attr) >= PLANET_NEEDS.rating && p.skills.every((k) => skillLevel(c, k) >= PLANET_NEEDS.skill) && vectorScoreOf(c) >= PLANET_NEEDS.score,
+};
 SKILL_ABILITIES[BOWLING_BALL] = {
   title: "The Bowling Ball", attr: "STR", requires: {}, tagText: "Momentum",
   needs: (c) => ownsAbility(c, "momentum") && attributeRating(c, "STR") >= BOWLING.str && attributeRating(c, "HTH") >= BOWLING.hth && vectorScoreOf(c) >= BOWLING.score, needsText: "Momentum Attack", ballsFor: () => 1,
@@ -910,6 +916,7 @@ const CARD_RULES = {
   "steady-aim": ["Each Aim takes 0.25 seconds less (never below 0.25)"],
   "clear-eyes": ["Flashbangs no longer interrupt your actions"],
   "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
+  ...Object.fromEntries(Object.entries(PLANETS).map(([id, p]) => [id, p.rules])),
   [EARTH]: ["You heal 1 Stability and 1 Core every second"],
   [BOWLING_BALL]: ["Momentum Attack adds +0.75 for each hex", "You drift twice as far after a Sprint"],
   [MARBLE]: ["+5 Move Speed"],
@@ -966,6 +973,7 @@ const SECTION_OF = {
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],
   Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded", "revered-advancement", BALL_10],
 };
+for (const [id, p] of Object.entries(PLANETS)) SECTION_OF[p.section].push(id);
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
 // Which section an Ability goes in (an old or unknown one: Other).
 export function abilitySection(idOrName) {

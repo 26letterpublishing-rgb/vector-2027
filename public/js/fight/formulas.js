@@ -7,6 +7,7 @@
 import { CONFIG, WEAPONS, MINI_RULES } from "../engine/config.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { attributeRating, skillLevel, carrySpeedMod, hpThreshold, exertionMax, moveSpeed, commandWindowSeconds, decisionFillSeconds, corePenalty, coreMarksLost, tankyThreshold, phaseShareOff } from "../engine/rules.js";
+import { mercuryFactor } from "../engine/planets.js";
 import { platingThreshold, reflexFactor, legsFactor, lungsExertion, painEditor } from "../engine/cybernetics.js";
 import { wornMoveMod } from "../engine/gearmove.js";
 import { marbleSpeed } from "../engine/marble.js";
@@ -74,8 +75,8 @@ export function exertionFx(c) {
 // Decision fill: k × (REA + Ini + o)^−p, floor, ÷ Reflex Wiring.
 export function decisionFx(c) {
   const { scale, offset, power, minimumSeconds } = CONFIG.decisionFill;
-  const rw = reflexFactor(c);
-  return fx(`t = max(${fmt(minimumSeconds, 1)}, ${fmt(scale, 1)}·(${v("REA", "REA", attributeRating(c, "REA"))}+${v("Initiative", "Ini", skillLevel(c, "Initiative"))}${offset ? `+${fmt(offset)}` : ""})<sup>−${fmt(power)}</sup>)${rw !== 1 ? m(`÷${rw}`, "RW", "Reflex Wiring") : ""} = ${out(`${fmt(decisionFillSeconds(c))}s`)}`);
+  const rw = reflexFactor(c), me = mercuryFactor(c);
+  return fx(`t = max(${fmt(minimumSeconds, 1)}, ${fmt(scale, 1)}·(${v("REA", "REA", attributeRating(c, "REA"))}+${v("Initiative", "Ini", skillLevel(c, "Initiative"))}${offset ? `+${fmt(offset)}` : ""})<sup>−${fmt(power)}</sup>)${rw !== 1 ? m(`÷${rw}`, "RW", "Reflex Wiring") : ""}${me !== 1 ? m(`÷${me}`, "Me", "Mercury") : ""} = ${out(`${fmt(decisionFillSeconds(c))}s`)}`);
 }
 
 // Command Window: INT × w + Awareness × w + Cool Head + the GM's bonus.

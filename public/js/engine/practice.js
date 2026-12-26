@@ -34,5 +34,5 @@ export function practiceRefill(c, snap) {
   c.reverenceUnlocked = snap.reverenceUnlocked;
   if (snap.revAuto) c.revAuto = { ...snap.revAuto }; else delete c.revAuto;
   c.xp = snap.xp;
-  delete c.stimThreshold; delete c.sixBall;
+  delete c.stimThreshold; delete c.sixBall; delete c.marsDowns;
 }

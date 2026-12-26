@@ -8328,3 +8328,14 @@ Jason: "Next extremely rare ball: Earth. Requires HTH 10+, Resist Death 3+, Resi
 - \*In a fight it follows the fight's clock, so it waits while anyone rolls. \*Stability and Core only: never armor or an NPC's Extra Stability. \*No line in the fight history for each second.
 - \*Shown in Health's color. \*Not a pool ball: no 10 Milestone wait.
 - Files: engine/earth.js, `earthTick` in net/lobby.js, ui/earthball.js, tests/earth.test.js.
+
+## The other seven planets (2026-12-25)
+Jason asked for ideas with Earth's formula (one Attribute at 10, three Skills at 3, Vector Score 60; 1 ball each), then: "Saturn is a bit strong. Reduce to one ring, but it comes back every 60 seconds. For Jupiter, increase it to 5 hexes, but it doesn't affect movement towards the player. For Uranus, require a Critical hit. For Neptune, lets think of a new ability. The others you made i like", and: "For Mars, lets nerf it to x1.25. all your others use defaults. planets look great. Neptune gets pressure".
+- **Mercury** (REA; Dodge, Initiative, Vehicles): the Decision meter fills twice as fast. \*With Reflex Wiring, four times.
+- **Venus** (CHA; Persuade, Deceive, Psychology): enemies can't attack you until you attack someone. An explosion aimed at someone else can still hurt you; the last one standing can be attacked. \*Drones that shoot by themselves, marking someone, and smoke don't count as attacking. \*An area attack can't be aimed at your hex unless someone else to attack is on it.
+- **Mars** (STR; Melee, Firearms, Intimidate): each enemy you defeat adds +0.25 to your Amp (×1.25, ×1.5, ×1.75...) until the fight ends, times any other Amp.
+- **Jupiter** (WIL; Self-Control, Brawn, Intimidate): enemies within 5 hexes move at half speed, unless they're moving toward you. \*Checked all along the way. \*Two Jupiters don't add up.
+- **Saturn** (DEX; Composure, Dodge, Athletics): one ring, up at the start of each fight, stops the next hit that would damage you, even a small one; back 60 s later. \*What lands at the same moment (a burst's three) is one hit. \*Fire and nanites go around it.
+- **Uranus** (PER; Awareness, Investigate, Technology): critical hits knock people prone, any kind of attack, never a Mech. \*Explosions and Drones too.
+- **Neptune** (INT; Mathematics, Investigate, Intuition), Pressure: each hit in a row on the same enemy adds +0.25 to a damage multiplier of its own; it starts over when you attack someone else. \*The first hit is plain, the second ×1.25, the third ×1.5. \*A miss doesn't end it. \*One attack counts once.
+- Files: engine/planets.js, engine/planetfight.js, ui/planetballs.js, tests/planets.test.js. Preview: "03 Other Resources/The Planets Preview.html".
