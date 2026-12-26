@@ -104,6 +104,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - Base Ball (2026-12-25): `engine/baseball.js` (`throwFar`, `throwMults`). A new kind of throw multiplies its range by `throwFar(c)` and adds `...throwMults(c, pf)` to its `mults`. `spin: true` in `RARE` (ui/ballfx.js) turns a ball by itself.
 - The Marble (2026-12-25): `engine/marble.js` (`marbleSpeed`, added in `moveSpeed`; anything new in `moveSpeed` also goes in its formula in fight/formulas.js). Its glass is `MARBLE_LOOK` in ui/ballfx.js.
 - The Bowling Ball (2026-12-25): `engine/bowlingball.js` (`momentumPerHex(c)`, never the bare 0.25; `driftFar(c)` in combat.js `coast`). Its polish is `BOWLING_LOOK` in ui/ballfx.js.
+- Earth (2026-12-25): `engine/earth.js` (healing every second: `earthTick(cb)` in combat.js `advance`, LobbyHost `earthTick` between fights by the play clock). Its map painter and shader are in `ui/earthball.js`.
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").
 - `public/js/net/room.js`: `HostRoom` (GM: authoritative, sends ~30 Hz `sync` snapshots + events)

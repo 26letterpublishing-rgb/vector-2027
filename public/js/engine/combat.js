@@ -30,6 +30,7 @@ import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect,
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { spendReverence as spendRev, lastAuto } from "./revglitch.js"; // #68 the Reverence glitch
+import { earthTick, nextEarthDelay } from "./earth.js"; // Earth: heals every second
 import { momentumPerHex, driftFar } from "./bowlingball.js"; // The Bowling Ball: Momentum Attack and the drift
 import { throwFar, throwMults } from "./baseball.js"; // Base Ball: throws
 import { EYE_BALL, eyeTiming, withEyeAmp } from "./eyeball.js"; // The Eye Ball: the Tripod shot
@@ -1484,7 +1485,7 @@ export class Combat {
     let dt = realSeconds * clockScale * (skipId ? this.expiredSpeed(skipId) : 1);
     for (let guard = 0; guard < 64 && dt > 0; guard += 1) {
       const next = this.nextEventDelay(skipId);
-      if (next > dt) { this.progress(dt, skipId); this.syncCarried(); s.time += dt; this.recoverPoise(dt); FT.tickTricks(this); break; }
+      if (next > dt) { this.progress(dt, skipId); this.syncCarried(); s.time += dt; this.recoverPoise(dt); FT.tickTricks(this); earthTick(this); break; }
       const step = Math.max(next, 0);
       this.progress(step, skipId);
       this.syncCarried();
@@ -1500,6 +1501,7 @@ export class Combat {
       BM.bmTick(this); // Black Market weapons: locks, beams, mines, nanites
       FT.tickTricks(this); // Ghost Eyes: Unobserved
       UN.tickUnseen(this); // Unseen Movement: its time runs out
+      earthTick(this); // Earth
       this.tickSleep(); // someone asleep wakes up
       this.tickDeathSaves(); // a death save comes due
       if (this.deathWaiting()) break;
@@ -1513,7 +1515,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), ST.nextStrikeDelay(this), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, this.nextWakeDelay(), Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), UN.nextUnseenDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
+    let best = Math.min(this.nextRocketDelay(), ST.nextStrikeDelay(this), this.nextMechDelay(), this.nextFireDelay(), nextEarthDelay(this), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, this.nextWakeDelay(), Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), UN.nextUnseenDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {

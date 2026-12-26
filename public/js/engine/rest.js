@@ -6,7 +6,7 @@
 //   6 hours - Exertion restored, + HP equal to their HTH Rating
 //   8 hours - Exertion restored, HP full
 // HP here means Stability ○ and Core ✕ marks (never armor): Core heals
-// first, then Stability (6 and 8 hours). Lost marks never heal on their own after a fight.
+// first, then Stability (6 and 8 hours). Lost marks never heal on their own after a fight (but Earth: engine/earth.js).
 import { CONFIG } from "./config.js";
 import { attributeRating, exertionMax } from "./rules.js";
 

@@ -89,6 +89,7 @@ export const ABILITY_DETAILS = {
   "revered-advancement": { use: "Tap the button under your Reverence.", example: "You have 9 Reverence. Spend 8 and a Milestone reward is yours to choose, with 1 Reverence left." },
   "the-one": { use: "Always on.", example: "You roll a 1 on a d8 that can explode. It adds a d10, just as an 8 would." },
   "existential-6-ball": { use: "Always on, whenever you hit someone in a fight.", example: "Their HP icons each take 40 damage. You hit, and the next one becomes a 6 Ball. Your next hit for 46 loses only 6 to it, and 40 carries on." },
+  earth: { use: "Always on, in and out of fights. It stops while you're down.", example: "You have 4 Stability and 6 Core. 3 seconds later you have 7 Stability and 9 Core." },
   "the-bowling-ball": { use: "Move, then Punch or Slash as your next action. The drift happens by itself during the action after a Sprint.", example: "You move 8 hexes and punch: ×7 damage instead of ×3." },
   "the-marble": { use: "Always on, whenever you move.", example: "Your Move Speed was 9. Now it is 14, so a 10-hex run takes 2.1 seconds instead of 3.3." },
   "base-ball": { use: "Always on, whenever you throw something.", example: "You could throw a grenade 16 hexes. Now you can throw it 32, and it deals twice the damage." },

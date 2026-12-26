@@ -62,6 +62,7 @@ import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsAc
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
 import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
 import { EIGHT, MAGIC_8, cleanEightRoom, eightAward, eightOn, revCost, revGain, spreadEight } from "../engine/magic8.js"; // the Magic 8 Ball
+import { earthHeal } from "../engine/earth.js"; // Earth: heals between fights too
 import { BALL_12, BALL_15, POOL, cleanPoolRoom, fameOn, lockNetwork, ownsBall, spreadPool, checkLuck } from "../engine/poolballs.js"; // the other pool balls
 import { spendReverence as spendRev, armRevGlitch, lastAuto } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
@@ -211,7 +212,7 @@ export class LobbyHost {
     // Cart Mart deliveries arrive on the play clock: check every second.
     this.clock = newClock();
     setInterval(() => { if (this.code && this.clockOf === this.code) beatClock(this.code, this.clock); }, 1000);
-    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.eightTick(); this.poolTick(); this.noteBirthdays(); } }, 1000);
+    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.eightTick(); this.poolTick(); this.earthTick(); this.noteBirthdays(); } }, 1000);
   }
 
   // ---- Play clock (Begin Session, Pause / Resume, Pass time) ----
@@ -1245,6 +1246,17 @@ export class LobbyHost {
       this.send({ type: "item-used", name: "The Twelfth Hour", title: "The Twelfth Hour", text, counterfeit: false }, pid);
       this.toInbox({ from: "network", fromName: "Vector", to: "gm", toName: "GM", text: `The Twelfth Hour (${this.nameOf(pid)}): ${text.replace(/your /g, "their ")}` });
     }
+  }
+
+  // Every second between fights: Earth heals its owner, by the play clock (a fight's own page does it during a fight).
+  earthTick() {
+    const now = this.clockNow, seconds = Math.floor((now - (this.earthAt ?? now)) / 1000);
+    if (this.earthAt == null || seconds < 0 || this.earthOf !== this.code) { this.earthAt = now; this.earthOf = this.code; return; }
+    if (!seconds) return;
+    this.earthAt += seconds * 1000;
+    let healed = 0;
+    for (const c of Object.values(this.characters)) healed += earthHeal(c, seconds);
+    if (healed) { this.save(); this.broadcast(); this.onChange(); }
   }
 
   // Superior Reverence: 3 Reverence buy a Milestone of their own (the usual three Abilities or XP).

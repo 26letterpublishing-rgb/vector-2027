@@ -11,6 +11,7 @@ const ICONS = {
     <path d="M32 22l9 6v10l-9 6-9-6V28z"/><path d="M23 28l9 5 9-5M32 33v11" opacity=".7"/>`),
   // The pool balls (the Existential 6 Ball, The One, Magic 8 Ball).
   "existential-6-ball": svg(`<circle cx="32" cy="32" r="24" fill="currentColor" fill-opacity=".2"/><circle cx="32" cy="32" r="12"/><path d="M35 26c-4-2-7 2-7 7M28 34a4 4 0 1 0 8 0 4 4 0 0 0-8 0M28 41h8"/>`),
+  earth: svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity=".12"/><path d="M12 22c7-8 15-4 17 1s-5 7-4 12-6 8-7 13c-6-6-9-17-6-26z" fill="currentColor" fill-opacity=".5"/><path d="M37 10c-3 6 4 7 6 11s-5 6-3 12 5 5 5 11c7-3 12-10 11-18-3-9-10-15-19-16z" fill="currentColor" fill-opacity=".5"/>`),
   "the-bowling-ball": svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity=".2"/><circle cx="27" cy="21" r="3.6" fill="currentColor"/><circle cx="39" cy="21" r="3.6" fill="currentColor"/><circle cx="33" cy="33" r="4.4" fill="currentColor"/>`),
   "the-marble": svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity=".12"/><path d="M27 11c-14 12 12 26-4 41 22-9 0-26 16-37-4-3-8-4-12-4z" fill="currentColor" fill-opacity=".45"/><path d="M45 22c4 5 5 12 3 18"/>`),
   "base-ball": svg(`<circle cx="32" cy="32" r="25" fill="currentColor" fill-opacity=".15"/><path d="M16 13c8 11 8 27 0 38M48 13c-8 11-8 27 0 38"/><path d="M17 23l7-3M18 32h8M17 41l7 3M47 23l-7-3M46 32h-8M47 41l-7 3" stroke-width="2"/>`),

@@ -8320,3 +8320,11 @@ Jason: "next extremely rare ball: The Bowling Ball. Requires: Momentum Attack, S
 - Look (Jason): "Id rather it be an all black, very shiney/glossy ball", with three finger holes (the preview's red one was turned down). "The bowling ball light reflection should have a curve to it": the window reflection bows with the ball.
 - \*Shown in Strength's color. \*Not a pool ball: no 10 Milestone wait.
 - Files: engine/bowlingball.js, `BOWLING_LOOK` in ui/ballfx.js, tests/bowlingball.test.js.
+
+## Earth (2026-12-25)
+Jason: "Next extremely rare ball: Earth. Requires HTH 10+, Resist Death 3+, Resilience 3+, Navigate 3+, Vector Score 60+. Effect: You heal 1 Stability and 1 Core every second." Then: "For earth, use your defaults. one ball only, and it looks good" (from "03 Other Resources/Earth Preview.html").
+- It stops while they're down (0 Core): someone has to get them back up, and the death save still comes.
+- It works between fights too. \*That follows the play clock, so passed time counts and nothing heals while the session is paused. It is the only thing that heals by itself.
+- \*In a fight it follows the fight's clock, so it waits while anyone rolls. \*Stability and Core only: never armor or an NPC's Extra Stability. \*No line in the fight history for each second.
+- \*Shown in Health's color. \*Not a pool ball: no 10 Milestone wait.
+- Files: engine/earth.js, `earthTick` in net/lobby.js, ui/earthball.js, tests/earth.test.js.

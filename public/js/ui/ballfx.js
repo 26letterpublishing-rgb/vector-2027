@@ -2,6 +2,7 @@
 // comes off them: glow, smoke, sparks, flames. RARE: Ability -> which skin, what flies off it, how it breathes.
 // Big flashes stay at 3 a second or fewer. calm (reduced motion): the skins stand still and nothing flies.
 import * as THREE from "../vendor/three.module.min.js";
+import { EARTH_LOOK } from "./earthball.js";
 
 const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 const hue = (h, l = 0.6) => { const f = (n) => { const k = (n + h * 12) % 12; return l - Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; };
@@ -60,6 +61,8 @@ export const RARE = {
       p(HALO, Math.cos(a) * d, Math.sin(a) * d, -1.05, 2.35, C, 0.5 + 0.2 * Math.sin(t * 1.3)); p(HALO, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, -1.06, 2.5, [0.75, 0.95, 1], 0.28);
       if (k > 0.955) p(RING, 0, 0, 1.02, 1 + (k - 0.955) * 40, C, 1 - (k - 0.955) / 0.045);
       twinkle(p, t, [0.85, 1, 0.97], 3, 0.6, 0.8); } },
+  // Earth: the planet, turning under moving clouds (EARTH_LOOK in ui/earthball.js).
+  earth: { skin: 44, earth: true, off: (p) => { p(HALO, 0, 0, -1.05, 2.55, [0.3, 0.62, 1], 0.7); } },
   // The Bowling Ball: all black, polished like a mirror, rolling (BOWLING_LOOK).
   "the-bowling-ball": { skin: 43, bowling: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, [0.75, 0.82, 1], 0.4); twinkle(p, t, WHITE, 1, 0.75, 0.5); } },
   // The Marble: clear glass that rolls slowly, with a twist of color inside (MARBLE_LOOK).
@@ -230,6 +233,13 @@ export function ballMaterial(kind, own, map) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uT: time, uLook: { value: rare.skin }, uOwn: { value: new THREE.Vector3(...hex(own)) } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; varying vec2 vU;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = normalize(position); vU = uv;");
+    if (rare.earth) {
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; varying vec3 vP;\n${EARTH_LOOK}`)
+        .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+          vec3 ep=normalize(vP); float ea=uT*-.35; ep=vec3(ep.x*cos(ea)+ep.z*sin(ea),ep.y,ep.z*cos(ea)-ep.x*sin(ea));
+          gl_FragColor=vec4(pow(clamp(earthLook(map,ep,normalize(vNormal),uT),0.,1.),vec3(2.2)),1.);`);
+      return;
+    }
     if (rare.bowling) {
       s.vertexShader = s.vertexShader.replace("varying vec2 vU;", "varying vec2 vU; varying vec3 vUp;").replace("#include <project_vertex>", "#include <project_vertex>\nvUp = transpose(mat3(modelViewMatrix)) * vec3(0.,1.,0.);");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; varying vec3 vP; varying vec3 vUp;\n${BOWLING_LOOK}`)
@@ -265,7 +275,7 @@ export function ballMaterial(kind, own, map) {
         float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
-  m.customProgramCacheKey = () => (rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
+  m.customProgramCacheKey = () => (rare.earth ? "ball-earth" : rare.bowling ? "ball-bowling" : rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
   return m;
 }
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);
