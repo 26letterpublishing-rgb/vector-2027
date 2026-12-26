@@ -194,15 +194,17 @@ vec4 marbleLook(vec3 p, vec3 e, float t){
     c+=(k<.5?vec3(.27,.89,.55):k<1.5?vec3(.98,.99,1.):vec3(.14,.52,.91))*o; left-=o; if(left<.05) break; }
   return vec4(c,1.-left);
 }`;
-// The Bowling Ball. n: which way this spot faces the viewer (the reflections stay still); p: the spot on the ball (the holes roll).
+// The Bowling Ball. n: which way this spot faces the viewer (the reflections stay still); p: the spot on the ball (the holes
+// roll); up: the viewer's up, turning with p (a hole's lower wall catches the light).
 const BOWLING_LOOK = /* glsl */`
-vec3 bowlingLook(vec3 n, vec3 p, float t){
-  float a=t*1.5, co=cos(a), si=sin(a); vec3 k=normalize(vec3(.95,.18,.2)); p=p*co+cross(k,p)*si+k*dot(k,p)*(1.-co);
+vec3 rollB(vec3 v, float a){ float c=cos(a), s=sin(a); vec3 k=normalize(vec3(.95,.18,.2)); return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c); }
+vec3 bowlingLook(vec3 n, vec3 p, vec3 up){
   vec3 q=normalize(vec3(-.17,.3,1.)), q2=normalize(vec3(.17,.3,1.)), q3=normalize(vec3(0.,-.14,1.)); float h=distance(p,q)/.115, h2=distance(p,q2)/.115, h3=distance(p,q3)/.14;
   if(h2<h){ h=h2; q=q2; } if(h3<h){ h=h3; q=q3; }
-  vec3 o=(p-q)*co-cross(k,p-q)*si+k*dot(k,p-q)*(1.-co); float low=clamp(-o.y/.12,-1.,1.); // where in the hole, seen from outside: its lower wall catches the light
-  vec2 w=(n.xy-vec2(-.36,.46))*mat2(.88,.47,-.47,.88);
-  float box=smoothstep(.27,.22,abs(w.x))*smoothstep(.17,.125,abs(w.y))*(.75+w.y*1.6)*smoothstep(.0,.025,abs(w.x)-.0);
+  float low=clamp(-dot(p-q,up)/.12,-1.,1.);
+  // A tall window beside the ball: its sides follow the ball's outline, its top and bottom bow with it.
+  float r=length(n.xy), th=atan(n.y,-n.x), u=(r-.7)/.15, v=(th-.72)/.46;
+  float e=.06, box=smoothstep(1.,1.-e*2.,abs(u))*smoothstep(1.,1.-e,abs(v))*smoothstep(.03,.075,abs(v))*smoothstep(.05,.13,abs(u))*(.62+.38*v);
   float strip=smoothstep(.05,.0,abs(length(n.xy-vec2(-.12,.16))-.9))*smoothstep(.1,.7,n.x-n.y*.6);
   float floorGlow=smoothstep(-.35,-.85,n.y)*.13, rim=pow(1.-abs(n.z),3.)*.5;
   vec3 c=vec3(.035,.036,.045)+vec3(.10,.105,.12)*pow(max(0.,dot(n,normalize(vec3(-.45,.6,.66)))),3.)+vec3(1.)*box*.95+vec3(.7,.8,1.)*(strip*.55+floorGlow+rim);
@@ -229,8 +231,9 @@ export function ballMaterial(kind, own, map) {
     Object.assign(s.uniforms, { uT: time, uLook: { value: rare.skin }, uOwn: { value: new THREE.Vector3(...hex(own)) } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; varying vec2 vU;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = normalize(position); vU = uv;");
     if (rare.bowling) {
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; varying vec3 vP;\n${BOWLING_LOOK}`)
-        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor=vec4(pow(clamp(bowlingLook(normalize(vNormal),normalize(vP),uT),0.,1.),vec3(2.2)),1.);");
+      s.vertexShader = s.vertexShader.replace("varying vec2 vU;", "varying vec2 vU; varying vec3 vUp;").replace("#include <project_vertex>", "#include <project_vertex>\nvUp = transpose(mat3(modelViewMatrix)) * vec3(0.,1.,0.);");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; varying vec3 vP; varying vec3 vUp;\n${BOWLING_LOOK}`)
+        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor=vec4(pow(clamp(bowlingLook(normalize(vNormal),rollB(normalize(vP),uT*-1.5),rollB(normalize(vUp),uT*-1.5)),0.,1.),vec3(2.2)),1.);");
       return;
     }
     if (rare.marble) {

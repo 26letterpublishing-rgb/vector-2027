@@ -8317,6 +8317,6 @@ Jason: "next extremely rare ball: The Bowling Ball. Requires: Momentum Attack, S
 - The hexes that count still stop at the Move Speed.
 - The Rocket Hammer's own 2 hexes get +0.75 too (Jason): x1.5 becomes x2.5.
 - \*The drift is the slide after a Sprint. The Recovery takes the same time, so the slide is twice as fast. Walls, closed doors, Mechs, and the edge still stop it.
-- Look (Jason): "Id rather it be an all black, very shiney/glossy ball", with three finger holes (the preview's red one was turned down).
+- Look (Jason): "Id rather it be an all black, very shiney/glossy ball", with three finger holes (the preview's red one was turned down). "The bowling ball light reflection should have a curve to it": the window reflection bows with the ball.
 - \*Shown in Strength's color. \*Not a pool ball: no 10 Milestone wait.
 - Files: engine/bowlingball.js, `BOWLING_LOOK` in ui/ballfx.js, tests/bowlingball.test.js.
