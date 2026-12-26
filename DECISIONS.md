@@ -8379,3 +8379,5 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
   "They call back again in 15 seconds. If declined again they get nothing." Once per character, and never again.
 - Not during a fight*. A call cut off by dice, a check, or a reload rings again and isn't a decline*. The word "hello?" is 5.5 s into the
   recording, so the call skips the first 4 s*. The GM's Inbox says nothing*.
+- "The secret balls should have question marks for their descriptions": the card, its details, and the Abilities tab say "???"; the label too*.
+  The names still show, and the Telepathy Skill on the sheet still says what it does*.

@@ -536,12 +536,12 @@ SKILL_ABILITIES[FULL_MOON] = {
 };
 // The secret ones are never in the lottery (needs: never): a Milestone adds one itself (engine/milestoneoffers.js).
 SKILL_ABILITIES[TELEPATHY] = {
-  title: "Telepathy", attr: "WIL", requires: {}, tagText: "Skill", needs: () => false, ballsFor: () => 0,
-  text: "You learn a new Skill: Telepathy. You can speak without words to anyone you can see.",
+  title: "Telepathy", attr: "WIL", requires: {}, tagText: "???", needs: () => false, ballsFor: () => 0,
+  text: "???", // Jason, 2026-12-26: question marks for both descriptions
 };
 SKILL_ABILITIES[LOGO_BALL] = {
-  title: "26letterpublishing", attr: null, requires: {}, tagText: "One time only", needs: () => false, ballsFor: () => 0,
-  text: "Tap the logo on your Abilities tab. It works once.",
+  title: "26letterpublishing", attr: null, requires: {}, tagText: "???", needs: () => false, ballsFor: () => 0,
+  text: "???",
 };
 SKILL_ABILITIES[EARTH] = {
   title: "Earth", attr: "HTH", requires: {}, tagText: "Healing",
@@ -946,8 +946,8 @@ const CARD_RULES = {
   "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
   ...Object.fromEntries(Object.entries(PLANETS).map(([id, p]) => [id, p.rules])),
   [GOLDEN_TOKEN]: ["Use it once, on your Abilities tab", "At your next Milestone, you choose only from Abilities that have never been in your pool"],
-  [TELEPATHY]: ["You learn the Telepathy Skill at level 1", "Speak without words to anyone you can see"],
-  [LOGO_BALL]: ["Tap the logo on your Abilities tab", "Works once"],
+  [TELEPATHY]: ["???"],
+  [LOGO_BALL]: ["???"],
   [FULL_MOON]: ["Your Amp follows the moon: ×1 at the new moon, up to ×2 at the full moon", "A full moon every 2 in-game days"],
   [EARTH]: ["You heal 1 Stability and 1 Core every second"],
   [BOWLING_BALL]: ["Momentum Attack adds +0.75 for each hex", "You drift twice as far after a Sprint"],

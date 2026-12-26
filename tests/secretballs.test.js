@@ -6,6 +6,7 @@ import { abilityInfo, everyAbilityId, lottery, ownsAbility } from "../public/js/
 import { addAward, rollOffer } from "../public/js/engine/milestoneoffers.js";
 import { nextPool, poolOf, tokenPool } from "../public/js/engine/tokenpool.js";
 import { ALL_SKILLS, EVERY_SKILL, SECRET_SKILLS } from "../public/js/engine/config.js";
+import { abilityDetails } from "../public/js/engine/abilitydetails.js";
 import { gainAbility } from "../public/js/engine/clawprize.js";
 import { costOf } from "../public/js/engine/advancement.js";
 import { characterFile, readCharacterFile } from "../public/js/engine/charfile.js";
@@ -46,6 +47,14 @@ test("mentioned nowhere: no list of Abilities, chances, Golden Token, or Skills 
   const secret = Object.values(SECRET_SKILLS);
   assert.ok(!pickableSkills(EVERY_SKILL, secret, [hero()]).includes("Telepathy"));
   assert.ok(pickableSkills(EVERY_SKILL, secret, [{ skills: { Telepathy: 1 } }]).includes("Telepathy"));
+});
+
+test("their descriptions are question marks, on the card and in its details", () => {
+  for (const id of [TELEPATHY, LOGO_BALL]) {
+    const d = abilityDetails(id, hero());
+    assert.deepEqual([d.text, d.use, d.example, d.info.tag, ...d.rules], ["???", "???", "???", "???", "???"]);
+    assert.deepEqual([d.you || "", d.words], ["", []]);
+  }
 });
 
 test("Telepathy: a WIL Skill at level 1 that XP can raise, and it stays in the character file", () => {
