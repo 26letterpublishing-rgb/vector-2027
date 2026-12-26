@@ -60,6 +60,8 @@ export const RARE = {
       p(HALO, Math.cos(a) * d, Math.sin(a) * d, -1.05, 2.35, C, 0.5 + 0.2 * Math.sin(t * 1.3)); p(HALO, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, -1.06, 2.5, [0.75, 0.95, 1], 0.28);
       if (k > 0.955) p(RING, 0, 0, 1.02, 1 + (k - 0.955) * 40, C, 1 - (k - 0.955) / 0.045);
       twinkle(p, t, [0.85, 1, 0.97], 3, 0.6, 0.8); } },
+  // The Marble: clear glass that rolls slowly, with a twist of color inside (MARBLE_LOOK).
+  "the-marble": { skin: 42, marble: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, [0.45, 0.85, 1], 0.25); twinkle(p, t, WHITE, 1, 0.9, 0.6); } },
   // Base Ball: it spins like a pitch.
   "base-ball": { skin: 41, plain: true, spin: true, off: (p, t) => { p(HALO, 0, 0, -1.05, 2.4, WHITE, 0.45); for (let i = 0; i < 5; i += 1) { const k = fr(t * 1.6 + i / 5); p(DOT, 1.1 + k * 1.1, (rnd(i) - 0.5) * 1.3, -0.4, 0.3 * (1 - k), WHITE, 0.6 * (1 - k)); } } },
   // The Eye Ball: it always looks out of the machine, glances around and blinks (EYE_LOOK).
@@ -177,6 +179,19 @@ vec4 eyeLook(vec3 n, vec3 p, float t){
   float bl=fract(t*.23), lid=1.1*max(0.,1.-abs(bl-.5)/.03); if(lid>0.&&abs(n.y)>1.-lid) c=vec3(.1,.085,.12);
   return vec4(c,.22);
 }`;
+// The Marble. p: the spot on the ball; e: the way to the viewer, both turning with the ball. The ray bends as it enters
+// the glass, then goes through the three ribbons. x, y, z = color, w = how solid it is there.
+const MARBLE_LOOK = /* glsl */`
+vec3 rollM(vec3 v,float a){ float c=cos(a), s=sin(a); vec3 k=normalize(vec3(.9,.25,.35)); return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c); }
+vec4 marbleLook(vec3 p, vec3 e, float t){
+  p=rollM(p,t*.7); e=rollM(e,t*.7); vec3 d=refract(-e,p,1./1.5), c=vec3(0.); float L=-2.*dot(p,d), left=1.;
+  for(int i=1;i<30;i++){ vec3 q=p+d*L*float(i)/30.; float r2=q.x*q.x+q.z*q.z, room=.46*(1.-q.y*q.y*1.25);
+    if(room<=0.||r2>room*room) continue;
+    float a=(atan(q.z,q.x)+q.y*2.6)/6.2831853*3.+6., k=floor(a+.5), off=abs(a-k)*sqrt(r2)*2.1; if(off>.085) continue;
+    float o=min(1.,(1.-off/.085)*1.1)*.75*min(1.,(1.-sqrt(r2)/room)*7.)*left; k=mod(k,3.);
+    c+=(k<.5?vec3(.27,.89,.55):k<1.5?vec3(.98,.99,1.):vec3(.14,.52,.91))*o; left-=o; if(left<.05) break; }
+  return vec4(c,1.-left);
+}`;
 const time = { value: 0 };
 // The ball's material: the plain skin, or a living one for a rare ball (its icon stays on both sides).
 export function ballMaterial(kind, own, map) {
@@ -191,10 +206,24 @@ export function ballMaterial(kind, own, map) {
     m.customProgramCacheKey = () => "ball-spin";
   }
   if (!rare || rare.plain) return m;
+  if (rare.marble) Object.assign(m, { map: null, transparent: true, roughness: 0.04 });
   if (rare.clear) Object.assign(m, { transparent: true, depthWrite: false, roughness: 0.02 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uT: time, uLook: { value: rare.skin }, uOwn: { value: new THREE.Vector3(...hex(own)) } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; varying vec2 vU;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = normalize(position); vU = uv;");
+    if (rare.marble) {
+      s.vertexShader = s.vertexShader.replace("varying vec2 vU;", "varying vec2 vU; varying vec3 vE;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvE = transpose(mat3(modelViewMatrix)) * (isOrthographic ? vec3(0.,0.,1.) : -mvPosition.xyz);");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; varying vec3 vP; varying vec3 vE;\n${MARBLE_LOOK}`)
+        .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+          vec3 vn=normalize(vNormal); vec4 mk=marbleLook(normalize(vP),normalize(vE),uT);
+          float rim=pow(1.-abs(vn.z),2.6), low=smoothstep(.5,1.,-vn.y*.75+vn.x*.3+vn.z*.35)*.3;
+          float win=smoothstep(.3,.04,length(vec2(vn.x+.4,vn.y-.48))), sm=smoothstep(.2,.03,length(vec2((vn.x-.42)*.8,(vn.y+.5)*1.4)))*.35;
+          float g=clamp(rim*.85+low,0.,1.), sh=clamp(win+sm,0.,1.), under=max(mk.w,.2);
+          vec3 col=mix(vec3(.03,.09,.12)*(1.-mk.w)+mk.xyz*(.75+.25*vn.y),vec3(.55,.85,.95),g*.8);
+          gl_FragColor=vec4(pow(mix(col,vec3(1.),sh),vec3(2.2)),clamp(under+g*.7+sh,0.,1.));`);
+      return;
+    }
     if (rare.clear) {
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uT; varying vec3 vP;")
         // Clear in the middle, bright at the edge, with a curved window shine and a glint that slides across.
@@ -211,7 +240,7 @@ export function ballMaterial(kind, own, map) {
         float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
-  m.customProgramCacheKey = () => (rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
+  m.customProgramCacheKey = () => (rare.marble ? "ball-marble" : rare.clear ? "ball-glass" : rare.eye ? "ball-eye" : "ball-rare");
   return m;
 }
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);

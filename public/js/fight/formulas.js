@@ -9,6 +9,7 @@ import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { attributeRating, skillLevel, carrySpeedMod, hpThreshold, exertionMax, moveSpeed, commandWindowSeconds, decisionFillSeconds, corePenalty, coreMarksLost, tankyThreshold, phaseShareOff } from "../engine/rules.js";
 import { platingThreshold, reflexFactor, legsFactor, lungsExertion, painEditor } from "../engine/cybernetics.js";
 import { wornMoveMod } from "../engine/gearmove.js";
+import { marbleSpeed } from "../engine/marble.js";
 import { hasHurtMeMore } from "../engine/ninja.js";
 import { skillFamily } from "../engine/creation.js";
 
@@ -87,12 +88,12 @@ export function commandWindowFx(c, gmBonus = 0) {
 
 // Move Speed: (⌈DEX/2⌉ + Athletics + carried guns + footwear), ÷2 with the Lawnmower Minigun, × Hydraulic Legs, ≥1.
 export function moveFx(c) {
-  const carry = carrySpeedMod(c), foot = wornMoveMod(c);
+  const carry = carrySpeedMod(c), foot = wornMoveMod(c), marble = marbleSpeed(c);
   const carried = new Set(Object.values(c?.worn || {}));
   const halve = (c?.items || []).some((i) => i.uid && carried.has(i.uid) && WEAPONS[i.weapon]?.moveFactor);
   const legs = legsFactor(c);
   const sign = (n) => (n > 0 ? `+${n}` : `−${-n}`);
-  let s = `⌈${v("DEX", "DEX", attributeRating(c, "DEX"))}/2⌉+${v("Athletics", "Ath", skillLevel(c, "Athletics"))}${carry ? m(sign(carry), "Hv", "Heavy gun carried") : ""}${foot ? m(sign(foot), "Ft", "Footwear") : ""}`;
+  let s = `⌈${v("DEX", "DEX", attributeRating(c, "DEX"))}/2⌉+${v("Athletics", "Ath", skillLevel(c, "Athletics"))}${carry ? m(sign(carry), "Hv", "Heavy gun carried") : ""}${foot ? m(sign(foot), "Ft", "Footwear") : ""}${marble ? m(sign(marble), "Mb", "The Marble") : ""}`;
   if (halve) s = `⌊(${s})${m("/2", "LM", "Lawnmower Minigun")}⌋`;
   if (legs !== 1) s = `(${s})${m(`×${legs}`, "HL", "Hydraulic Legs")}`;
   const speed = moveSpeed(c);

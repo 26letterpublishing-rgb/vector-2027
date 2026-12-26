@@ -8304,3 +8304,10 @@ Jason: "Another extremely rare ball. Base Ball. Unlocked at STR 13, and Vector S
 - Damage x2 for the thrown Spear, every grenade, and thrown objects. It is its own multiplier, so an Amp raises it (Amp x2 makes it x4). Thrown objects never use Amps: a plain x2.
 - \*A grenade counts as yours even if you drop it. \*Rockets and Drones are not throws. \*The number a throw has to reach still goes up by 1 per 2 hexes. \*Not a pool ball: no 10 Milestone wait.
 - Files: engine/baseball.js, `spin` in ui/ballfx.js, `baseball` in ui/ballskins.js, tests/baseball.test.js.
+
+## The Marble (2026-12-25)
+Jason: "Simple but effective extremely rare ball. The Marble. Requires Vector Score of 80+. Athletics of 5+. one ball only. Effect: +5 Move Speed". Approved from "03 Other Resources/The Marble Preview.html" ("1 yes 2 yes"). 1 ball.
+- Hydraulic Legs double the +5 too (Jason). The Lawnmower Minigun halves it along with the rest.
+- It raises the most hexes Momentum Attack can count. A Mech keeps its own speed.
+- \*Shown in Dexterity's color. \*Not a pool ball: no 10 Milestone wait.
+- Files: engine/marble.js, `moveSpeed` in engine/rules.js, `MARBLE_LOOK` in ui/ballfx.js, tests/marble.test.js.

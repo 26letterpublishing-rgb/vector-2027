@@ -5,6 +5,7 @@ import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS, MINI_RULES
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
 import { platingThreshold, reflexFactor, legsFactor, lungsExertion, painEditor } from "./cybernetics.js";
 import { wornMoveMod } from "./gearmove.js";
+import { marbleSpeed } from "./marble.js";
 import { hasHurtMeMore } from "./ninja.js";
 
 // ---------- Characters ----------------------------------------------------
@@ -130,7 +131,7 @@ export function commandWindowSeconds(character) {
 
 export function moveSpeed(character) {
   // Footwear (gearmove.js): Combat Boots −2, Running Shoes +1... Never below 1, for any reason (Jason, 2026-12-08).
-  const base = Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics") + carrySpeedMod(character) + wornMoveMod(character);
+  const base = Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics") + carrySpeedMod(character) + wornMoveMod(character) + marbleSpeed(character);
   // Lawnmower Minigun: Move Speed halved while carried.
   const carried = new Set(Object.values(character?.worn || {}));
   const halve = (character?.items || []).some((i) => i.uid && carried.has(i.uid) && WEAPONS[i.weapon]?.moveFactor);

@@ -9,6 +9,7 @@
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES, MINI_RULES, NULL_ATTR, attributeKeys } from "./config.js";
 import { BALL_2, BALL_3, BALL_4, BALL_5, BALL_7, BALL_9, BALL_10, BALL_11, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16, CUE, POOL, isPoolBall, partyMastery, poolBallsOut } from "./poolballs.js";
+import { MARBLE, MARBLE_RULES } from "./marble.js";
 import { BASE, BASE_BALL } from "./baseball.js";
 import { EYE, EYE_BALL } from "./eyeball.js";
 import { SIX, SIX_BALL } from "./sixball.js";
@@ -516,6 +517,11 @@ SKILL_ABILITIES[THE_ONE] = {
   needs: (c) => explodingAttributes(c) >= ONE_NEEDS.explode && vectorScoreOf(c) > ONE_NEEDS.score, ballsFor: () => 1,
   text: "Your exploding dice also explode when they roll a 1.",
 };
+SKILL_ABILITIES[MARBLE] = {
+  title: "The Marble", attr: "DEX", requires: {}, tagText: "Movement",
+  needs: (c) => skillLevel(c, "Athletics") >= MARBLE_RULES.athletics && vectorScoreOf(c) >= MARBLE_RULES.score, ballsFor: () => 1,
+  text: "+5 Move Speed.",
+};
 SKILL_ABILITIES[BASE_BALL] = {
   title: "Base Ball", attr: "STR", requires: {}, tagText: "Throwing",
   needs: (c) => attributeRating(c, "STR") >= BASE.str && vectorScoreOf(c) >= BASE.score, ballsFor: () => 1,
@@ -892,6 +898,7 @@ const CARD_RULES = {
   "steady-aim": ["Each Aim takes 0.25 seconds less (never below 0.25)"],
   "clear-eyes": ["Flashbangs no longer interrupt your actions"],
   "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
+  [MARBLE]: ["+5 Move Speed"],
   [BASE_BALL]: ["You throw twice as far", "Grenades, Spears, and objects you throw deal twice the damage"],
   [EYE_BALL]: ["With a Tripod set up and all 4 Aims, tap the eye to open it", "Amp ×4 on that shot", "+6 s Preparation and +6 s Recovery"],
   "deep-breath": ["Spend 1 Exertion when you shoot to add one Aim that takes no time"],
@@ -941,7 +948,7 @@ const SECTION_OF = {
   Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade", THE_ONE, BALL_5, BALL_12, BALL_13, BALL_14, BALL_15, BALL_16],
   Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5", BASE_BALL, EYE_BALL, SIX_BALL, BALL_2, BALL_3, BALL_4, BALL_9, BALL_11],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
-  Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
+  Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule", MARBLE],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],
   Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded", "revered-advancement", BALL_10],
 };
