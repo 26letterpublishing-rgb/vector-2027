@@ -8436,5 +8436,5 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 
 ## The Network's logo: the eye (Jason, 2026-12-26)
 - Jason picked logo 1 of 6 (the pixel eye from the lore videos, redrawn), animated: "the iris/pupil should go back and forth from their current look to circular". "Maybe we could put the eye icon somewhere small in a corner, both on the phones and in the app itself for Network tasks", then "perfect" to the preview, where top right (in place of the blinking dot) was my pick.
-- `ui/networkeye.js`, used by ui/netsection.js and both cards in ui/netachievement.js. *It changes shape once every 9 seconds, holds still with reduced motion, and is magenta on OBJECTIVE FAILED. The green pins stay.
+- `ui/networkeye.js`, used by ui/netsection.js and both cards in ui/netachievement.js. It holds still ("see if animating it is perceptable. if not don't animate it": at 30 pixels wide it isn't). *Magenta on OBJECTIVE FAILED. The green pins stay.
 (* = mine, not confirmed by Jason.)

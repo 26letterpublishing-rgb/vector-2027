@@ -228,7 +228,7 @@ export function showNetAchievement({ task = "", karma = 0, host = document.body,
   const words = String(task).split(/\s+/).filter(Boolean);
   const head = "NEW ACHIEVEMENT";
   el.innerHTML = `<div class="nwa-frame" aria-hidden="true"><i class="nwa-c tl"></i><i class="nwa-c tr"></i><i class="nwa-c bl"></i><i class="nwa-c br"></i></div>
-    <div class="nwa-bar">${PIN}<span>The Network</span><span class="nwa-live">${networkEye({ still: soft })}</span></div>
+    <div class="nwa-bar">${PIN}<span>The Network</span><span class="nwa-live">${networkEye()}</span></div>
     <div class="nwa-body">
       <div class="nwa-head">${[...head].map((ch, i) => `<span style="animation-delay:${i * 40}ms">${ch === " " ? "&nbsp;" : esc(ch)}</span>`).join("")}</div>
       <div class="nwa-sub">Task complete</div>
@@ -313,7 +313,7 @@ export function showNetFailed({ task = "", karma = 0, reason = "Task not verifie
   const words = String(task).split(/\s+/).filter(Boolean);
   const head = "OBJECTIVE FAILED";
   el.innerHTML = `<div class="nwa-frame" aria-hidden="true"><i class="nwa-c tl"></i><i class="nwa-c tr"></i><i class="nwa-c bl"></i><i class="nwa-c br"></i></div>
-    <div class="nwa-bar">${PIN}<span>The Network</span><span class="nwa-live">${networkEye({ failed: true, still: soft })}</span></div>
+    <div class="nwa-bar">${PIN}<span>The Network</span><span class="nwa-live">${networkEye({ failed: true })}</span></div>
     <div class="nwa-body">
       <div class="nwa-head">${[...head].map((ch, i) => `<span style="animation-delay:${i * 40}ms">${ch === " " ? "&nbsp;" : esc(ch)}</span>`).join("")}</div>
       <div class="nwa-sub">${esc(reason)}</div>

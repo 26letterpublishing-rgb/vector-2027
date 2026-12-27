@@ -372,9 +372,8 @@ test("the player's full-screen card: approve sends NEW ACHIEVEMENT, deny and a c
   assert.deepEqual(h.sent.at(-1).net, { result: "fail", task: outs[0].task.text, karma: outs[0].task.karma, reason: "Time ran out" });
 });
 
-test("The Network's eye is in the corner of its section, and holds still with reduced motion (Jason, 2026-12-26)", async () => {
+test("The Network's small eye holds still, and is magenta on OBJECTIVE FAILED (Jason, 2026-12-26)", async () => {
   const { networkEye } = await import("../public/js/ui/networkeye.js");
-  assert.match(networkEye(), /<animate /);
-  assert.doesNotMatch(networkEye({ still: true }), /<animate/);
-  assert.notEqual(networkEye({ failed: true, still: true }), networkEye({ still: true }));
+  assert.doesNotMatch(networkEye(), /<animate/);
+  assert.notEqual(networkEye({ failed: true }), networkEye());
 });
