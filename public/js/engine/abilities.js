@@ -608,7 +608,7 @@ poolBall(BALL_3, "Triple Threat", "3-Round Bursts", 129, () => true, "Your 3-Rou
 poolBall(BALL_4, "The Fourth Wall", "Every fight", 139, (c) => rated(c, "CHA", 16), "Showstopper always gives your attacks its full ×1.5, even if you don't have it. You choose what every NPC does on their first turn of each fight.");
 poolBall(BALL_5, "High Five", "Attribute rolls", 104, (c) => attributeKeys(c).filter((k) => rated(c, k, 6)).length >= 8, "Whenever you roll an Attribute, add 1d12 to the dice. Damage rolls don't count.");
 poolBall(BALL_7, "Seventh Heaven", "One time", 106, (c) => Boolean(c.poolSeen?.sessions) && !c.sevenSpent, "The next time your whole party goes down, the fight starts over. Then this ball is destroyed.");
-poolBall(BALL_9, "Nine Pins", "When you defeat an enemy", 190, (c) => nulRating(c) >= 10, "When you defeat an enemy, their body flies into another random enemy for 100 damage per point of their Rating. It can chain.");
+poolBall(BALL_9, "Nine Pins", "When you defeat an enemy", 190, (c) => nulRating(c) >= 10, "When you defeat an enemy, their body flies into another random enemy.");
 poolBall(BALL_10, "Perfect Ten", "Milestones", 109, (c) => (c.abilities || []).some((a) => isPoolBall(a.id || a.name)), "You no longer wait 10 Milestones between pool balls.");
 poolBall(BALL_11, "This One Goes to 11", "Whole party", 110, () => true, "Everyone in your party gets Amp ×1.1 on every attack.");
 poolBall(BALL_12, "The Twelfth Hour", "Every 12 hours", 111, (c) => Boolean(c.poolSeen?.days), "Every 12 in-game hours, a random player's random die grows one size, for free.");
@@ -889,14 +889,14 @@ const CARD_RULES = {
   "revered-advancement": ["Spend 8 Reverence to gain 1 Milestone"],
   "lock-on": ["Lock an offered Ability (🔒) to keep it for your next Milestone", "It stays until you take it or unlock it"],
   [THE_ONE]: ["Your exploding dice also explode when they roll a 1"],
-  [SIX_BALL]: ["After you hit a character, even for no damage, their next HP icon becomes a 6 Ball", "It's Square armor with a Threshold of 6", "A Drone Shepherd's Drone hits count too"],
+  [SIX_BALL]: ["After you hit a character, even for no damage, their next HP icon becomes a 6 Ball", "It's Square armor with a Threshold of 6"],
   [CUE]: ["The Network can't detect you", "All of your Network settings stay at 0"],
-  [BALL_2]: ["Your attacks deal their damage twice", "Each one is a full hit of its own", "A Drone Shepherd's Drone hits count too"],
+  [BALL_2]: ["Your attacks deal their damage twice"],
   [BALL_3]: ["Your 3-Round Bursts keep your full damage multipliers"],
   [BALL_4]: ["Showstopper always gives your attacks ×1.5, even if you don't have it", "You choose every NPC's first action in each fight"],
   [BALL_5]: ["Add 1d12 whenever you roll an Attribute", "Checks, To-Hit, and Dodge, but not damage"],
   [BALL_7]: ["The next time your whole party goes down, the fight starts over", "Then this ball is destroyed"],
-  [BALL_9]: ["When you defeat an enemy, their body flies into another random enemy", "100 damage per point of their Rating", "It can chain"],
+  [BALL_9]: ["When you defeat an enemy, their body flies into another random enemy"],
   [BALL_10]: ["You no longer wait 10 Milestones between pool balls"],
   [BALL_11]: ["Everyone in your party gets Amp ×1.1 on every attack"],
   [BALL_12]: ["Every 12 in-game hours, a random player's random die grows one size", "It costs no XP"],
@@ -960,7 +960,7 @@ const CARD_RULES = {
   [MARBLE]: ["+5 Move Speed"],
   [SOLAR_ECLIPSE]: ["Each time you would hallucinate, there is a 50% chance it goes to another random PC instead"],
   [SOCCER_BALL]: ["Throwing back a grenade takes 80% less time"],
-  [BASE_BALL]: ["You throw twice as far", "Grenades, Spears, and objects you throw deal twice the damage"],
+  [BASE_BALL]: ["You throw twice as far", "Everything you throw deals twice the damage"],
   [EYE_BALL]: ["With a Tripod set up and all 4 Aims, tap the eye to open it", "Amp ×4 on that shot", "+6 s Preparation and +6 s Recovery"],
   "deep-breath": ["Spend 1 Exertion when you shoot to add one Aim that takes no time"],
   "guard-up": ["Guard for 5 seconds: add (Dodge × 2) + 3 to every defense roll", "After 1 second, the bonus drops by 1 every half second", "You can't do anything else while guarding"],
