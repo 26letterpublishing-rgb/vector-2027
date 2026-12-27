@@ -8433,3 +8433,8 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - "I think the GM needs to know the details of all claimed network tasks, and who claimed them. They should get an inbox notification with minimal info "Player A has accepted "wear a hat"" and the network tab should give the FULL details of the task."
 - Claim puts one line in the GM's Inbox (kind "network", so Read Receipts never shows it). The Network tab's "Tasks right now" shows the whole text of every claimed task (gmnetwork.js `taskDetails`), *what they have to report, and *their answer once they tap Done. *Tasks nobody has claimed still show only their short name.
 (* = mine, not confirmed by Jason.)
+
+## The Network's logo: the eye (Jason, 2026-12-26)
+- Jason picked logo 1 of 6 (the pixel eye from the lore videos, redrawn), animated: "the iris/pupil should go back and forth from their current look to circular". "Maybe we could put the eye icon somewhere small in a corner, both on the phones and in the app itself for Network tasks", then "perfect" to the preview, where top right (in place of the blinking dot) was my pick.
+- `ui/networkeye.js`, used by ui/netsection.js and both cards in ui/netachievement.js. *It changes shape once every 9 seconds, holds still with reduced motion, and is magenta on OBJECTIVE FAILED. The green pins stay.
+(* = mine, not confirmed by Jason.)

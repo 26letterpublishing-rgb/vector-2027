@@ -7,6 +7,7 @@
 // game-wide pauses): the frame stutters, the task text corrupts, the Karma drains to 0, a falling buzz.
 
 import { sound } from "./sound.js";
+import { networkEye } from "./networkeye.js";
 
 const FONT_URL = new URL("../../fonts/01-digit.ttf", import.meta.url).href;
 export const NET_ACHIEVEMENT = {
@@ -55,8 +56,7 @@ const CSS = `
 .nwa-bar { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 10px 16px 0; padding: 12px 8px 12px;
   border-bottom: 1px solid #24392f; font-size: 16px; font-weight: 600; }
 .nwa-bar svg { width: 20px; height: 20px; fill: #3fd68a; display: block; }
-.nwa-live { width: 8px; height: 8px; border-radius: 50%; background: #3fd68a; margin-left: auto; box-shadow: 0 0 8px #3fd68a; animation: nwaPulse 2.4s ease-in-out infinite; }
-@keyframes nwaPulse { 50% { opacity: .35; } }
+.nwa-live { margin-left: auto; }
 .nwa-body { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 22px; padding: 20px 28px; text-align: center; }
 .nwa-head { font-family: "01 Digit", ui-monospace, monospace; font-size: clamp(26px, 9vw, 44px); letter-spacing: .06em;
@@ -115,7 +115,7 @@ const CSS = `
 .nwa.fail .nwa-c.tr { animation: nwaDead 3s steps(1) infinite; }
 @keyframes nwaDead { 0%, 40% { opacity: 1; } 41%, 46% { opacity: .15; } 47% { opacity: 1; } 70% { opacity: .3; } 71% { opacity: 1; } }
 .nwa.fail .nwa-bar svg, .nwa.fail .nwa-task svg { fill: #ff3fa4; }
-.nwa.fail .nwa-live { background: #ff9b3d; box-shadow: 0 0 8px #ff9b3d; animation: nwaDead 1.3s steps(1) infinite; }
+.nwa.fail .nwa-live { animation: nwaDead 1.3s steps(1) infinite; }
 .nwa.fail .nwa-head { color: #ff3fa4; text-shadow: 0 0 10px rgba(255,63,164,.8), 0 0 26px rgba(255,63,164,.45); }
 .nwa.fail .nwa-head.glitch { animation: nwaGlitch .5s steps(2) 1, nwaJitter 3.5s steps(1) .5s infinite; }
 @keyframes nwaJitter { 0%, 88%, 100% { transform: none; clip-path: none; }
@@ -228,7 +228,7 @@ export function showNetAchievement({ task = "", karma = 0, host = document.body,
   const words = String(task).split(/\s+/).filter(Boolean);
   const head = "NEW ACHIEVEMENT";
   el.innerHTML = `<div class="nwa-frame" aria-hidden="true"><i class="nwa-c tl"></i><i class="nwa-c tr"></i><i class="nwa-c bl"></i><i class="nwa-c br"></i></div>
-    <div class="nwa-bar">${PIN}<span>The Network</span><span class="nwa-live"></span></div>
+    <div class="nwa-bar">${PIN}<span>The Network</span><span class="nwa-live">${networkEye({ still: soft })}</span></div>
     <div class="nwa-body">
       <div class="nwa-head">${[...head].map((ch, i) => `<span style="animation-delay:${i * 40}ms">${ch === " " ? "&nbsp;" : esc(ch)}</span>`).join("")}</div>
       <div class="nwa-sub">Task complete</div>
@@ -313,7 +313,7 @@ export function showNetFailed({ task = "", karma = 0, reason = "Task not verifie
   const words = String(task).split(/\s+/).filter(Boolean);
   const head = "OBJECTIVE FAILED";
   el.innerHTML = `<div class="nwa-frame" aria-hidden="true"><i class="nwa-c tl"></i><i class="nwa-c tr"></i><i class="nwa-c bl"></i><i class="nwa-c br"></i></div>
-    <div class="nwa-bar">${PIN}<span>The Network</span><span class="nwa-live"></span></div>
+    <div class="nwa-bar">${PIN}<span>The Network</span><span class="nwa-live">${networkEye({ failed: true, still: soft })}</span></div>
     <div class="nwa-body">
       <div class="nwa-head">${[...head].map((ch, i) => `<span style="animation-delay:${i * 40}ms">${ch === " " ? "&nbsp;" : esc(ch)}</span>`).join("")}</div>
       <div class="nwa-sub">${esc(reason)}</div>

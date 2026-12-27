@@ -5,6 +5,7 @@
 // "Request Something" asks The Network for an outcome (100+ Karma). Styles: css/networktasks.css.
 // view: engine/networktasks.js playerTasksView. act(op, fields) → Promise (the GM's computer, or Explore Features).
 import { escapeHtml } from "./history.js";
+import { networkEye } from "./networkeye.js";
 import { NET_RULES, DONE_TOO_SOON, doneTooSoon } from "../engine/networktasks.js";
 
 const PIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>`;
@@ -68,7 +69,7 @@ export function netSectionHTML(view, { karma = 0, now = 0 } = {}) {
   const tasks = view?.tasks || [];
   const blanks = Math.max(0, NET_RULES.maxTasks - tasks.length);
   return `<section class="nw-app" aria-label="The Network">
-    <header class="nw-top"><span class="nw-logo">${PIN}</span><b>The Network</b><span class="nw-live"></span></header>
+    <header class="nw-top"><span class="nw-logo">${PIN}</span><b>The Network</b><span class="nw-live">${networkEye()}</span></header>
     <div class="nw-list">${tasks.map((t) => taskHTML(t, now)).join("")}${"<div class=\"nw-blank\"></div>".repeat(blanks)}</div>
     ${requestHTML(view?.request, karma, now)}
   </section>`;

@@ -7,8 +7,7 @@
 }
 .nw-top { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; font-size: 15px; letter-spacing: .01em; }
 .nw-logo svg { width: 20px; height: 20px; fill: var(--nw-accent); display: block; }
-.nw-live { width: 7px; height: 7px; border-radius: 50%; background: var(--nw-accent); margin-left: auto; box-shadow: 0 0 8px var(--nw-accent); animation: nwPulse 2.4s ease-in-out infinite; }
-@keyframes nwPulse { 50% { opacity: .35; } }
+.nw-live { margin-left: auto; } /* the eye (ui/networkeye.js) */
 .nw-list { display: flex; flex-direction: column; gap: 8px; }
 .nw-blank { height: 22px; border-radius: 14px; border: 1px dashed var(--nw-line); opacity: .55; }
 .nw-task { position: relative; overflow: hidden; padding: 11px 12px; border-radius: 14px; background: var(--nw-card); border: 1px solid var(--nw-line); transition: opacity .6s; }
@@ -36,7 +35,6 @@
 .nw-app.nw-g-bm { background: #031a0a; border-color: #1c5a2b; }
 .nw-app.nw-g-bm .nw-btn:not(.ghost) { color: #031a0a !important; background: #3ce15f; text-shadow: none !important; }
 .nw-app.nw-g-bm .nw-task, .nw-app.nw-g-bm .nw-request { background: #020d05; border-color: #1c5a2b; }
-body.reduced .nw-live { animation: none; }
 .nw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .nw-actions { display: flex; gap: 6px; margin-left: auto; }
 .nw-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(63, 214, 138, .12); color: var(--nw-accent); font-variant-numeric: tabular-nums; }
