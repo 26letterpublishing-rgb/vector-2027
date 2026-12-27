@@ -195,7 +195,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
     <div class="vm3d" role="dialog" aria-label="Jidōhanbaiki">
       <div class="vm3d-stage" data-stage></div>
       <div class="vm-panel"><div class="vm-count"><b>${total}</b> ball${total === 1 ? "" : "s"} · <b>${pool.length}</b> Abilit${pool.length === 1 ? "y" : "ies"}</div>${ids.length ? "" : "<span>Empty: raise your Attributes and Skills to fill it.</span>"}</div>
-      ${preview ? `<p class="vm-note">Patterns and icons only: what a ball is stays a secret until it's drawn at a Milestone. Drag to turn the machine.</p><button type="button" class="chip-btn vm-close" data-close>Close</button>` : `<p class="vm-note">Tap to skip</p>`}
+      ${preview ? `<button type="button" class="chip-btn vm-close" data-close>Close</button>` : `<p class="vm-note">Tap to skip</p>`}
     </div>`;
   document.body.append(layer);
   const stage = layer.querySelector("[data-stage]");

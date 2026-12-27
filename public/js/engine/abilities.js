@@ -493,7 +493,7 @@ export function earlyDecisionPhases(character) {
 SKILL_ABILITIES.jidohanbaiki = {
   title: "Jidōhanbaiki", attr: "INT", requires: {},
   sources: [{ rating: "INT", balls: { 6: 1, 8: 2, 10: 4, 12: 8 } }, { skill: "Gambling", balls: { 3: 1, 4: 2, 5: 4 } }],
-  text: "This machine holds every Ability you could be offered. The more balls an Ability has, the better its odds. At each Milestone, three balls fly out and land on your reward cards, and each card shows how many balls that Ability had (x8 means 8 balls). Tap this on your Abilities tab to look inside.",
+  text: "Tap this on your Abilities tab to see every ball in your draw.",
 };
 // Lock-On (Jason, 2026-11-29): lock offered Abilities at a Milestone; each
 // stays in its slot at every Milestone until it's taken or unlocked (up to
@@ -884,7 +884,7 @@ const CARD_RULES = {
   "broken-vessel": ["Spend Exertion to multiply your gun damage", "×1.5 for 1 point, +0.5 for each extra point", "Doesn't work with rocket launchers"],
   "mega-melee": ["Spend Exertion to multiply your Melee damage", "×1.5 for 1 point, +0.5 for each extra point"],
   stagger: ["Your critical Melee hits stop the target's stopwatch for 2 seconds"],
-  poise: ["Get 1 Poise point for every 2 levels of Composure", "Spend one to ignore a Stagger or an interrupt", "Or spend one after a failed Dodge to cancel the extra damage from your stopwatch phase"],
+  poise: ["Get 1 Poise point for every 2 levels of Composure", "Spend one to ignore a Stagger or an interrupt", "Or spend one after a failed Dodge to cancel the stopwatch damage bonus"],
   "ban-hammer": ["Smash offered Abilities (🔨)", "They leave your lottery until all others are chosen", "Up to 10 bans"],
   "revered-advancement": ["Spend 8 Reverence to gain 1 Milestone"],
   "lock-on": ["Lock an offered Ability (🔒) to keep it for your next Milestone", "It stays until you take it or unlock it"],
@@ -908,7 +908,7 @@ const CARD_RULES = {
   "rarity-detector": ["Milestone cards show how rare each Ability is for you"],
   "one-free-reroll": ["Once per Milestone, reroll the Abilities you're offered", "Locked cards stay"],
   "well-rounded": ["At every 5th Milestone, you get the XP and an Ability"],
-  jidohanbaiki: ["Tap this on your Abilities tab to see every ball in your draw", "At a Milestone, three balls fly onto your reward cards", "Each card shows how many balls that Ability had: more balls, better odds"],
+  jidohanbaiki: ["Tap this on your Abilities tab to see every ball in your draw"],
   "custom-strikes": ["Design your own Punch and Katana attacks", "A slower wind-up hits more often, a slower swing hits harder", "Save up to 3 moves"],
   "killing-edge-1": ["Your Punches and melee weapon hits get a ×1.25 damage multiplier"],
   "killing-edge-2": ["Another ×1.25 damage multiplier on your melee hits"],
@@ -928,7 +928,7 @@ const CARD_RULES = {
   "quick-change": ["Changing armor in a fight takes 5 seconds instead of 10"],
   adrenaline: ["Start every fight with +2 Exertion (never past your maximum)"],
   "adrenaline-2": ["Gain 1 Exertion back at the start of your turn", "Needs Adrenaline"],
-  energy: ["+1 Max Exertion", "Refills when you rest", "One more d12 to spend"],
+  energy: ["+1 Max Exertion"],
   "energy-2": ["Another +1 Max Exertion", "Refills when you rest", "Needs Energy"],
   "practice-roll": ["Your first reroll of a check each session costs 1 Reverence instead of 2"],
   sidestep: ["After you Dodge an attack, you can hop 1 hex in any direction"],

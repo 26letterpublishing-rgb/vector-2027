@@ -8425,3 +8425,6 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - Overwrite: "Another example of too much info. Don't bother mentioning misses don't use it up. Let players discover this."
 - *The same kind of line was cut from Mark, EMP Burst, Hunter-Killer, Smoke Drop, Advanced Lift, Fetch, Weighted Dice, Signal to Noise, Ping, Hurt Me More, White Phosphorus, Aftermarket, and Mandela Teleport. No rule changed.
 (* = mine, not confirmed by Jason.)
+
+## Shorter Ability descriptions (Jason, 2026-12-26)
+- "Less is more with these descriptions." Then: "if those were your suggestions earlier, i approve them all." 23 texts shortened (classabilities.js; Poise Under Pressure, Energy, and Jidōhanbaiki in abilities.js), and the note under the gumball machine is gone. No rule changed: what the old texts said still holds.
