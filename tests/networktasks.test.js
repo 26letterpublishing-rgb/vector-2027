@@ -260,6 +260,19 @@ test("GM: the player's device never gets an unclaimed task's details; Done lands
   assert.ok(h.sent.some((m) => m.from === "network" && m.text === `+${t.karma} Karma.`));
 });
 
+test("GM: a claim puts one short line in the inbox", () => {
+  const h = host();
+  h.netSendTask({ spec: { teaser: "Wear a hat.", text: "Go to 5th Street in a blue hat.", karma: 5 }, target: "p1" });
+  h.netSendTask({ spec: { teaser: "Sit and wait.", text: "Sit on the third bench.", karma: 5 }, target: "p1" });
+  const t = h.characters.p1.netTasks.find((x) => x.teaser === "Wear a hat.");
+  h.fromPlayer("p1", { type: "net", op: "claim", id: t.id });
+  h.fromPlayer("p1", { type: "net", op: "claim", id: t.id }); // a second tap adds nothing
+  const lines = h.inbox.filter((e) => e.text.includes("has accepted"));
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].text, `${h.characters.p1.name} has accepted "Wear a hat."`);
+  assert.equal(lines[0].unread, true);
+});
+
 test("GM: a Just for you task, a request answered on the Network tab, and the campaign file keeps it all", () => {
   const h = host();
   h.setNetWords(N.DEMO_WORDS);

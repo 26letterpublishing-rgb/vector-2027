@@ -8428,3 +8428,8 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 
 ## Shorter Ability descriptions (Jason, 2026-12-26)
 - "Less is more with these descriptions." Then: "if those were your suggestions earlier, i approve them all." 23 texts shortened (classabilities.js; Poise Under Pressure, Energy, and Jidōhanbaiki in abilities.js), and the note under the gumball machine is gone. No rule changed: what the old texts said still holds.
+
+## The GM knows about claimed Network tasks (Jason, 2026-12-26)
+- "I think the GM needs to know the details of all claimed network tasks, and who claimed them. They should get an inbox notification with minimal info "Player A has accepted "wear a hat"" and the network tab should give the FULL details of the task."
+- Claim puts one line in the GM's Inbox (kind "network", so Read Receipts never shows it). The Network tab's "Tasks right now" shows the whole text of every claimed task (gmnetwork.js `taskDetails`), *what they have to report, and *their answer once they tap Done. *Tasks nobody has claimed still show only their short name.
+(* = mine, not confirmed by Jason.)

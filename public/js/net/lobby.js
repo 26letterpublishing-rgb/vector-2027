@@ -854,7 +854,11 @@ export class LobbyHost {
     if (!c) return;
     const now = this.clockNow;
     let error = "";
-    if (m.op === "claim") error = claimTask(c, String(m.id), this.characters, now);
+    if (m.op === "claim") {
+      error = claimTask(c, String(m.id), this.characters, now);
+      const t = !error && c.netTasks.find((x) => x.id === String(m.id));
+      if (t) this.toInbox({ kind: "network", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `${this.nameOf(playerId)} has accepted "${t.teaser}"` }); // the full task is on the Network tab
+    }
     else if (m.op === "dismiss") {
       const t = (c.netTasks || []).find((x) => x.id === String(m.id));
       error = dismissTask(c, String(m.id));

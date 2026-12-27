@@ -76,6 +76,9 @@ body.reduced .nw-live { animation: none; }
 .gnw-task .st.taken, .gnw-task .st.expired { color: #ff9b3d; }
 .gnw-task.for-you .st { color: #ff3b3b; }
 .gnw-task .k { margin-left: auto; white-space: nowrap; opacity: .8; }
+.gnw-full { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid #3fd68a; background: rgba(63, 214, 138, .08); font-size: 13px; line-height: 1.45; }
+.gnw-full p { margin: 0; white-space: pre-line; }
+.gnw-full small { display: block; margin-top: 4px; opacity: .8; }
 .gnw-req { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
 .gnw-req .roster-actions { flex-wrap: wrap; }
 .gnw-req input { width: 90px; }

@@ -10,6 +10,11 @@ import { exportChain, chainFileName } from "./engine/chainfile.js";
 import { switchLine, switchDatalist } from "./ui/switchui.js";
 import { clearDrafts } from "./ui/drafts.js";
 
+// A claimed task in full, for the GM (Jason, 2026-12-26).
+const taskDetails = (t) => (t.status !== "claimed" && t.status !== "waiting" ? "" : `<div class="gnw-full"><p>${escapeHtml(t.text)}</p>${[
+  t.exact ? "It has to happen at the exact moment the timer ends." : "",
+  t.given ? `Their answer: ${t.given}` : t.answer ? `They will report ${t.answer === "number" ? "a number" : "what they find"}.` : "",
+].filter(Boolean).map((x) => `<small>${escapeHtml(x)}</small>`).join("")}</div>`);
 const blankStep = () => ({ teaser: "", info: "", text: "", karma: "", answer: "", limit: "", liveIn: "", to: "same" });
 function form(g) {
   return (g.nf ||= { name: "", teaser: "", info: "", text: "", karma: "", answer: "", limit: "", target: "any", forYou: false, when: "now", whenMin: "", steps: [] });
@@ -42,7 +47,7 @@ export function netToolsHTML(ui, g, party) {
     </section>`;
   const live = party.map(({ pid, c }) => {
     const list = c.netTasks || [];
-    const rows = list.map((t) => `<div class="gnw-task ${t.forYou ? "for-you" : ""}"><span class="st ${t.status}">${t.liveAt > now ? "not live yet" : STATUS[t.status]}</span><span>${escapeHtml(t.teaser)}</span><span class="k">${t.karma} K${t.endsAt != null && !["taken", "expired", "waiting"].includes(t.status) ? ` · ${clockText(t.endsAt - now)}` : ""}</span></div>`).join("");
+    const rows = list.map((t) => `<div class="gnw-task ${t.forYou ? "for-you" : ""}"><span class="st ${t.status}">${t.liveAt > now ? "not live yet" : STATUS[t.status]}</span><span>${escapeHtml(t.teaser)}</span><span class="k">${t.karma} K${t.endsAt != null && !["taken", "expired", "waiting"].includes(t.status) ? ` · ${clockText(t.endsAt - now)}` : ""}</span></div>${taskDetails(t)}`).join("");
     return `<div class="gnw-pc"><h3>${escapeHtml(c.name)} <small>${list.filter((t) => t.status !== "taken" && t.status !== "expired").length} of ${NET_RULES.maxTasks}</small></h3>${rows || `<div class="empty">No tasks.</div>`}</div>`;
   }).join("");
   const waiting = net.queue.length ? `<p class="fine">${net.queue.length} task${net.queue.length === 1 ? "" : "s"} waiting to go out.</p>` : "";
