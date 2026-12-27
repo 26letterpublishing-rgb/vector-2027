@@ -85,6 +85,15 @@ function skinOf(id) {
 }
 export const ballSkin = (id) => skinOf(id).texture;
 export function dropSkin(id) { const key = `${id} ${ballColor(id)}`; skinCache.get(key)?.texture.dispose(); skinCache.delete(key); } // (Examine Balls: too many to keep)
+// The same skin, painted big (a ball up close: ui/ballclose.js). Whoever asks for it throws it away.
+export function bigSkin(id) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048; canvas.height = 1024;
+  paintBall(canvas.getContext("2d"), 2048, 1024, abilityInfo(id).kind, ballColor(id), skinOf(id).icon);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
 export const kindOf = (id) => FAMILY(abilityInfo(id).kind);
 // The red sign: 自動販売機 / JIDŌHANBAIKI, lit.
 function signTexture() {
@@ -321,7 +330,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
     };
     try {
-      flight = ballFlight({ skin: ballSkin, kind: kindOf, color: ballColor, reduced, landed, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) },
+      flight = ballFlight({ skin: ballSkin, bigSkin, kind: kindOf, color: ballColor, reduced, landed, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) },
         balls: drawn.slice(0, 3).map((id) => ({ id, d: 40, ...at(id) })) });
       for (const d of drops) d.mesh.visible = false;
     } catch (err) { console.error("the balls couldn't fly", err); } // the cards still show the numbers

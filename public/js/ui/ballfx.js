@@ -249,15 +249,25 @@ for (let i = 0; i < 90; i += 1) tokenMove(token, 1 / 60);
 const brain = newBrain(), uBrain = { value: new THREE.Matrix3() }, uBrainAt = { value: new THREE.Vector3() }, uJelly = { value: new THREE.Vector3() };
 const showBrain = () => { uBrain.value.fromArray(brain.axes.flat()); uBrainAt.value.set(...brain.at); uJelly.value.set(...brainJelly(brain)); };
 showBrain();
-let logoTexture = null;
+let logoTexture = null, tokenAt = 0, brainAt = 0;
+export const ballTime = () => time.value;
 showToken();
+// How a ball is turned by hand (ui/ballclose.js), for the looks that always face the viewer. Everywhere else: not at all.
+const noTurn = { value: new THREE.Matrix3() };
+// Balls that turn (or drift) by the clock alone: held up close, their own clock stops.
+export const turnsItself = (kind) => { const r = RARE[kind]; return Boolean(r && (r.spin || r.marble || r.bowling || r.soccer || r.earth || r.planet)); };
+// Balls drawn from their painted picture (the others draw everything themselves).
+export const paintedBall = (kind) => { const r = RARE[kind]; return !r || !(r.planet || r.soccer || r.eclipse || r.moon || r.brain || r.logo || r.token || r.bowling || r.marble || r.clear || r.eye); };
+// How much wider than the others a ball is drawn, always.
+export const ballRoom = (kind) => (RARE[kind]?.eclipse ? 1.75 : RINGED(RARE[kind]?.planet) ? 1.35 : 1);
 // The ball's material: the plain skin, or a living one for a rare ball (its icon stays on both sides).
-export function ballMaterial(kind, own, map) {
+// clock, turn: this ball's own time and hand-turned matrix (shader uniforms).
+export function ballMaterial(kind, own, map, { clock = time, turn = noTurn } = {}) {
   if (FLAT.has(kind)) return new THREE.MeshBasicMaterial({ map, transparent: true });
   const rare = RARE[kind], m = new THREE.MeshPhysicalMaterial({ map: rare?.clear ? null : map, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
   if (rare?.spin) { // the whole ball turns inside its own outline
     m.onBeforeCompile = (s) => {
-      s.uniforms.uT = time;
+      s.uniforms.uT = clock;
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uT;\nvec3 pitch(vec3 v){ float a=uT*2.6, c=cos(a), s=sin(a); vec3 k=normalize(vec3(.8,.5,.33)); return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c); }")
         .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = pitch(objectNormal);").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed = pitch(transformed);");
     };
@@ -270,7 +280,7 @@ export function ballMaterial(kind, own, map) {
   if (RINGED(rare.planet)) m.transparent = true; // (it still hides what is behind it: the empty part is discarded)
   if (rare.clear) Object.assign(m, { transparent: true, depthWrite: false, roughness: 0.02 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uT: time, uLook: { value: rare.skin }, uOwn: { value: new THREE.Vector3(...hex(own)) } });
+    Object.assign(s.uniforms, { uT: clock, uTurn: turn, uLook: { value: rare.skin }, uOwn: { value: new THREE.Vector3(...hex(own)) } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; varying vec2 vU;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = normalize(position); vU = uv;");
     if (rare.planet) {
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; uniform mat4 modelViewMatrix; varying vec3 vP;\n${PLANET_LOOK}`)
@@ -282,7 +292,7 @@ export function ballMaterial(kind, own, map) {
       return;
     }
     if (rare.eclipse) {
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT;\n${ECLIPSE_LOOK}`).replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${eclipseColor}`);
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uT; uniform mat3 uTurn;\n${ECLIPSE_LOOK}`).replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${eclipseColor}`);
       return;
     }
     if (rare.moon) {
@@ -291,7 +301,7 @@ export function ballMaterial(kind, own, map) {
     }
     if (rare.brain) {
       Object.assign(s.uniforms, { uBrain, uBrainAt, uJelly });
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform mat4 modelViewMatrix;\n${BRAIN_LOOK}`)
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform mat4 modelViewMatrix; uniform mat3 uTurn;\n${BRAIN_LOOK}`)
         .replace("#include <opaque_fragment>", `#include <opaque_fragment>
           vec3 tn=normalize(vNormal); mat3 tm=transpose(mat3(modelViewMatrix)); vec4 tk=brainLook(tn.xy,tn,normalize(tm*tn),normalize(tm*vec3(tn.xy,-tn.z)));
           gl_FragColor=vec4(pow(tk.rgb,vec3(2.2)),tk.a);`);
@@ -348,9 +358,9 @@ export function ballMaterial(kind, own, map) {
           gl_FragColor=vec4(mix(vec3(.62,.85,1.),vec3(1.),clamp(win+sm+sl,0.,1.)),clamp(.07+rim*.85+low*.35+win+sm+sl,0.,1.));`);
       return;
     }
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${LOOK}${rare.eye ? EYE_LOOK : ""}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${LOOK}${rare.eye ? `uniform mat3 uTurn;${EYE_LOOK}` : ""}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
-        vec4 lk=${rare.eye ? "eyeLook(normalize(vNormal),normalize(vP),uT)" : "look(normalize(vP),vU,uT)"}; lk.rgb=pow(min(lk.rgb,vec3(1.5)),vec3(2.2));
+        vec4 lk=${rare.eye ? "eyeLook(normalize(vNormal)*uTurn,normalize(vP),uT)" : "look(normalize(vP),vU,uT)"}; lk.rgb=pow(min(lk.rgb,vec3(1.5)),vec3(2.2));
         float dc=min(length((vU-vec2(.25,.5))*vec2(512.,256.)),length((vU-vec2(.75,.5))*vec2(512.,256.))), ic=${rare.eye ? "0." : "smoothstep(47.,44.,dc)"};
         diffuseColor.rgb=mix(lk.rgb,diffuseColor.rgb,ic); totalEmissiveRadiance+=lk.rgb*lk.a*(1.-ic);`);
   };
@@ -360,20 +370,22 @@ export function ballMaterial(kind, own, map) {
 export const ballSize = (kind, calm = false) => (calm ? 1 : RARE[kind]?.size?.(time.value) ?? 1);
 
 // Everything that flies off the rare balls of one scene: two draws, whatever the number of balls.
-export function ballAuras(scene, { calm = false, max = 2600 } = {}) {
+// quads: small squares instead of points, which a phone cuts off above about 500 pixels (a ball up close). order: added to their place in the drawing.
+export function ballAuras(scene, { calm = false, max = 2600, quads = false, order = 0 } = {}) {
   const right = new THREE.Vector3(), up = new THREE.Vector3(), eye = new THREE.Vector3(), at = new THREE.Vector3(), buf = new THREE.Vector2();
   const layerOf = (light) => {
-    const g = new THREE.BufferGeometry(), pos = new Float32Array(max * 3), tint = new Float32Array(max * 4), look = new Float32Array(max * 2);
-    for (const [name, a, n] of [["position", pos, 3], ["tint", tint, 4], ["look", look, 2]]) { const b = new THREE.BufferAttribute(a, n); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, b); }
+    const g = quads ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(), pos = new Float32Array(max * 3), tint = new Float32Array(max * 4), look = new Float32Array(max * 2);
+    if (quads) { g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); }
+    for (const [name, a, n] of [[quads ? "spot" : "position", pos, 3], ["tint", tint, 4], ["look", look, 2]]) { const b = new (quads ? THREE.InstancedBufferAttribute : THREE.BufferAttribute)(a, n); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, b); }
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uH: { value: 600 } }, blending: THREE.CustomBlending, premultipliedAlpha: true,
       // Light adds to what is behind it (the page too); smoke and confetti cover it.
       blendSrc: THREE.OneFactor, blendDst: light ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: light ? THREE.ZeroFactor : THREE.OneFactor, blendDstAlpha: light ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
-      vertexShader: "attribute vec4 tint; attribute vec2 look; uniform float uH; varying vec4 vT; varying float vS; void main(){ vT=tint; vS=look.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=max(1.,look.x*projectionMatrix[1][1]*uH/gl_Position.w); }",
-      fragmentShader: `varying vec4 vT; varying float vS; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=length(q), a;
+      vertexShader: quads ? "attribute vec3 spot; attribute vec4 tint; attribute vec2 look; varying vec4 vT; varying float vS; varying vec2 vQ; void main(){ vT=tint; vS=look.y; vQ=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(spot,1.); gl_Position.xy+=position.xy*look.x*vec2(projectionMatrix[0][0],projectionMatrix[1][1]); }" : "attribute vec4 tint; attribute vec2 look; uniform float uH; varying vec4 vT; varying float vS; void main(){ vT=tint; vS=look.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=max(1.,look.x*projectionMatrix[1][1]*uH/gl_Position.w); }",
+      fragmentShader: `varying vec4 vT; varying float vS; ${quads ? "varying vec2 vQ;" : ""} void main(){ vec2 q=${quads ? "vQ" : "gl_PointCoord*2.-1."}; float d=length(q), a;
         if(vS<.5) a=exp(-d*d*5.)-.0067; else if(vS<1.5) a=smoothstep(.22,.46,d)*pow(max(0.,1.-d),1.35)*1.7; else if(vS<2.5) a=max(0.,.045/(abs(q.x)+.045)*pow(max(0.,1.-abs(q.y)),2.)*pow(max(0.,1.-abs(q.x)),3.)+.045/(abs(q.y)+.045)*pow(max(0.,1.-abs(q.x)),2.)*pow(max(0.,1.-abs(q.y)),3.));
         else if(vS<3.5) a=pow(max(0.,1.-d*d),1.6); else if(vS<4.5) a=smoothstep(.12,.0,abs(d-.86)); else a=step(max(abs(q.x),abs(q.y)),.8);
         a=clamp(a*vT.a,0.,1.); if(a<.004) discard; gl_FragColor=vec4(vT.rgb*a,a); }` });
-    const mesh = new THREE.Points(g, m); mesh.frustumCulled = false; mesh.renderOrder = light ? 3 : 2; scene.add(mesh);
+    const mesh = quads ? new THREE.Mesh(g, m) : new THREE.Points(g, m); mesh.frustumCulled = false; mesh.renderOrder = (light ? 3 : 2) + order; scene.add(mesh);
     return { g, m, pos, tint, look, n: 0, mesh };
   };
   const light = layerOf(true), solid = layerOf(false);
@@ -381,10 +393,10 @@ export function ballAuras(scene, { calm = false, max = 2600 } = {}) {
   return {
     // balls: [{ kind, own, at: Vector3 (world), r, seed }]
     update(balls, camera, renderer, now, less = 1) {
-      const was = time.value;
       time.value = calm ? 0.35 : now / 1000 % 4000;
-      if (!calm && balls.some((b) => RARE[b.kind]?.token)) { tokenMove(token, Math.min(0.033, Math.max(0, time.value - was))); showToken(); }
-      if (!calm && balls.some((b) => RARE[b.kind]?.brain)) { brainMove(brain, Math.min(0.033, Math.max(0, time.value - was))); showBrain(); }
+      const step = (at) => Math.min(0.033, Math.max(0, time.value - at)); // (each on its own: a ball up close has auras of its own)
+      if (!calm && balls.some((b) => RARE[b.kind]?.token)) { tokenMove(token, step(tokenAt)); tokenAt = time.value; showToken(); }
+      if (!calm && balls.some((b) => RARE[b.kind]?.brain)) { brainMove(brain, step(brainAt)); brainAt = time.value; showBrain(); }
       const H = renderer.getDrawingBufferSize(buf).y;
       light.n = solid.n = 0;
       if (!calm) {
@@ -401,7 +413,7 @@ export function ballAuras(scene, { calm = false, max = 2600 } = {}) {
         for (const b of [...bursts]) { const k = (now - b.born) / 700; if (k > 1) { bursts.splice(bursts.indexOf(b), 1); continue; }
           draw(b, (p) => { p(RING, 0, 0, 1.2, 1 + k * 3.4, b.tint || WHITE, 1 - k); p(HALO, 0, 0, 1.2, 3.4, WHITE, (1 - k) ** 2); for (let i = 0; i < 16; i += 1) { const a = (i / 16) * TAU, d = 0.8 + (1 - (1 - k) ** 3) * 2.8 * (0.7 + rnd(i) * 0.4); p(DOT, Math.cos(a) * d, Math.sin(a) * d - k * k * 0.8, 1.2, 0.34 * (1 - k * 0.6), i % 2 ? WHITE : b.tint, 1 - k); } }, 0); }
       }
-      for (const l of [light, solid]) { l.m.uniforms.uH.value = H; l.g.setDrawRange(0, l.n); for (const k of ["position", "tint", "look"]) l.g.attributes[k].needsUpdate = true; }
+      for (const l of [light, solid]) { l.m.uniforms.uH.value = H; if (quads) l.g.instanceCount = l.n; else l.g.setDrawRange(0, l.n); for (const k of [quads ? "spot" : "position", "tint", "look"]) l.g.attributes[k].needsUpdate = true; }
     },
     // A rare ball just came out of the chute, or landed on its card.
     burst(kind, own, where, r) { if (RARE[kind] && !calm) bursts.push({ kind, own, tint: hex(own), at: where.clone(), r, born: performance.now() }); },

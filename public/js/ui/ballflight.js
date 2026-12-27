@@ -2,11 +2,12 @@
 // The drawn balls leave the machine, fly around the screen and land in the corner of their own Ability card, where
 // they keep spinning (Jason, 2026-12-22). One see-through canvas over the page; positions are screen pixels.
 import * as THREE from "../vendor/three.module.min.js";
-import { ballAuras, ballMaterial, ballOrder, ballSize } from "./ballfx.js";
+import { ballCloseUp } from "./ballclose.js";
+import { ballAuras, ballMaterial, ballOrder, ballSize, ballTime } from "./ballfx.js";
 
 const FLY = 0.95, LAND = 0.72, GAP = 0.18; // seconds
-// skin(id): the ball's texture; kind(id): which design (the rare ones: ui/ballfx.js).
-export function ballFlight({ balls, skin, kind = (id) => id, color, sound = {}, reduced = false, landed = false }) {
+// skin(id): the ball's texture; bigSkin(id): a sharper one, for a closer look (ui/ballclose.js); kind(id): which design (the rare ones: ui/ballfx.js).
+export function ballFlight({ balls, skin, bigSkin = null, kind = (id) => id, color, sound = {}, reduced = false, landed = false }) {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:9500;pointer-events:none;margin:0";
   document.body.append(canvas);
@@ -27,18 +28,19 @@ export function ballFlight({ balls, skin, kind = (id) => id, color, sound = {}, 
   };
   size();
   const list = balls.map((b, i) => {
-    const mesh = new THREE.Mesh(sphere, ballMaterial(kind(b.id), color(b.id), skin(b.id)));
-    mesh.rotation.x = 0.25;
+    const clock = { value: ballTime() }, turned = { value: new THREE.Matrix3() };
+    const mesh = new THREE.Mesh(sphere, ballMaterial(kind(b.id), color(b.id), skin(b.id), { clock, turn: turned }));
     mesh.renderOrder = ballOrder(kind(b.id));
     scene.add(mesh);
     const trail = Array.from({ length: 14 }, (_, k) => {
       const m = new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: color(b.id), transparent: true, opacity: 0.5 * (1 - k / 14), depthWrite: false }));
       m.visible = false; scene.add(m); return m;
     });
-    return { ...b, i, mesh, trail, past: [], el: null, landAt: 0, from: null, down: false, d: b.d || 40 };
+    return { ...b, i, mesh, trail, past: [], el: null, landAt: 0, from: null, down: false, d: b.d || 40, clock, turned, slip: 0, spin: 0, held: 0, turn: new THREE.Quaternion() };
   });
   const auras = ballAuras(scene, { calm: reduced, max: 900 });
-  const born = performance.now();
+  const close = ballCloseUp({ scene, camera, renderer, canvas, kind, color, skin: bigSkin, reduced, sound });
+  const born = performance.now(), tilt = new THREE.Euler(), base = new THREE.Quaternion(), spun = new THREE.Matrix4();
   let frame = 0, stopped = false;
   const ease = (k) => 1 - (1 - k) ** 3;
   // Big loops round the screen, each ball a third of a turn behind the last.
@@ -65,20 +67,24 @@ export function ballFlight({ balls, skin, kind = (id) => id, color, sound = {}, 
           if (k >= 1) { b.down = b.justDown = true; b.el.closest(".ability-ball")?.classList.add("in"); sound.land?.(b.i); }
         }
       }
-      b.mesh.position.set(p.x, H - p.y, 0);
+      if (close.is(b)) p = close.pose(p, now) || p;
+      b.mesh.position.set(p.x, H - p.y, p.z || 0);
       const bounce = b.down ? 1 + 0.25 * Math.max(0, 1 - (b.pop = (b.pop || 0) + 0.06)) : 1;
       b.mesh.scale.setScalar(p.d * bounce * ballSize(kind(b.id), reduced)); b.r = p.d / 2;
       if (b.justDown) { b.justDown = false; auras.burst(kind(b.id), color(b.id), b.mesh.position, p.d / 2); }
-      b.mesh.rotation.y += b.down ? 0.016 : 0.16;
+      b.spin += b.down ? 0.016 * (1 - b.held) : 0.16;
+      b.mesh.quaternion.copy(b.turn).multiply(base.setFromEuler(tilt.set(0.25, b.spin, 0)));
+      b.turned.value.setFromMatrix4(spun.makeRotationFromQuaternion(b.turn)); b.clock.value = ballTime() + b.slip;
       b.past.unshift({ ...p }); b.past.length = Math.min(b.past.length, 30);
       b.trail.forEach((m, k) => { const q = b.past[(k + 1) * 2]; m.visible = !b.down && !reduced && Boolean(q); if (q) { m.position.set(q.x, H - q.y, -60 - k); m.scale.setScalar(q.d * 0.7 * (1 - k / 15)); } });
       const banned = b.el?.closest(".banned"); b.mesh.material.color.set(banned ? 0x555555 : 0xffffff);
     }
-    auras.update(list.filter((b) => b.mesh.visible).map((b) => ({ kind: kind(b.id), own: color(b.id), at: b.mesh.position, r: b.r })), camera, renderer, now);
+    close.glow(now);
+    auras.update(list.filter((b) => b.mesh.visible && !close.is(b)).map((b) => ({ kind: kind(b.id), own: color(b.id), at: b.mesh.position, r: b.r })), camera, renderer, now);
     renderer.render(scene, camera);
     frame = requestAnimationFrame(loop);
   };
-  function stop() { if (stopped) return; stopped = true; cancelAnimationFrame(frame); canvas.remove(); for (const b of list) b.mesh.material.dispose(); sphere.dispose(); dot.dispose(); for (const b of list) for (const m of b.trail) m.material.dispose(); auras.dispose(); renderer.dispose(); }
+  function stop() { if (stopped) return; stopped = true; cancelAnimationFrame(frame); close.stop(); canvas.remove(); for (const b of list) b.mesh.material.dispose(); sphere.dispose(); dot.dispose(); for (const b of list) for (const m of b.trail) m.material.dispose(); auras.dispose(); renderer.dispose(); }
   frame = requestAnimationFrame(loop);
   if (!landed) sound.fly?.();
   return {
@@ -86,7 +92,7 @@ export function ballFlight({ balls, skin, kind = (id) => id, color, sound = {}, 
     land(layer, els) {
       layer.append(canvas); canvas.style.zIndex = "6";
       const t = (performance.now() - born) / 1000;
-      list.forEach((b, i) => { b.el = els[i] || null; if (landed && b.el) { b.down = true; b.pop = 9; b.el.closest(".ability-ball")?.classList.add("in"); } b.landAt = reduced ? t : Math.max(FLY, t + 0.4) + i * GAP; });
+      list.forEach((b, i) => { b.el = els[i] || null; if (landed && b.el) { b.down = true; b.pop = 9; b.el.closest(".ability-ball")?.classList.add("in"); } const tag = b.el?.closest(".ability-ball"); tag?.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); close.open(b); }); b.landAt = reduced ? t : Math.max(FLY, t + 0.4) + i * GAP; });
     },
     stop,
   };

@@ -11,12 +11,12 @@ float bkSmoothB(vec3 l){ vec3 h=vec3(abs(l.x),l.yz); float d=bkEl(h-vec3(.195,.0
 // the folds: worms that wander over the surface
 float bkFolds(vec3 l){ bool back=l.z<-.12&&l.y<-.17&&abs(l.x)<.27; if(back) return .5*smoothstep(.55,.05,abs(sin(l.y*58.+l.z*10.))); if(l.y<-.25&&abs(l.x)<.09) return 0.;
   vec3 q=vec3(abs(l.x)+(l.x>0.?.0:3.1),l.yz)*17.; q+=1.35*sin(q.yzx*.50+vec3(0.,1.7,3.1)); q+=.55*sin(q.zxy*1.25+1.3); float g=dot(sin(q),cos(q.yzx)); return smoothstep(.60,.0,abs(g)); }
-float bkMap(vec3 p){ vec3 l=bkJel((p-uBrainAt)*uBrain)/1.16; float d=bkSmoothB(l); if(d<.05) d+=.021*bkFolds(l); return d*.80; }
-vec4 bkBrain(vec2 q){ vec3 o=vec3(q,1.05), d=vec3(0.,0.,-1.); if(length(q-uBrainAt.xy)>.86) return vec4(0.); float t=0., m=1e3; for(int i=0;i<46;i++){ float h=bkMap(o+d*t); if(h<.0018||t>2.1) break; m=min(m,h); t+=h; } if(t>2.05) return vec4(0.);
+float bkMap(vec3 p){ vec3 l=bkJel((p-uTurn*uBrainAt)*(uTurn*uBrain))/1.16; float d=bkSmoothB(l); if(d<.05) d+=.021*bkFolds(l); return d*.80; }
+vec4 bkBrain(vec2 q){ vec3 o=vec3(q,1.05), d=vec3(0.,0.,-1.); if(length(q-(uTurn*uBrainAt).xy)>.86) return vec4(0.); float t=0., m=1e3; for(int i=0;i<46;i++){ float h=bkMap(o+d*t); if(h<.0018||t>2.1) break; m=min(m,h); t+=h; } if(t>2.05) return vec4(0.);
   vec3 p=o+d*t; vec2 e=vec2(.006,-.006); vec3 n=normalize(e.xyy*bkMap(p+e.xyy)+e.yyx*bkMap(p+e.yyx)+e.yxy*bkMap(p+e.yxy)+e.xxx*bkMap(p+e.xxx));
-  vec3 l=bkJel((p-uBrainAt)*uBrain)/1.16; float f=bkFolds(l), wide=bkSmoothB(l); vec3 L=normalize(vec3(-.45,.6,.66)); float df=dot(n,L), wrap=clamp(df*.6+.4,0.,1.);
+  vec3 l=bkJel((p-uTurn*uBrainAt)*(uTurn*uBrain))/1.16; float f=bkFolds(l), wide=bkSmoothB(l); vec3 L=normalize(vec3(-.45,.6,.66)); float df=dot(n,L), wrap=clamp(df*.6+.4,0.,1.);
   // light soaks through the thin parts
-  float thick=0.; for(int i=1;i<5;i++){ thick+=max(0.,-bkSmoothB(bkJel((p-L*(-.07)*float(i)-n*.03-uBrainAt)*uBrain)/1.16)); } float through=exp(-thick*4.2);
+  float thick=0.; for(int i=1;i<5;i++){ thick+=max(0.,-bkSmoothB(bkJel((p-L*(-.07)*float(i)-n*.03-uTurn*uBrainAt)*(uTurn*uBrain))/1.16)); } float through=exp(-thick*4.2);
   vec3 deep=vec3(.62,.11,.27), skin=vec3(1.,.60,.66); vec3 c=mix(skin,deep,f*.72); c*=.36+.70*wrap; c+=vec3(1.,.25,.34)*through*.42; c=mix(c,c*vec3(.92,.72,.98)+vec3(.05,.0,.08),smoothstep(.2,-.45,l.y)*.6); c+=vec3(.55,.25,.85)*pow(1.-max(0.,n.z),2.5)*.55;
   c+=vec3(.50,.20,.95)*(.10+.10*sin(uT*1.7+l.z*7.))*f; vec3 r=reflect(d,n); float s=pow(max(0.,dot(r,L)),46.)*1.0+pow(max(0.,dot(r,normalize(vec3(.55,.25,.8)))),22.)*.22; c+=vec3(1.,.93,.95)*s; return vec4(clamp(c,0.,1.),.90+.08*wrap); }
 `;

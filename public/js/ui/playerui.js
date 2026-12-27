@@ -12,7 +12,7 @@ import { showNetResult } from "./netachievement.js";
 import { showGmGift } from "./giftcards.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, coreInfo, exertionMax, rollingDice } from "../engine/rules.js";
 import { milestoneXp, coinFlipsLeft, useCoinFlip, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, usesPracticeRoll, THE_ONE, ownsAbility, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
-import { ballColor, ballSkin, kindOf, openVendingMachine } from "./vending.js";
+import { ballColor, ballSkin, bigSkin, kindOf, openVendingMachine } from "./vending.js";
 import { ballFlight } from "./ballflight.js";
 import { eightRoll } from "../engine/magic8.js";
 import { poolOf } from "../engine/tokenpool.js";
@@ -442,7 +442,7 @@ export function showAttributeAwardCard(character, { count, xp }, onDone = () => 
 
 // Examine Balls (ui/ballgallery.js): one Ability on a Milestone card, as Jidōhanbaiki shows it. Nothing is given.
 export function previewMilestoneCard(character, id, { balls = 1, needs = [], from, onDone = () => {} } = {}) {
-  const flight = ballFlight({ skin: ballSkin, kind: kindOf, color: ballColor, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) }, balls: [{ id, ...from }] });
+  const flight = ballFlight({ skin: ballSkin, bigSkin, kind: kindOf, color: ballColor, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, sound: { fly: () => sound.ballsFly(), land: (i) => sound.blip(620 + i * 140) }, balls: [{ id, ...from }] });
   const own = { ...character, abilities: [{ id: "jidohanbaiki" }] }, n = (character?.milestonesSeen || 0) + 1;
   const layer = milestoneCards(own, { n, options: [id], balls: { [id]: balls } }, { onPick: onDone, onLater: onDone }, flight);
   layer.querySelector(".tagline").textContent = `Needs: ${needs.join(" · ")}`;

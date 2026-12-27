@@ -8194,7 +8194,7 @@ Jason's list, 1 ball each (engine/poolballs.js, engine/poolfight.js). "Higher th
 - **Cue, Scratch** (over 190%, or 90% or more for Signal Hunters and Chaos Engineers): "The Network cannot detect you anymore." All five Network settings and Elimination stay at 0; the Vector Score keeps rising.
 - **2, Double Tap** (over 122%, raised from 101% for balance; STR or PER 16): "damage twice (applied last...)". The second hit meets armor and HP as its own full hit. \*No second hit if the first took them down. \*Damage over time isn't doubled; a Drone's hits only for a Drone Shepherd, like the 6 Ball.
 - **3, Triple Threat** (over 129%): 3-Round Bursts keep the full multipliers.
-- **4, The Fourth Wall** (over 139%, CHA 16): always ×1.5, even without Showstopper. The owner picks every NPC's first action and target, allied NPCs too. \*A Hold isn't the action: they choose again after it. \*The GM still rolls for the NPC. \*The owner has to be standing.
+- **4, The Fourth Wall** (over 139%, CHA 16): ~~always ×1.5, even without Showstopper~~ (changed 2026-12-26: the most Showstopper can give, only if they have Showstopper). The owner picks every NPC's first action and target, allied NPCs too. \*A Hold isn't the action: they choose again after it. \*The GM still rolls for the NPC. \*The owner has to be standing.
 - **5, High Five** (over 104%, 8 Attributes at 6+): +1d12 on checks, To-Hit, and Dodge, not damage. \*The d12 counts as that Attribute's die for Die Fusion and Dice Explosions!.
 - **7, Seventh Heaven** (over 106%, 7 sessions): every PC down, even if an allied NPC stands; HP, ammo, and used items go back. \*Anyone who died in that fight is back too, as with Reset Combat. \*Not in a free-for-all or practice. \*Once it breaks it's never offered to them again.
 - **9, Nine Pins** (over 190%, NUL 10): only enemies its owner defeats, 100 per Rating, armor protects, chain kills count. \*Rating is the NPC's own, or a character's highest Attribute.
@@ -8402,3 +8402,21 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 
 ## The ball note on Milestone cards (Jason, 2026-12-26)
 - The "x8 = 8 balls in your pool." line is gone. The number on each card now has an asterisk ("x4*"), and the text under the cards starts with one: "* The higher the number, the more common the pick! ..."
+
+## A closer look at a ball (Jason, 2026-12-26; approved the same day: "i approve the ball zoom")
+- "When a ball is clicked on during a Milestone description, have that ball zoom in close to the camera. the player can rotate it by dragging. clicking away from the ball puts it back. do not add text that explains any of this". No words, labels, or hints anywhere.
+- *The number beside the ball counts as the ball. Escape puts it back too. The cards go dark behind it. Let go while dragging and it keeps turning for a moment.
+- *Balls that turn by themselves (Base Ball, the Marble, the planets...) keep turning until the player takes hold. The Eye Ball's eye turns with the ball. Solar Eclipse: dragging swings the moon around the sun.
+(* = mine, not confirmed by Jason.)
+
+## Ball descriptions leave things to discover (Jason, 2026-12-26)
+- "Too many ball descriptions give away too much information. For example i want players to discover that this ability works on drones." (the Existential 6 Ball)
+- *The line drawn: a description says what the ball does, what it costs, and its limits. Bonus interactions with other rules are left out, on the card and in the window that opens from it. The rules themselves didn't change.
+- *Cut: Drones (6 Ball, Double Tap, Venus), Nine Pins' damage and its chain, Mars with other Amps, rests moving the moon, whose prize it is with Solar Eclipse, an award of the Magic 8 Ball, other Classes in the Golden Token's example.
+(* = mine, not confirmed by Jason.)
+
+## The 4 Ball needs Showstopper (Jason, 2026-12-26)
+- "the 4 ball shouldnt work if you don't have showstopper. it should just say you get max awards from showstopper"
+- Always ×1.5, but only for someone who has Showstopper. Showstopper can now be offered to someone who already has the ball.
+- Choosing every NPC's first action still works without Showstopper, and the ball can still be offered without it (Jason chose this).
+(* = mine, not confirmed by Jason.)
