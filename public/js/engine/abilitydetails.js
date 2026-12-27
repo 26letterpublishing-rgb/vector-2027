@@ -95,7 +95,7 @@ export const ABILITY_DETAILS = {
   jupiter: { use: "Always on in a fight.", example: "A guard 3 hexes from you runs for the door. The move would take 4 seconds, but now it takes 8. If the guard ran at you, it would still take 4." },
   saturn: { use: "It works by itself, on the first hit that would damage you, even a small one. Fire and other damage over time go around it.", example: "A bullet would do 400 damage to you. The ring stops all of it. For the next 60 seconds you have no ring." },
   uranus: { use: "Always on. Mechs don't fall over.", example: "Your pistol shot is a critical hit. The guard takes the damage and falls prone." },
-  neptune: { use: "Always on in a fight. A miss doesn't end it, but attacking someone else does.", example: "You hit the same guard three times: the first hit does its normal damage, the second does ×1.25, and the third does ×1.5." },
+  neptune: { use: "Always on in a fight. Attacking someone else ends it.", example: "You hit the same guard three times: the first hit does its normal damage, the second does ×1.25, and the third does ×1.5." },
   "golden-token": { use: "Tap it on your Abilities tab, then open your next Milestone. It works once.", example: "Your next Milestone offers three Abilities that have never been in your pool. Locked cards wait for the Milestone after that." },
   telepathy: { use: "???", example: "???" },
   "26letterpublishing": { use: "???", example: "???" },
