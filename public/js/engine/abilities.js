@@ -605,7 +605,7 @@ poolBall(CUE, "Scratch", "Always on", null, (c) => vectorScoreOf(c) > 190 || (["
   "The Network can't detect you anymore. All of your Network settings stay at 0.");
 poolBall(BALL_2, "Double Tap", "Every hit", 122, (c) => rated(c, "STR", 16) || rated(c, "PER", 16), "Your attacks deal their damage twice.");
 poolBall(BALL_3, "Triple Threat", "3-Round Bursts", 129, () => true, "Your 3-Round Bursts keep your full damage multipliers.");
-poolBall(BALL_4, "The Fourth Wall", "Every fight", 139, (c) => rated(c, "CHA", 16), "Showstopper always gives your attacks its full ×1.5, even if you don't have it. You choose what every NPC does on their first turn of each fight.");
+poolBall(BALL_4, "The Fourth Wall", "Every fight", 139, (c) => rated(c, "CHA", 16), "You always get the maximum bonus from Showstopper. You choose what every NPC does on their first turn of each fight.");
 poolBall(BALL_5, "High Five", "Attribute rolls", 104, (c) => attributeKeys(c).filter((k) => rated(c, k, 6)).length >= 8, "Whenever you roll an Attribute, add 1d12 to the dice. Damage rolls don't count.");
 poolBall(BALL_7, "Seventh Heaven", "One time", 106, (c) => Boolean(c.poolSeen?.sessions) && !c.sevenSpent, "The next time your whole party goes down, the fight starts over. Then this ball is destroyed.");
 poolBall(BALL_9, "Nine Pins", "When you defeat an enemy", 190, (c) => nulRating(c) >= 10, "When you defeat an enemy, their body flies into another random enemy.");
@@ -893,7 +893,7 @@ const CARD_RULES = {
   [CUE]: ["The Network can't detect you", "All of your Network settings stay at 0"],
   [BALL_2]: ["Your attacks deal their damage twice"],
   [BALL_3]: ["Your 3-Round Bursts keep your full damage multipliers"],
-  [BALL_4]: ["Showstopper always gives your attacks ×1.5, even if you don't have it", "You choose every NPC's first action in each fight"],
+  [BALL_4]: ["You always get the maximum bonus from Showstopper", "You choose every NPC's first action in each fight"],
   [BALL_5]: ["Add 1d12 whenever you roll an Attribute", "Checks, To-Hit, and Dodge, but not damage"],
   [BALL_7]: ["The next time your whole party goes down, the fight starts over", "Then this ball is destroyed"],
   [BALL_9]: ["When you defeat an enemy, their body flies into another random enemy"],
@@ -1208,7 +1208,6 @@ function fullLottery(character) {
   }
   for (const [id, s] of Object.entries(SKILL_ABILITIES)) {
     if (ownsAbility(character, id)) continue;
-    if (id === "showstopper" && ownsAbility(character, BALL_4)) continue; // the 4 Ball already gives it
     if (isPoolBall(id) && poolBallsOut(character)) continue; // one was chosen in the last 10 Milestone awards
     if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
     if (!Object.entries(s.requiresSkills || {}).every(([k, r]) => skillLevel(character, k) >= r)) continue;

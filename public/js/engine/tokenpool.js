@@ -1,6 +1,6 @@
 // The Golden Token's pool, and which Abilities have ever been in a character's own (engine/goldentoken.js).
 import { abilityInfo, everyAbilityId, lottery, ownsAbility } from "./abilities.js";
-import { BALL_4, BALL_7, partyMastery } from "./poolballs.js";
+import { BALL_7, partyMastery } from "./poolballs.js";
 import { GOLDEN_TOKEN, tokenLeavesOut, tokenReady } from "./goldentoken.js";
 
 // Remember what is in their pool now. Called when a Milestone is drawn, after a reward is chosen, and when the token is used.
@@ -15,7 +15,7 @@ export function tokenPool(c) {
   const had = new Set([...(c.hadInPool || []), ...lottery({ ...c, bannedAbilities: [] }).map((e) => e.id), ...(c.bannedAbilities || []), ...Object.values(c.lockedAbilities || {}), ...Object.keys(c.passed || {}), ...(c.recentOffers || []).flat(),
     ...(c.pendingMilestones || []).filter((m) => !m.token).flatMap((m) => m.options || [])]);
   // Would it add nothing for this character?
-  const idle = (id) => (id === BALL_7 && c.sevenSpent) || (id === "showstopper" && ownsAbility(c, BALL_4)) || (abilityInfo(id).kind === "mastery" && partyMastery(c));
+  const idle = (id) => (id === BALL_7 && c.sevenSpent) || (abilityInfo(id).kind === "mastery" && partyMastery(c));
   return everyAbilityId(c).filter((id) => !had.has(id) && !tokenLeavesOut(id) && !ownsAbility(c, id) && !idle(id)).map((id) => ({ id, balls: 1 }));
 }
 

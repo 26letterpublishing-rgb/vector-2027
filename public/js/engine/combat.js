@@ -3833,7 +3833,7 @@ export class Combat {
     // Momentum Attack: the run-up this Punch or Slash carries.
     const hexes = (pf.kind === "punch" || pf.kind === "melee") ? this.unit(p.attackerId)?.action?.momentumHexes || 0 : 0;
     const momentum = hexes ? { momentum: 1 + hexes * momentumPerHex(A), momentumHexes: hexes } : {};
-    const show = ownsBall(A, BALL_4) ? { show: POOL.show } : p.showstopper > 1 ? { show: p.showstopper } : {}; // (the 4 Ball: always all of it)
+    const show = ownsBall(A, BALL_4) && ownsAbility(A, "showstopper") ? { show: POOL.show } : p.showstopper > 1 ? { show: p.showstopper } : {}; // (the 4 Ball: always all of it, for someone who has Showstopper)
     // Custom Strikes: the swing's own multiplier.
     const strike = pf.strike && pf.strike.damage !== 1 ? { strike: pf.strike.damage, strikeName: pf.strike.name || "Custom Strike" } : {};
     // Electric damage against a Mech: ×2 (Jason). No weapon is Electric yet.

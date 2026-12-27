@@ -113,6 +113,20 @@ test("7: every PC down starts the fight over, once", () => {
   assert.equal(f.events.filter((e) => e.type === "seven-ball").length, 1);
 });
 
+test("4: the maximum bonus from Showstopper, only for someone who has Showstopper", () => {
+  const show = (...ids) => {
+    const { c, U } = fight([pc("a", 4, ...ids), npc("b")]);
+    return c.attackDamage(U("a").character, { attackerId: "a", targetId: "b", attack: { exertion: 0 }, targetPhase: "decision", outcome: { critical: false }, profile: { kind: "gun", damageAttr: "PER" } }, 10).show;
+  };
+  assert.equal(show("pool-4", "showstopper"), 1.5);
+  assert.ok(!(show("pool-4") > 1));
+  // They can still be offered Showstopper while they own the ball.
+  const c = pc("a", 4, "pool-4");
+  c.attributes.CHA = { ...c.attributes.CHA, dice: [10, 10, 10, 10], visible: true };
+  c.skills = { ...c.skills, Performance: 10, Persuade: 10, Persuasion: 10 };
+  assert.ok(lottery(c).some((e) => e.id === "showstopper"));
+});
+
 test("4: its owner chooses each NPC's first action only", () => {
   const f = fight([pc("a", 4, "pool-4"), npc("b")]);
   let first = null, second = null;
