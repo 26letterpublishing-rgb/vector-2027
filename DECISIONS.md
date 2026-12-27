@@ -8420,3 +8420,8 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - Always ×1.5, but only for someone who has Showstopper. Showstopper can now be offered to someone who already has the ball.
 - Choosing every NPC's first action still works without Showstopper, and the ball can still be offered without it (Jason chose this).
 (* = mine, not confirmed by Jason.)
+
+## Class Ability descriptions leave things to discover too (Jason, 2026-12-26)
+- Overwrite: "Another example of too much info. Don't bother mentioning misses don't use it up. Let players discover this."
+- *The same kind of line was cut from Mark, EMP Burst, Hunter-Killer, Smoke Drop, Advanced Lift, Fetch, Weighted Dice, Signal to Noise, Ping, Hurt Me More, White Phosphorus, Aftermarket, and Mandela Teleport. No rule changed.
+(* = mine, not confirmed by Jason.)

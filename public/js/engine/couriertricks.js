@@ -12,7 +12,7 @@
 //     would go in a hip holster or a sheath*. Loot never finds them (they aren't LOOT_RULES slots); drawing from
 //     one takes half the usual draw time (rules.js drawSecondsOf reads `drawHalf`).
 //   Fetch: when the GM begins a session, each Drone on standby (owned and not broken)* brings a random Cart Mart
-//     item worth 10 Karma or less (35 with Advanced Lift). No weapons, grenades, ammo, attachments or Mechs*.
+//     item worth 10 Karma or less. No weapons, grenades, ammo, attachments or Mechs*.
 //
 // In a fight every change to a character goes through courierChange(): it changes the fighter and emits
 // { type: "courier", unitId, change } so the GM's computer can make the same change to the party roster
