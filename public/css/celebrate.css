@@ -443,10 +443,10 @@ body.reduced .ability-rarity.r-rare span { animation: none; }
   .ability-ball { top: 5px; right: 8px; }
   .ability-ball-spot { width: 28px; height: 28px; }
   .ability-pick:has(.ability-ball) .ability-pick-icon { margin-top: 0; }
-  .ability-pick:has(.ability-ball) .ability-pick-name { padding-right: 62px; }
+  .ability-pick:has(.ability-ball) .ability-pick-name { padding-right: 70px; }
   .ability-pick:has(.ability-ball):has(.ability-lock), .ability-pick:has(.ability-ball):has(.ability-ban) { padding-right: 42px; }
   .ability-pick:has(.ability-ball):has(.ability-lock):has(.ability-ban) { padding-right: 78px; }
-  .ability-pick:has(.ability-ball):has(.ability-lock) .ability-pick-name, .ability-pick:has(.ability-ball):has(.ability-ban) .ability-pick-name { padding-right: 24px; }
+  .ability-pick:has(.ability-ball):has(.ability-lock) .ability-pick-name, .ability-pick:has(.ability-ball):has(.ability-ban) .ability-pick-name { padding-right: 32px; }
   .ability-pick:has(.ability-ball) .ability-lock, .ability-pick:has(.ability-ball) .ability-ban { top: calc(50% + 18px); }
 }
 /* The Attribute award. */

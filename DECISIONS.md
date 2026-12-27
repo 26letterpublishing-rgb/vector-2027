@@ -8399,3 +8399,6 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - *A PC is passed over, and the next one is asked, when they already have that hallucination waiting, it's too early in the campaign for them, or it needs something of their own they don't have (Ghost Eyes' hidden information, the Stats view, a touch screen).
 - *The Newbie Room's "Queue all Hallucinations" is never sent on. #89 is never sent by itself: it follows #88 for whoever saw #88.
 (* = mine, not confirmed by Jason.)
+
+## The ball note on Milestone cards (Jason, 2026-12-26)
+- The "x8 = 8 balls in your pool." line is gone. The number on each card now has an asterisk ("x4*"), and the text under the cards starts with one: "* The higher the number, the more common the pick! ..."

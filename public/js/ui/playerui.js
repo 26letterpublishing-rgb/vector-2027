@@ -501,7 +501,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
             return `<button type="button" class="ability-pick${on ? " locked" : ""}" data-pick="${escapeHtml(id)}" style="--ab:${color};--i:${i}" title="${escapeHtml(a.text)}">
               ${canLock ? `<span class="ability-lock" role="switch" tabindex="0" data-lock="${i}" aria-checked="${on}" aria-label="Lock ${escapeHtml(a.name)} for next Milestone" title="Lock-On: keep this card in its slot">${on ? "🔒" : "🔓"}</span>` : ""}
               ${canBan ? `<span class="ability-ban" role="switch" tabindex="0" data-ban="${escapeHtml(id)}" aria-checked="false" aria-label="Ban ${escapeHtml(a.name)}" title="Ban Hammer: smash this card">🔨</span><span class="ability-banned-stamp" aria-hidden="true">BANNED</span>` : ""}
-              ${machine ? `<span class="ability-ball${flight ? "" : " in"}"><span class="ability-ball-spot"></span><b>x${ballsOf(id)}</b></span>` : ""}
+              ${machine ? `<span class="ability-ball${flight ? "" : " in"}"><span class="ability-ball-spot"></span><b>x${ballsOf(id)}*</b></span>` : ""}
               <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
               <span class="ability-pick-icon">${abilityIcon(a.kind, { color, rainbow: !a.attr, sheen: true })}</span>
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
@@ -509,7 +509,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
               ${(a.rules || [a.text]).filter(Boolean).length ? `<ul class="ability-pick-rules">${(a.rules || [a.text]).filter(Boolean).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
             </button>`;
           }).join("")}</div>
-          ${machine ? `<p class="ball-note"><b lang="ja" aria-hidden="true">玉</b><span>x8 = 8 balls in your pool. The higher the number, the more common the pick! Choose an Ability and all its balls are removed.</span><b lang="ja" aria-hidden="true">運</b></p>` : ""}
+          ${machine ? `<p class="ball-note"><b lang="ja" aria-hidden="true">玉</b><span>* The higher the number, the more common the pick! Choose an Ability and all its balls are removed.</span><b lang="ja" aria-hidden="true">運</b></p>` : ""}
           <div class="milestone-or" aria-hidden="true">
             <svg class="or-word" viewBox="0 0 70 40"><text x="35" y="31" text-anchor="middle">OR</text></svg>
             <svg class="or-arrow" viewBox="0 0 110 70"><path class="or-swoosh" d="M2 40 Q 40 -6 84 36 L 94 30 L 98 66 L 66 50 L 76 44 Q 40 12 2 40 Z"/></svg>
