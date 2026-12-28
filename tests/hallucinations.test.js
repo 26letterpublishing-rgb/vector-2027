@@ -240,7 +240,7 @@ test("the elaborate ones wait for session 4 or Milestone 20, either", async () =
     for (const at of [{ session: 4 }, { milestone: 20 }]) assert.equal(tooEarly(n, at), false);
   }
   // The ones in between: 10 Milestones or 2 sessions, either.
-  assert.equal(MIDDLE.length, 23);
+  assert.equal(MIDDLE.length, 24);
   assert.ok(MIDDLE.every((n) => !ELABORATE.includes(n) && kindOf(n)));
   for (const n of MIDDLE) {
     for (const at of [undefined, { session: 1, milestone: 9 }]) assert.equal(tooEarly(n, at), true);

@@ -71,6 +71,7 @@ import { BALL_12, BALL_15, POOL, cleanPoolRoom, fameOn, lockNetwork, ownsBall, s
 import { spendReverence as spendRev, armRevGlitch, lastAuto } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
 import { applyMazePrize } from "../engine/maze096.js"; // #89 the 096 maze (2026-12-22)
+import { applyHello } from "../engine/hello.js";
 import { applyEscapePrize } from "../engine/escape.js"; // #87 Escape the Network (2026-12-22)
 import { giveThing, NPC } from "../engine/give.js"; // Give (Charm 5)
 import { applyClawPrize, gainAbility } from "../engine/clawprize.js"; // #80 the claw machine (2026-12-21)
@@ -1665,6 +1666,16 @@ export class LobbyHost {
       this.save(); this.broadcast(); this.onChange();
       return;
     }
+    // #92 (2026-12-28): the black screen that says hello: what its ending gives or takes is real (engine/hello.js).
+    if (message.type === "hello-end") {
+      const c = this.characters[playerId];
+      if (!c || !hallucinates(c)) return;
+      const what = applyHello(c, message.end);
+      if (!what) return;
+      this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} talked to the black screen and ${what}.`, unread: false });
+      this.save(); this.broadcast(); this.onChange();
+      return;
+    }
     // #80 (2026-12-21): the claw machine: the ball that fell down the chute is a real Ability. Offers of it are swapped.
     if (message.type === "claw-prize") {
       const c = this.characters[playerId];
@@ -2806,6 +2817,8 @@ export class LobbyGuest {
   escapePrize(prize) { return this.sendLater({ type: "escape-prize", ...prize }, { apply: (c) => { applyEscapePrize(c, prize); return { ok: true }; }, fail: () => {} }); }
   // #89: a coin from the 096 maze, or how it ended.
   mazePrize(prize) { return this.sendLater({ type: "maze-prize", ...prize }, { apply: (c) => { applyMazePrize(c, prize); return { ok: true }; }, fail: () => {} }); }
+  // #92: how the talk ended.
+  helloEnd(end) { return this.sendLater({ type: "hello-end", end }, { apply: (c) => { applyHello(c, end); return { ok: true }; }, fail: () => {} }); }
   // #80: a ball fell down the claw machine's chute.
   clawPrize(id) { return this.sendLater({ type: "claw-prize", id }, { apply: (c) => { if (applyClawPrize(c, id)) refreshOffers(c); return { ok: true }; }, fail: () => {} }); }
   skullFlyBy() { return this.sendLater({ type: "skull-flyby" }, { fail: () => {} }); }

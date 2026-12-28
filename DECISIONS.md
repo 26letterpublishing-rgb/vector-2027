@@ -8508,3 +8508,10 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - GM Settings › Black Market dealers. A removed dealer never comes online again in that campaign (kept with the room and in campaign files).
 - *If they were online, another dealer comes online at once and takes over their listings. *Paid orders stay open for the GM. *Players aren't told. *"Bring back" puts them in the draw again from the next session on. *The last dealer can't be removed.
 (* = mine, not confirmed by Jason.)
+
+## Hallucination #92: "hello, [player name]" (Jason, 2026-12-28: "i love it. #commit")
+- The idea: "Similar to the "i see you" hallucination, this one would require that one to have been activated. It triggers on wakeup, already on screen. Its a black screen with green text", three choices, three rounds, "each unique to the previous answers", "two of the branches could give a reward, like karma or a weapon, and if the player is rude a punishment, like -10 Karma or -1 reverence".
+- Approved on `../03 Other Resources/Hello Hallucination Preview 5.html`: the lines, the rewards (+20 Karma; a Family Heirloom), the four rude endings (-10 Karma twice, -1 Reverence twice), and "3 as it is now".
+- The end: "Random symbols start to overtake all the characters, then every space. Then the symbols start to reveal the app beneath it"; "instead of the symbols looking green at the end just have them reveal the background"; "It should sound more creepy"; red "we will meet someday" that "blinks out character by character"; "Remove the black stroke from the red text".
+- *"i see you" (#2) counts if this phone has shown it in any campaign. *It plays from the start (neither elaborate nor in between). *The choices appear after the first touch, so that touch can't pick one. *A fight or a GM's check ends it; cut short before the last answer, it comes back later. *Someone who hasn't found Reverence yet loses 10 Karma instead. *Karma and Reverence never go below 0. *The GM gets one Inbox line saying what it gave or took. *Reduce flashing: the letters are cut out without flickering.
+(* = mine, not confirmed by Jason.)

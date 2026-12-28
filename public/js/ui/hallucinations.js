@@ -65,6 +65,8 @@ import { buzzAround } from "./housefly.js";
 import { antsMarch } from "./ants.js";
 import { webSpider } from "./webspider.js";
 import { webFly } from "./webfly.js";
+import { helloTalk } from "./hello.js";
+import { applyHello, endFor as helloEnd } from "../engine/hello.js";
 import { holdChart, chartLies } from "./statsview.js";
 import { hasStatsView } from "../engine/statsview.js";
 import { hideSpiderHead, spiderHeadSpot } from "./spiderhead.js";
@@ -493,6 +495,21 @@ async function playMaze() {
       onKarma: (coin) => { send({ coin }); if (own) { own.maze = { ...own.maze, had: coin }; if (own === clock) saveClock(); } },
       onCaught: ({ time, place }) => { send({ caught: Math.round(time * 10) / 10, place }); if (!own) return; own.queue = own.queue.filter((x) => x !== "maze-096"); delete own.maze; if (own === clock) saveClock(); } }), { fight: true });
   } finally { runCardQueue(); }
+}
+// #92: "this one would require that one to have been activated" (Jason): #2, on this phone, in any campaign*.
+const sawISeeYou = () => !ROOM || Boolean(lobbyClient?.newbie) || Number(seen()["black-screen"]) > 0;
+async function playHello() {
+  const own = ROOM ? clock : null, awake = Date.now() - lastInput < AFK_MS;
+  let over = false;
+  // In line until it's over, so a reload or a fight in the middle doesn't lose it (the GM's line comes once).
+  if (own) { if (!own.queue.includes("hello-talk")) own.queue.push("hello-talk"); setTimeout(() => { if (!over) { (own.told ||= []).push("hello-talk"); if (own === clock) saveClock(); } }, 0); }
+  try {
+    await leavable(async (signal) => { over = await helloTalk({ signal, name: joinName(), awake, calm: noFlashOn(), audio: () => { const out = bus(); return out ? { ctx: sound.ctx, out } : null; },
+      endFor: (end) => helloEnd(me(), end), onEnd: (end) => { over = true; if (!end) return; if (ROOM) lobbyClient.helloEnd(end); else applyHello(me(), end); app.sig = ""; } }) || over; }, { fight: true });
+  } catch (e) { over = true; throw e; } finally {
+    if (over && own) { own.queue = own.queue.filter((id) => id !== "hello-talk"); own.told = (own.told || []).filter((id) => id !== "hello-talk"); if (own === clock) saveClock(); }
+    runCardQueue();
+  }
 }
 // #82: Gary plays on their screen for a minute and a half. He opens and closes the real sheet, so he starts only on a bare
 // screen. A fight, or anything that needs the player (a GM's check), ends it at once; unlock cards wait (runCardQueue).
@@ -1115,6 +1132,9 @@ const H = [
   { n: 90, name: "The spider turns their Stats chart into a web and drags their numbers down (they're back once they leave it)", fight: "out", where: () => statsInView(), ok: () => (explore() ? Boolean(me()) : hasStatsView(me())) && !chartLies(), run() { return playWeb(webSpider, 5000); } },
   // #91 (Jason, 2026-12-23; approved on "Fly in the Web - slow fade.html"): the housefly in the same web. The stats stay true.
   { n: 91, name: "A fly gets caught in a web on their Stats chart, and the spider takes it", fight: "out", where: () => statsInView(), ok: () => (explore() ? Boolean(me()) : hasStatsView(me())) && !chartLies(), run() { return playWeb(webFly, 1000); } },
+  // #92 (Jason, 2026-12-28; approved on "Hello Hallucination Preview 5.html"): it talks back. Only for someone who has seen #2
+  // ("i see you"); what it gives and takes is real (engine/hello.js). Cut short before the end, it comes back another time.
+  { n: 92, name: "A black screen says hello and talks with them (what it gives or takes is real)", fight: "out", ok: () => sawISeeYou(), run() { return playHello().catch((e) => console.warn("hallucination 92", e)); } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1249,6 +1269,7 @@ const IDS = {
   33: ["renamed-attributes", "Renamed Attributes"], 34: ["order-fate", "Order's fate"], 35: ["predictable", "Completely predictable"], 36: ["kill-task", "Kill task"],
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
+  92: ["hello-talk", "Hello, [player name]"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
   59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"], 88: ["crying-096", "096 is crying"], 89: ["maze-096", "The 096 maze"], 90: ["web-spider", "Spider on the Stats web"], 91: ["web-fly", "Fly in the Stats web"],
 };
@@ -1537,7 +1558,7 @@ function countSeen(id) {
 }
 let picking = []; // (several can come due in one go)
 const pickNext = () => {
-  const id = pickLeastSeen(H.filter((h) => !h.follows && !locked(h)).map((h) => h.id), seen(), [...clock.queue, ...unseen, ...picking]);
+  const id = pickLeastSeen(H.filter((h) => !h.follows && !locked(h)).filter((h) => h.n !== 92 || sawISeeYou()).map((h) => h.id), seen(), [...clock.queue, ...unseen, ...picking]);
   if (id) picking.push(id);
   return id;
 };
@@ -1553,7 +1574,7 @@ function giveAway(id) {
   lobbyClient.ghostNow({ type: "ghost-send", key, id }).catch(stay);
 }
 // The ones that need something of the player's own (Ghost Eyes' hidden information, the Stats view, two fingers...). The rest wait for their moment.
-const NEEDS_THEIRS = [29, 30, 32, 34, 36, 39, 40, 67, 68, 69, 79, 90, 91];
+const NEEDS_THEIRS = [29, 30, 32, 34, 36, 39, 40, 67, 68, 69, 79, 90, 91, 92];
 function couldHave(id) {
   const c = me(), h = byId(id);
   if (!c || c.deceased || !h || locked(h) || unseen.has(id) || clock?.queue.includes(id) || gifts.some((g) => g.id === id)) return false;
