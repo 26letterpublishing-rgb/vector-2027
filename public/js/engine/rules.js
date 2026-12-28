@@ -457,8 +457,9 @@ export function strengthMultiplier(rating) {
 // The GM's own NPC multiplier modifiers (Jason, 2026-12-08: "I want the GMs to have the ability to direct modify an
 // NPCs multiplier values for melee and firearms" ... "It would be a direct + or - modifer to their normal value").
 // The number is added to the Attribute multiplier (STR for melee, PER for guns) on that kind of attack, never below
-// ×0*; criticals, phase and the rest still stack on top.
+// ×1 (Jason, 2026-12-27; it was ×0*); criticals, phase and the rest still stack on top.
 export const NPC_MULT_MAX = 999; // *
+export const NPC_MULT_MIN = 1; // the lowest the multiplier can go, however big the GM's minus
 export function attackFamily(pf) {
   if (!pf || pf.noMult) return null;
   if (pf.kind === "gun") return "firearms";
@@ -474,7 +475,7 @@ export function npcMultMod(character, pf) {
 export function damageAttrMult(character, attr, pf) {
   const base = strengthMultiplier(attributeRating(character, attr));
   const mod = npcMultMod(character, pf);
-  return mod == null ? base : Math.max(0, base + mod);
+  return mod == null ? base : Math.max(NPC_MULT_MIN, base + mod);
 }
 // For computeDamage's attrMult: the modified multiplier, or null when the GM set none.
 export function npcMultFor(character, pf) {

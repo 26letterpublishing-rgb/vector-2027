@@ -8438,3 +8438,8 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - Jason picked logo 1 of 6 (the pixel eye from the lore videos, redrawn), animated: "the iris/pupil should go back and forth from their current look to circular". "Maybe we could put the eye icon somewhere small in a corner, both on the phones and in the app itself for Network tasks", then "perfect" to the preview, where top right (in place of the blinking dot) was my pick.
 - `ui/networkeye.js`, used by ui/netsection.js and both cards in ui/netachievement.js. It holds still ("see if animating it is perceptable. if not don't animate it": at 30 pixels wide it isn't). *Magenta on OBJECTIVE FAILED. The green pins stay.
 (* = mine, not confirmed by Jason.)
+
+## An NPC's damage multiplier never goes below ×1 (Jason, 2026-12-27)
+- "Im not a fan of a multiplier being allowed at 0. i think x1 should be the minimum". Melee ± and Firearms ± now stop at ×1 (they stopped at ×0*), in the damage and in the editor's hint. ×1 is the plain damage dice.
+- *Penalties from other rules (a blast's ×0.5, the Redline crash's ×0.5) are unchanged.
+(* = mine, not confirmed by Jason.)

@@ -12,7 +12,7 @@ import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcW
 import { SLOT_NAMES, pointText } from "./engine/armor.js";
 import { GEAR_MOVE } from "./engine/gearmove.js";
 import { itemArt } from "./ui/itemart.js";
-import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax, attributeRating, strengthMultiplier, NPC_MULT_MAX } from "./engine/rules.js";
+import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax, attributeRating, strengthMultiplier, NPC_MULT_MAX, NPC_MULT_MIN } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
 import { BM_RULES, bmOutcomesFor, maxTellMinutes } from "./engine/blackmarket.js";
 import { bmArtURL } from "./ui/blackmarket.js";
@@ -465,7 +465,7 @@ const npcArmorText = (c) => {
 };
 const fmtMult = (n) => String(Math.round(n * 10) / 10);
 // "×25 from PER" or "×25 from PER → ×30".
-const multHint = (base, mod, from) => `×${fmtMult(base)} from ${from}${Number.isFinite(mod) && mod !== 0 ? ` → <b>×${fmtMult(Math.max(0, base + mod))}</b>` : ""}`;
+const multHint = (base, mod, from) => `×${fmtMult(base)} from ${from}${Number.isFinite(mod) && mod !== 0 ? ` → <b>×${fmtMult(Math.max(NPC_MULT_MIN, base + mod))}</b>` : ""}`;
 function npcAutoThreshold(t) { return hpThreshold(buildNpc({ ...t, threshold: null }, "preview")); }
 // Extra Stability (Jason, 2026-12-20; engine/extrastability.js): for boss fights.
 const extraStabilityText = (n) => (n > 0 ? `<b>${CONFIG.stabilityMarks + n} ○</b> Stability in all, plus ${CONFIG.coreMarks} ✕ Core. Every hit that gets past armor breaks at least one.` : `For bosses: ○ marks on top of the usual ${CONFIG.stabilityMarks}.`);

@@ -28,9 +28,11 @@ test("the GM's + or − is added to STR's for melee and PER's for guns only", ()
   assert.equal(d.applied, 10 * 15 * 2 * 2); // critical and phase still stack
 });
 
-test("a big minus stops at ×0", () => {
+test("a big minus stops at ×1 (Jason, 2026-12-27)", () => {
   const c = buildNpc({ ...base, firearmsMult: -100 }, "n3");
-  assert.equal(npcMultFor(c, gun), 0);
+  assert.equal(npcMultFor(c, gun), 1);
+  const d = computeDamage({ raw: 10, strRating: 16, attrMult: npcMultFor(c, gun), critical: true, targetPhase: "decision" });
+  assert.equal(d.applied, 20); // plain dice × the critical
 });
 
 test("modifiers are checked", () => {
