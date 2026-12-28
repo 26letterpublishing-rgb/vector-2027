@@ -8486,3 +8486,9 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - Preview: `../03 Other Resources/Kill Task Hallucination Preview.html`, waiting for approval. *#36 keeps its number and is swapped in one change, so the old one stays until then.
 - *In the preview: JUST FOR YOU, "Kill [PC].", 5000 Karma, a tap anywhere on the card (its buttons too) ends it in about 0.8 s with a static burst.
 (* = mine, not confirmed by Jason.)
+
+## Hallucination #33 is replaced (Jason, 2026-12-28)
+- "The hallucination that shows you a hidden attribute should be removed. Theres too short of a window for it to have any effect. Replace that hallucination with one where all your attributes are renamed for 4 minutes, to similar words (Health becomes Constitution, Dexterity becomes Agility, etc)"
+- Preview: `../03 Other Resources/Renamed Attributes Preview.html`, waiting for approval. *#33 keeps its number and is swapped in one change, so the old one stays until then.
+- *The other words: Might MIG, Resolve RES, Wits WIT, Senses SEN, Presence PRE, Reflexes REF, Void VOI (with Constitution CON, Agility AGI). Each short name must differ from the real one, because the cards show only that once all eight are unlocked. *Everywhere on that phone, colors and numbers unchanged.
+(* = mine, not confirmed by Jason.)
