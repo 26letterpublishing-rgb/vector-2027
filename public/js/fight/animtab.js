@@ -209,6 +209,7 @@ const GHOST_STAGE = {
   "dealer-honesty": { before: (c) => (Object.keys(c.bm?.showing || {}).length ? null : { character: { ...c, bm: { ...(c.bm || {}), showing: [{ id: "sample", dealer: BM_DEALERS[0].name }] } } }) },
   "network-rating": { before: (c) => (Object.keys(c.network?.ratings || {}).length ? null : { character: { ...c, network: { ...(c.network || {}), ratings: { [NETWORK_STATS[0].key]: 7 } } } }) },
   "order-fate": { before: (c) => ((c.bmOrders || []).some((o) => o.status !== "done" && o.outcome) ? null : { character: { ...c, bmOrders: [...(c.bmOrders || []), { id: "ge-sample", name: "Sample order", dealer: BM_DEALERS[0].name, status: "shipping", outcome: "fake" }] } }) },
+  "hexbert": { before: async () => { app.showMap?.(); scrollTo(0, 0); await wait(300); } },
   "chapter-banner": { before: () => ({ chapter: "The Long Night" }) },
 };
 async function previewHallucination(root, id) {

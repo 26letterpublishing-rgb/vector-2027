@@ -234,7 +234,7 @@ test("categories: what can play while away, and just after the touch that ends i
 });
 
 test("the elaborate ones wait for session 4 or Milestone 20, either", async () => {
-  assert.deepEqual(ELABORATE, [42, 69, 75, 80, 82, 87, 88, 89]);
+  assert.deepEqual(ELABORATE, [42, 69, 75, 80, 82, 87, 88, 89, 93]);
   for (const n of ELABORATE) {
     for (const at of [undefined, { session: 3, milestone: 19 }]) assert.equal(tooEarly(n, at), true);
     for (const at of [{ session: 4 }, { milestone: 20 }]) assert.equal(tooEarly(n, at), false);

@@ -162,7 +162,7 @@ export function canPlayNow(h, inFight) {
 export const KINDS = {
   free: [2, 3, 5, 9, 13, 14, 39, 41, 50, 51, 56, 59, 63, 65, 66, 70, 74, 78, 83, 84, 86],
   triggered: [22, 23, 24, 25, 26, 27, 28, 31, 37, 43, 47, 54, 55, 60, 64, 68, 72, 76, 81, 85, 87, 89],
-  waits: [4, 6, 7, 8, 10, 11, 12, 17, 38, 42, 44, 45, 46, 61, 62, 69, 71, 75, 77, 80, 82],
+  waits: [4, 6, 7, 8, 10, 11, 12, 17, 38, 42, 44, 45, 46, 61, 62, 69, 71, 75, 77, 80, 82, 93],
   wake: [21, 48, 49, 52, 73, 92],
   change: [1, 15, 16, 18, 19, 20, 29, 30, 32, 33, 34, 35, 36, 40, 53, 57, 58, 67, 79, 88, 90, 91],
 };
@@ -173,7 +173,7 @@ export const kindOf = (n) => Object.keys(KINDS).find((k) => KINDS[k].includes(n)
 // Then: "change the middle and elaborate requirements to either or": one of the two is enough. Then: "reduce the milestone
 // and session requirements by half, rounded down": 6 and 18 became 3 and 9; 3 and 10 became 1 and 5.
 // Then the sessions went up by one, to 4 and 2, and the Milestones to 20 and 10.)
-export const ELABORATE = [42, 69, 75, 80, 82, 87, 88, 89];
+export const ELABORATE = [42, 69, 75, 80, 82, 87, 88, 89, 93];
 export const ELABORATE_FROM = { session: 4, milestone: 20 };
 // The ones in between, neither simple nor elaborate (Jason, 2026-12-22): "non-simple hallucinations require at least 10
 // milestones or 6 sessions." Either is enough. The elaborate ones come later; #81 (the cosmos)

@@ -66,6 +66,7 @@ import { antsMarch } from "./ants.js";
 import { webSpider } from "./webspider.js";
 import { webFly } from "./webfly.js";
 import { helloTalk } from "./hello.js";
+import { hexbert } from "./hexbert.js";
 import { applyHello, endFor as helloEnd } from "../engine/hello.js";
 import { holdChart, chartLies } from "./statsview.js";
 import { hasStatsView } from "../engine/statsview.js";
@@ -530,6 +531,14 @@ async function playCat() {
   const back = app.showMap?.(), out = bus(), from = Date.now() - 2000;
   try { await blackCat({ calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, drop: () => inFight() || onStats(), hush: () => app.gmCallAt > from }); }
   finally { back?.(); }
+}
+// #93: only with the map itself on screen, all of it. The Stats view, a fight, a GM's check or a dice window ends it; it waits under an open sheet or card.
+const mapInView = () => { const r = $("map")?.getBoundingClientRect(); return Boolean(r?.width) && r.top >= 0 && r.bottom <= innerHeight; };
+const overMap = () => $("scrim")?.classList.contains("on") || $("cabinet")?.classList.contains("open") || Boolean(document.querySelector(POPUPS));
+const hexbertCan = () => showing() && Boolean(me()) && !onStats() && !overMap() && !app.cardOpen && !app.cardQueue?.length && mapInView();
+async function playHexbert() {
+  const out = bus();
+  await leavable((signal) => hexbert({ svg: $("map"), calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, covered: overMap, drop: () => signal.aborted || mustGo() || onStats() || Boolean(document.querySelector(".practice-layer")) }), { fight: true });
 }
 // #85: "the table is sick of waiting for you to act". After this player's next action, a quiet "It's about time.";
 // on their next turn the Command Window turns on them until they choose ("Finally!"). The GM's pause hides it.
@@ -1135,6 +1144,8 @@ const H = [
   // #92 (Jason, 2026-12-28; approved on "Hello Hallucination Preview 5.html"): it talks back. Only for someone who has seen #2
   // ("i see you"); what it gives and takes is real (engine/hello.js). Cut short before the end, it comes back another time.
   { n: 92, name: "A black screen says hello and talks with them (what it gives or takes is real)", fight: "out", ok: () => sawISeeYou(), run() { return playHello().catch((e) => console.warn("hallucination 92", e)); } },
+  // #93 (Jason, 2026-12-28; approved on "Hexbert Hallucination Preview 2.html"): "anytime outside of combat, while the stats screen is not showing".
+  { n: 93, name: "The map rises into an arcade board and a game plays itself on it (H*xbert)", fight: "out", ok: hexbertCan, run() { return playHexbert().catch((e) => console.warn("hallucination 93", e)); } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1269,6 +1280,7 @@ const IDS = {
   33: ["renamed-attributes", "Renamed Attributes"], 34: ["order-fate", "Order's fate"], 35: ["predictable", "Completely predictable"], 36: ["kill-task", "Kill task"],
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
+  93: ["hexbert", "H*xbert"],
   92: ["hello-talk", "Hello, [player name]"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
   59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"], 88: ["crying-096", "096 is crying"], 89: ["maze-096", "The 096 maze"], 90: ["web-spider", "Spider on the Stats web"], 91: ["web-fly", "Fly in the Stats web"],
@@ -1574,7 +1586,7 @@ function giveAway(id) {
   lobbyClient.ghostNow({ type: "ghost-send", key, id }).catch(stay);
 }
 // The ones that need something of the player's own (Ghost Eyes' hidden information, the Stats view, two fingers...). The rest wait for their moment.
-const NEEDS_THEIRS = [29, 30, 32, 34, 36, 39, 40, 67, 68, 69, 79, 90, 91, 92];
+const NEEDS_THEIRS = [29, 30, 32, 34, 36, 39, 40, 67, 68, 69, 79, 90, 91, 92, 93];
 function couldHave(id) {
   const c = me(), h = byId(id);
   if (!c || c.deceased || !h || locked(h) || unseen.has(id) || clock?.queue.includes(id) || gifts.some((g) => g.id === id)) return false;
