@@ -8474,5 +8474,5 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 (* = mine, not confirmed by Jason.)
 
 ## Mandela Effect's Difficulties are suggestions (Jason, 2026-12-27)
-- "Someone has been dead for three years" stays at 20, "but tell the GM this is just a suggestion. If the GM doesn't want to allow the player to 'deathnote' someone at any time just because they got NUL 20 don't allow it. Give more than 3 examples". Handbook only; the app has no table. *The five new examples and their numbers.
+- "Someone has been dead for three years" stays at 20, "but tell the GM this is just a suggestion. If the GM doesn't want to allow the player to 'deathnote' someone at any time just because they got NUL 20 don't allow it. Give more than 3 examples". Handbook only; the app has no table. The five new examples and their numbers: "This is all good!"
 (* = mine, not confirmed by Jason.)
