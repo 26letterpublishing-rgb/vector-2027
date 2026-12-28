@@ -336,6 +336,16 @@ export function sessionRise(network, random = Math.random) {
   return rise;
 }
 
+// Every Milestone after Milestone 5 (Jason, 2026-12-27) also rolls 1D4 in secret for each character:
+// 1 nothing, 2-3 +1%, 4 +2%. Nobody is told; the score just moves. Returns what it added.
+export const MILESTONE_RISE = { after: 5, byRoll: [0, 1, 1, 2] };
+export function milestoneRise(network, milestone, random = Math.random) {
+  if (!network || !(milestone > MILESTONE_RISE.after)) return 0;
+  const rise = MILESTONE_RISE.byRoll[Math.floor(random() * 4)];
+  network.vectorScore = clampScore(network.vectorScore + rise);
+  return rise;
+}
+
 // What a player's device is sent: hidden ratings stay on the GM's computer
 // until the meters appear (above 75%), and Elimination only once it's set.
 export function playerNetworkView(network) {

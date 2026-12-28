@@ -112,7 +112,7 @@ import { runFetch, listNames } from "../engine/couriertricks.js"; // Drone Sheph
 import { addRecord } from "../engine/record.js";
 import { topDamageKey, cleanTopDamage } from "../engine/topdamage.js";
 import { gravesKey, cleanGraves, addGrave, graveOf, markDeath } from "../engine/graves.js"; // the party's dead (the graveyard)
-import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionRise, upgradeNetwork, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
+import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionRise, milestoneRise, upgradeNetwork, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
 // reroll a roll. It stays off a player's sheet until the GM awards the first
@@ -1161,6 +1161,8 @@ export class LobbyHost {
       const teacher = this.characters[t.teacher], student = this.characters[t.student];
       this.toInbox({ from: t.teacher, fromName: teacher.name, to: "gm", toName: "GM", unread: false, text: `Mentor: ${teacher.name} taught ${student.name} +1 ${t.skill} (now ${student.skills[t.skill]}).` });
     }
+    // After Milestone 5: a secret 1D4 each for the Vector Score (engine/network.js). No message to anyone, the GM included.
+    for (const c of Object.values(this.characters)) if (!c.deceased) milestoneRise(c.network, n, rng);
     for (const pid of Object.keys(this.characters)) this.streamEvent("cards", pid, { what: "milestone", n });
     this.save();
     this.broadcast();
