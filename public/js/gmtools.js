@@ -2,6 +2,7 @@
 // (the Script tab and the floating Quick Check panel are in gmstory.js).
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
+import { GROWTH } from "./engine/networkgrowth.js";
 import { closedSections, foldCard, foldable, setSectionClosed, settingsOrder } from "./ui/gmsettings.js";
 import { milestoneXp } from "./engine/abilities.js";
 import { ATTRIBUTES, ATTRIBUTE_NAMES, EVERY_SKILL, SECRET_SKILLS, CONFIG } from "./engine/config.js";
@@ -316,7 +317,7 @@ function networkHTML(ui) {
   return `<div class="gm-panel">
     ${tools}
     <section class="tool-card"><h2>Network ratings</h2>
-      <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score rises: gibberish lines appearing above ${GIBBERISH_FROM}% (all five by ${GIBBERISH_FULL}%), meters above ${SLIDERS_FROM}% (scrambled text and random levels; true levels from ${TRUE_VALUES_AT}%), clear plain words at ${CLEAR_AT}% and up. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
+      <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score rises: gibberish lines appearing above ${GIBBERISH_FROM}% (all five by ${GIBBERISH_FULL}%), meters above ${SLIDERS_FROM}% (scrambled text and random levels; true levels from ${TRUE_VALUES_AT}%), clear plain words at ${CLEAR_AT}% and up. From ${GROWTH.from}% up, one of them may rise by 1 each time you begin a session; they never fall by themselves. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
       <div class="gm-net-wrap"><table class="gm-net-table">
         <tr><th>PC</th>${NETWORK_STATS.map((s) => `<th title="${s.label}">${s.short}:</th>`).join("")}<th title="Elimination">E:</th><th>Vector</th><th title="Credit Score">Credit</th></tr>
         ${rows}

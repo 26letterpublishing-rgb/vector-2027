@@ -70,6 +70,7 @@ test("the most balls it can have, and the order: common first", () => {
     for (const s of EVERY_SKILL) c.skills[s] = 14;
     c.network.vectorScore = 200; if (id !== "revered-advancement") c.xp = 0; else c.xp = 500;
     if (id.startsWith("ge:")) c.className = "Ghostwalker";
+    if (id === "ce:chaotic-nature") c.milestonesSeen = 6; // its peak
     assert.equal(mostBalls(id), lottery(c).find((e) => e.id === id)?.balls, id);
   }
   assert.equal(mostText("ge:overwrite"), "1 every 12 Milestones"); assert.equal(mostText("ban-hammer"), "up to 12, plus passes");

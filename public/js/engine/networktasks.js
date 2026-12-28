@@ -6,6 +6,7 @@
 // make tasks: now, at a random time, for one player ("Just for you"), for anyone, or as a chain of events.
 // Players can also "Request Something" (c.netRequest) for 100+ Karma.
 import { NETWORK_TASKS } from "./networktasklist.js";
+import { CHAOTIC_NATURE, hasChaoticNature } from "./network.js";
 
 export const NET_RULES = {
   maxTasks: 5,
@@ -345,6 +346,7 @@ export function approveTask(net, characters, pid, id, now, rng = Math.random) {
   c.netTasks = c.netTasks.filter((x) => x !== t);
   c.karma = (c.karma || 0) + t.karma;
   let drop = rng() < NET_RULES.vectorDropBigChance ? NET_RULES.vectorDropBig : NET_RULES.vectorDrop;
+  if (hasChaoticNature(c)) drop += CHAOTIC_NATURE.taskDrop;
   if (ownsPerk(c, "ge:unwritten")) drop = 0; // Unwritten (Ghost Eyes)
   if (c.network) c.network.vectorScore = Math.max(0, (Number(c.network.vectorScore) || 0) - drop);
   (net.log ||= []).push({ pid, name: c.name, teaser: t.teaser, karma: t.karma, at: now });

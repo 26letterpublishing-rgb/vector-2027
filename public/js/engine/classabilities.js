@@ -75,6 +75,9 @@ export const CHAOS_ENGINEER = [
   { id: "ce:double-or-nothing", title: "Double or Nothing", kind: "combat", attr: "CHA", from: sk("Gambling"), ownClass: 5, text: "Once per fight, take an action (0.5 s Preparation, 1 s Execution, 0.5 s Recovery): for the rest of the fight every hit by anyone, allies, enemies and you, deals ×2." },
   { id: "ce:critical-mass", title: "Critical Mass", kind: "combat", attr: "INT", from: sk("Mathematics"), ownClass: 5, text: "Take an action. While it executes (4 s), you can't take damage, and a d20 sets an Amp for every hit by anyone: +0.1 per point." },
   { id: "ce:weighted-dice", title: "Weighted Dice", kind: "both", attr: "INT", from: sk("Gambling", 4), ownClass: 6, text: "Once per session, make one of your own rolls come up with every die on its maximum." },
+  // Jason (2026-12-27): "After Milestone 2, it gains 1 Ball. Each additional Milestone doubles its balls, up to 16. Then each
+  // milestone halves the balls, down to 1." No Attribute or Skill*. The rolls: network.js, networktasks.js.
+  { id: "ce:chaotic-nature", title: "Chaotic Nature", kind: "roleplay", attr: null, color: "#b6f03c", milestoneBalls: { from: 2, top: 16 }, text: "Each Milestone, your Vector Score rises 1D6%. Each Network Task you complete lowers it by 2% more." },
 ];
 
 export const BLACK_COURIER = [

@@ -46,7 +46,7 @@ applyColorblind(colorblindMode());
 // Class and Race Abilities have no Attribute: their own ball colours.
 export const POOL_COLORS = { class: "#f1f5f9", race: "#c08457" };
 // An Ability's ball colour (info from abilityInfo).
-export const abilityColor = (info) => POOL_COLORS[info?.pool] || ATTRIBUTE_COLORS[info?.attr] || "#ffcf42";
+export const abilityColor = (info) => info?.color || POOL_COLORS[info?.pool] || ATTRIBUTE_COLORS[info?.attr] || "#ffcf42";
 
 const FULL_NAMES = {
   Strength: "STR", Dexterity: "DEX", Health: "HTH", Willpower: "WIL",

@@ -87,7 +87,7 @@ export function ballNeeds(id) {
   if (!e) return [];
   const rated = Object.entries(e.rating || {}).map(([a, r]) => (r > 1 ? at(a, r) : seen(a)));
   return [{ cls }, ...[].concat(e.needs || []).map(own), ...(e.orScore ? [any(...rated, score(e.orScore))] : rated),
-    ...Object.entries(e.skills || {}).map(([k, r]) => skill(k, r)), ...(e.ownClass ? [{ owned: e.ownClass, cls }] : []), ...(e.cyber ? [{ cyber: e.cyber }] : [])];
+    ...Object.entries(e.skills || {}).map(([k, r]) => skill(k, r)), ...(e.ownClass ? [{ owned: e.ownClass, cls }] : []), ...(e.cyber ? [{ cyber: e.cyber }] : []), ...(e.milestoneBalls ? [note(`${e.milestoneBalls.from} Milestones completed`)] : [])];
 }
 
 // How many balls it has when its needs are just met (the first way in, nothing more).
@@ -102,6 +102,7 @@ export function firstBalls(id) {
   if (s?.sources || s?.balls) return (s.sources || [s]).reduce((n, x) => n + at(x.balls, levels[x.skill || x.rating]), 0);
   if (s) return id === "vector" ? 1 : s.ballsFor({});
   if (GHOST[id]) return ghostBalls(GHOST[id], { className: GHOST[id].className, milestonesSeen: GHOST[id].ballsPerMilestones }) || 1;
+  if (e?.milestoneBalls) return 1;
   if (e) return e.from ? [].concat(e.from).reduce((n, f) => { const steps = (levels[f.skill || f.rating] || 0) - f.start; return n + (steps < 0 ? 0 : 2 ** Math.min(4, steps)); }, e.noBonus ? 0 : CLASS_BONUS) : heritageBalls({ ...e, pool: "class" });
   return 1;
 }
@@ -116,6 +117,7 @@ export function mostBalls(id) {
   if (id === "well-rounded") return WELL_ROUNDED.balls[0][1];
   if (s?.sources || s?.balls) return extra + (s.sources || [s]).reduce((n, x) => n + top(x.balls), 0);
   if (g) return extra + (g.ballsByNul ? top(g.ballsByNul) : g.ballsPerMilestones ? 1 : Math.max(g.ownBalls || 0, ghostBalls(g)));
+  if (e?.milestoneBalls) return extra + e.milestoneBalls.top;
   if (e?.from) return extra + [].concat(e.from).reduce((n) => n + 16, e.noBonus ? 0 : CLASS_BONUS);
   return extra + firstBalls(id);
 }

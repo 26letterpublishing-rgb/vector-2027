@@ -8451,3 +8451,13 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 (* = mine, not confirmed by Jason.)
 - Bug fixed (Jason: "Fix the bug"): undoing any item use cut a Vector Score above 100% down to 100%. It now stops at 200% like everything else.
 - "The Handbook should mention it" (the secret 1D4): queued for the next #commit of the book.
+
+## The Network ratings rise by themselves (Jason, 2026-12-27)
+- "id like some way that the Network stats raise on their own, based on the characters stats and their Vector score. Never Elimination, but the rest would slooooowly increase by themselves after Vector score 50+ ... around 80 Milestones or 20 sessions before any of them go over 50%." To my suggestion: "i like this. build it".
+- engine/networkgrowth.js, at Begin Session, from a Vector Score of 50% (*counted after the session's +3-5%): one of the five is drawn like a ball (1, +1 for every 2 levels in the better of its two Skills), then a secret 1D10 must beat its number for +1. Finance: Gambling, Mathematics. Punctuality: Vehicles, Navigate. Criminality: Thievery, Firearms. Observation: Computers, Awareness. Reputation: Deceive, Intimidate.
+- Simulated: the first one over 5 comes around session 21 (a specialist about 17). They never fall by themselves; the GM can still type any number. *The dead don't roll. The Cue Ball keeps all at 0.
+
+## Chaotic Nature (Chaos Engineer; Jason, 2026-12-27)
+- "After Milestone 2, it gains 1 Ball. Each additional Milestone doubles its balls, up to 16. Then each milestone halves the balls, down to 1." "Each Milestone gain 1D4 to your Vector score. Completes Network Tasks reduce your Vector score by an additional 2 per task", then "1D6 instead of 1D4". Approved on Chaotic Nature Preview 2.html: ball, icon, card text, and that it needs no Attribute or Skill, starts at the next Milestone, counts Milestones earned alone, and adds to the secret 1D4.
+- *Milestones earned alone count for its balls too. *Unwritten still means a task takes nothing at all.
+(* = mine, not confirmed by Jason.)

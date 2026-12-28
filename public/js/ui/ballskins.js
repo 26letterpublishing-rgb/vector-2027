@@ -69,7 +69,27 @@ function baseball(g, W, H) {
     for (const k of [-1, 1]) onBall(g, W, H, [at(0, 0.012 * k), at(0.058, 0.012 * k), at(0.128, 0.17 * k), at(0.07, 0.17 * k)]);
   }
 }
+// Chaotic Nature: wildflowers of clashing colors on dark leaves (Jason approved the preview, 2026-12-27).
+function wildflowers(g, W, H, r) {
+  fill(g, W, H, "#0c3a20");
+  for (let k = 0; k < 150; k += 1) {
+    const x = r() * W, y = r() * H, s = 9 + r() * 11, t = r() * TAU;
+    wrap(g, W, () => { g.translate(x, y); g.rotate(t); g.fillStyle = ["#14532d", "#1f7a3f", "#2fbf5b", "#0f4a2a"][k % 4]; g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * 0.7, s, 0); g.quadraticCurveTo(0, s * 0.7, -s, 0); g.fill(); });
+  }
+  const cols = ["#ff3fa4", "#ffd93b", "#8b45ff", "#45e0ff", "#ff8a1e", "#e5383b", "#f7f9fc", "#b6f03c"];
+  scatter(44, r).forEach(([x, y], i) => {
+    const s = 9 + r() * 9, t = r() * TAU, n = [5, 6, 4, 8, 5, 7][i % 6], thin = n > 6, one = cols[i % 8], two = cols[(i * 3 + 4) % 8];
+    const petal = (long, wide, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(s * 0.62, 0, s * long, s * wide, 0, 0, TAU); g.fill(); };
+    wrap(g, W, () => {
+      g.translate(x, y); g.rotate(t);
+      for (let k = 0; k < n; k += 1) { petal(0.56, thin ? 0.26 : 0.36, "rgba(0,0,0,.35)"); petal(0.5, thin ? 0.21 : 0.31, one); g.rotate(TAU / n); }
+      g.fillStyle = one === two ? "#14161c" : two; disc(g, 0, 0, s * 0.27);
+    });
+  });
+}
+
 export const PATTERNS = {
+  wildflowers: (g, W, H, _c, _o, r) => wildflowers(g, W, H, r),
   earth: (g, W, H) => paintEarth(g, W, H),
   token: (g, W, H) => paintToken(g, W, H),
   moon: (g, W, H) => paintMoon(g, W, H),
@@ -200,7 +220,7 @@ export const DESIGNS = {
   "ce:wildcard": ["cards", "W", "K", "R"], "ce:flash-crowd": ["stars", "M", "Y", "C"], "ce:change-of-plans": ["halves", "T", "O", "K"], "ce:kismet": ["sky", "P", "I", "Y"],
   "ce:blackout": ["solid", "K"], "ce:agent-of-chaos": ["splat", "W", "P", "L", 20], "ce:black-swan": ["scales", "K", "A", "X"], "ce:unpredictable": ["plaid", "M", "L", "K"],
   "ce:network-discount": ["text", "K", "G", "L", "%"], "ce:inverted-outcome": ["check", "W", "K", "", 8], "ce:luck-snowball": ["dots", "B", "W", "C"], "ce:double-or-nothing": ["text", "R", "W", "Y", "×2"],
-  "ce:critical-mass": ["hazard", "K", "Y", "K"], "ce:weighted-dice": ["cards", "R", "W", "", "⚅⚅⚄"],
+  "ce:critical-mass": ["hazard", "K", "Y", "K"], "ce:weighted-dice": ["cards", "R", "W", "", "⚅⚅⚄"], "ce:chaotic-nature": ["wildflowers", "@"],
   // --- Black Courier: parcels, tape, money ---
   "bc:prime-perks": ["belt", "B", "Y", "W"], "bc:back-alleys": ["bricks", "X", "K"], "bc:dead-drops": ["drip", "A", "K"], "bc:package-sense": ["plaid", "U", "E", "R"],
   "bc:no-questions-asked": ["text", "K", "W", "", "?"], "bc:customs-clearance": ["hazard", "W", "R", "B"], "bc:vouched-for": ["hearts", "W", "M"], "bc:off-the-books": ["bands", "W", "B", "R", 9],

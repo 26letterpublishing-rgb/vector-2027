@@ -112,6 +112,7 @@ import { runFetch, listNames } from "../engine/couriertricks.js"; // Drone Sheph
 import { addRecord } from "../engine/record.js";
 import { topDamageKey, cleanTopDamage } from "../engine/topdamage.js";
 import { gravesKey, cleanGraves, addGrave, graveOf, markDeath } from "../engine/graves.js"; // the party's dead (the graveyard)
+import { growRating } from "../engine/networkgrowth.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionRise, milestoneRise, upgradeNetwork, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -1400,6 +1401,7 @@ export class LobbyHost {
     for (const c of Object.values(this.characters)) {
       c.network ||= newNetwork();
       drops[c.name] = { drop: sessionRise(c.network), credit: creditTick(c.network, c.karma) };
+      growRating(c); // from a Vector Score of 50%, one of the five ratings may rise (engine/networkgrowth.js)
       delete c.practiceRollSpent; // Practice Roll: a new session, a new cheap reroll
     }
     // The Magic 8 Ball's awards end with the session.

@@ -27,6 +27,7 @@ import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
 import { REAL_CLASS_ABILITIES, GHOST_EYES, CLASS_BONUS, GHOST_HIGH_BALLS } from "./classabilities.js";
 import { cyberCount, characterMilestones } from "./cybernetics.js";
+import { milestonesEarned } from "./network.js";
 
 // The universal Abilities: one of each per Attribute. balls[rating] = how many
 // balls it has at that Attribute Rating (ratings above the last listed keep
@@ -1074,7 +1075,14 @@ export function formulaBalls(character, from, noBonus = false) {
 // ones "loose balls after 8 so that they become more rare later on"; timed
 // by the Mid-game unlock, not the Milestone count; only Common). Class 4 -> 2,
 // Race 2 -> 1; never below 1.
+// milestoneBalls (Chaotic Nature): 1 ball after `from` Milestones, doubling with each one up to `top`, then halving down to 1.
+export function milestoneBalls({ from, top }, done) {
+  if (done < from) return 0;
+  const up = 2 ** (done - from);
+  return up <= top ? up : Math.max(1, Math.floor((top * top) / up));
+}
 export function heritageBalls(e, character = null) {
+  if (e.milestoneBalls) return milestoneBalls(e.milestoneBalls, milestonesEarned(character));
   if (e.from) return formulaBalls(character, e.from, e.noBonus);
   const base = e.balls ?? TIER_BALLS[e.pool]?.[e.tier || "common"] ?? 1;
   const faded = e.balls == null && (e.tier || "common") === "common" && character && ownedFromPool(character, e.pool) >= MID_OPENS[e.pool]; // fixed balls (Cyborg Ninja) never fade
@@ -1156,7 +1164,7 @@ function heritageInfo(id) {
   for (const [kind, table] of [["class", CLASS_ABILITIES], ["race", RACE_ABILITIES]]) {
     for (const [name, list] of Object.entries(table)) {
       const e = list.find((x) => x.id === id);
-      if (e) return { id, kind: id, attr: e.attr || null, pool: kind, name: e.title, text: e.text, tier: e.tier || "common", rules: e.rules, tag: `${name} ${kind === "class" ? "Class" : "Race"}`, effectKind: e.kind };
+      if (e) return { id, kind: id, attr: e.attr || null, pool: kind, name: e.title, text: e.text, tier: e.tier || "common", rules: e.rules, tag: `${name} ${kind === "class" ? "Class" : "Race"}`, effectKind: e.kind, ...(e.color ? { color: e.color } : {}) };
     }
   }
   const m = /^ph:(class|race):([a-z0-9-]+):(\d+)$/.exec(String(id || ""));
@@ -1216,7 +1224,9 @@ function fullLottery(character) {
     if (balls > 0) list.push({ id, balls });
   }
   for (const e of heritagePools(character)) {
-    if (!ownsAbility(character, e.id) && heritageOpen(character, e)) list.push({ id: e.id, balls: heritageBalls(e, character) });
+    if (ownsAbility(character, e.id) || !heritageOpen(character, e)) continue;
+    const balls = heritageBalls(e, character);
+    if (balls > 0) list.push({ id: e.id, balls });
   }
   for (const e of GHOST_EYES) {
     const balls = ghostBalls(e, character);

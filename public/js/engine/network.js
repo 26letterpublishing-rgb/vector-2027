@@ -342,10 +342,15 @@ export function sessionRise(network, random = Math.random) {
 // Milestone is on the character (milestonesSeen, or record.own through addAward).
 export const MILESTONE_RISE = { after: 5, byRoll: [0, 1, 1, 2] };
 export const milestonesEarned = (c) => (Number(c?.milestonesSeen) || 0) + (Number(c?.record?.own) || 0);
+// Chaotic Nature (Chaos Engineer; Jason, 2026-12-27): "Each Milestone gain" 1D6% as well, from the first Milestone after
+// they take it*, and each Network Task takes 2% more (engine/networktasks.js).
+export const CHAOTIC_NATURE = { id: "ce:chaotic-nature", die: 6, taskDrop: 2 };
+export const hasChaoticNature = (c) => (c?.abilities || []).some((a) => (a.id || a.name) === CHAOTIC_NATURE.id);
 export function milestoneRise(c, random = Math.random) {
   const network = c?.network;
-  if (!network || c.deceased || !(milestonesEarned(c) > MILESTONE_RISE.after)) return 0;
-  const rise = MILESTONE_RISE.byRoll[Math.floor(random() * 4)];
+  if (!network || c.deceased) return 0;
+  const rise = (milestonesEarned(c) > MILESTONE_RISE.after ? MILESTONE_RISE.byRoll[Math.floor(random() * 4)] : 0)
+    + (hasChaoticNature(c) ? 1 + Math.floor(random() * CHAOTIC_NATURE.die) : 0);
   network.vectorScore = clampScore(network.vectorScore + rise);
   return rise;
 }
