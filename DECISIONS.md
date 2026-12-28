@@ -8472,3 +8472,7 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 ## Collapse has no limit (Jason, 2026-12-27)
 - "no limit (except when someone is watching. The GM can say the player must spend Exertion for more difficult requests)". The app only shows the card, so nothing changed there; the Handbook paragraph says it. *The card's text stays as it is.
 (* = mine, not confirmed by Jason.)
+
+## Mandela Effect's Difficulties are suggestions (Jason, 2026-12-27)
+- "Someone has been dead for three years" stays at 20, "but tell the GM this is just a suggestion. If the GM doesn't want to allow the player to 'deathnote' someone at any time just because they got NUL 20 don't allow it. Give more than 3 examples". Handbook only; the app has no table. *The five new examples and their numbers.
+(* = mine, not confirmed by Jason.)
