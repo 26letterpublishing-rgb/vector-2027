@@ -15,7 +15,7 @@ import { GEAR_MOVE } from "./engine/gearmove.js";
 import { itemArt } from "./ui/itemart.js";
 import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax, attributeRating, strengthMultiplier, NPC_MULT_MAX, NPC_MULT_MIN } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
-import { BM_RULES, bmOutcomesFor, maxTellMinutes } from "./engine/blackmarket.js";
+import { BM_DEALERS, BM_RULES, bmOutcomesFor, maxTellMinutes } from "./engine/blackmarket.js";
 import { bmArtURL } from "./ui/blackmarket.js";
 import { FLOORS, floorOf, floorSrc, FLOOR_SHADE } from "./ui/floors.js";
 import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from "./engine/hexgrid.js";
@@ -210,6 +210,19 @@ function loreHTML(h) {
     </section>`;
 }
 
+// Black Market dealers (Jason, 2026-12-28): "in the gm settings. they can choose from a dropdown list of dealers to remove."
+function dealersHTML(h, g) {
+  const { online, removed } = h.bmRoom;
+  const opts = (list) => [...list].sort((a, b) => a.localeCompare(b)).map((n) => `<option value="${escapeHtml(n)}" ${g.dealerPick === n ? "selected" : ""}>@${escapeHtml(n)}</option>`).join("");
+  const others = BM_DEALERS.map((d) => d.name).filter((n) => !online.includes(n) && !removed.includes(n));
+  return `<section class="tool-card"><h2>Black Market dealers${removed.length ? ` <span class="count">${removed.length} removed</span>` : ""}</h2>
+      <p class="fine">Remove a dealer who was killed, arrested, or scared off. They never show up again in this campaign, and another dealer takes over their listings. Players aren't told. Orders already paid for stay open in your Inbox.</p>
+      <label class="field">Dealer<select data-dealer-pick><option value="">Choose a dealer…</option><optgroup label="Online this session">${opts(online)}</optgroup>${others.length ? `<optgroup label="Not online">${opts(others)}</optgroup>` : ""}</select></label>
+      <div class="roster-actions"><button type="button" class="mini-btn warn" data-dealer-remove ${g.dealerPick ? "" : "disabled"}>Remove dealer</button></div>
+      ${removed.length ? `<div class="sheet-rows">${removed.map((n) => `<div class="session-fix"><span>@${escapeHtml(n)}</span><button type="button" class="mini-btn" data-dealer-back="${escapeHtml(n)}">Bring back</button></div>`).join("")}</div><small class="fine">A dealer you bring back can show up again from the next session on.</small>` : ""}
+    </section>`;
+}
+
 function settingsHTML(ui) {
   const g = gmState(ui);
   const h = ui.host;
@@ -252,6 +265,7 @@ function settingsHTML(ui) {
       <label class="field">Campaign starts on<input type="date" data-start-date value="${cleanStartDate(h.clock.startDate)}" min="1900-01-01" max="9999-12-31"></label>
       ${h.clock.session > 0 ? `<div class="session-fix"><span>Session</span><select data-session-to aria-label="Session number">${Array.from({ length: h.clock.session + 1 }, (_, n) => h.clock.session - n).map((n) => `<option value="${n}">${n}${n === h.clock.session ? " (now)" : ""}</option>`).join("")}</select><button type="button" class="mini-btn" data-session-set disabled>Set</button><small>Began one by mistake? Set it back.</small></div>` : ""}
     </section>`;
+  parts.dealers = dealersHTML(h, g);
   // Someone is waiting on these: always first, and open again when a new one comes in.*
   const waiting = requests.length ? `<section class="tool-card"><h2>Requests from players</h2>${requests.map((pid) => `<div class="req-who">${escapeHtml(playerName(pid))}</div>${loadRequestHTML(ui, pid)}`).join("")}</section>` : "";
   parts.sheets = `<section class="tool-card"><h2>Character sheets</h2>
@@ -1179,6 +1193,12 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     render();
   }));
   // Settings: Lore Videos.
+  root.querySelector("[data-dealer-pick]")?.addEventListener("change", (e) => {
+    g.dealerPick = e.target.value;
+    root.querySelector("[data-dealer-remove]").disabled = !g.dealerPick;
+  });
+  root.querySelector("[data-dealer-remove]")?.addEventListener("click", () => { const n = g.dealerPick; g.dealerPick = ""; h.bmRemoveDealer(n); });
+  root.querySelectorAll("[data-dealer-back]").forEach((b) => b.addEventListener("click", () => h.bmBringBackDealer(b.dataset.dealerBack)));
   root.querySelectorAll("[data-lore-on]").forEach((b) => b.addEventListener("click", () => h.setLore({ on: b.dataset.loreOn === "1" })));
   root.querySelectorAll("[data-lore-every]").forEach((b) => b.addEventListener("click", () => h.setLore({ every: b.dataset.loreEvery })));
   // Settings: fight music.

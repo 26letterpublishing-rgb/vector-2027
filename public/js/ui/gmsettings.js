@@ -1,7 +1,7 @@
 // The GM's Settings tab as sections that fold (Jason, 2026-12-22). A small triangle left of each title; closed, only the
 // title shows. This computer remembers which are closed. Most used first; closed ones move to the bottom, but only once
 // the GM has left Settings (`settingsOrder` runs on opening the tab, never while it's open).
-export const SETTINGS_ORDER = ["campaign", "sheets", "load", "music", "command", "calendar", "lore", "stream", "snapshots", "sounds", "ends"];
+export const SETTINGS_ORDER = ["campaign", "sheets", "load", "music", "command", "calendar", "dealers", "lore", "stream", "snapshots", "sounds", "ends"];
 const KEY = "vector.gmSettingsClosed";
 
 export function closedSections() {

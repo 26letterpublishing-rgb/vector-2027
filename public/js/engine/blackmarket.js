@@ -197,27 +197,54 @@ const shuffled = (list, rng) => {
 };
 
 // ---- The room's side (the GM's computer keeps it): who's online this session.
-// room = { session, online: [names], difficulty: { name: { total, dice } }, burned: [names] }
+// room = { session, online: [names], difficulty: { name: { total, dice } }, burned: [names], removed: [names] }
+// removed: dealers the GM took out of the campaign (Jason, 2026-12-28). Never sent to players.
+const names = (list) => (Array.isArray(list) ? [...new Set(list.filter((n) => bmDealer(n)))] : []);
+const newDifficulty = (rng) => { const dice = [die(6, rng), die(6, rng), die(10, rng)]; return { total: dice[0] + dice[1] + dice[2], dice }; };
 export function cleanBmRoom(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
-  const online = Array.isArray(r.online) ? r.online.filter((n) => bmDealer(n)).slice(0, BM_RULES.online) : [];
+  const removed = names(r.removed);
+  const online = Array.isArray(r.online) ? r.online.filter((n) => bmDealer(n) && !removed.includes(n)).slice(0, BM_RULES.online) : [];
   const difficulty = {};
   for (const n of online) {
     const d = r.difficulty?.[n];
     if (d && Number.isFinite(Number(d.total))) difficulty[n] = { total: Number(d.total), dice: Array.isArray(d.dice) ? d.dice.map(Number).slice(0, 3) : [] };
   }
-  const room = { session: Math.max(0, Math.floor(Number(r.session) || 0)), online, difficulty, burned: Array.isArray(r.burned) ? [...new Set(r.burned.filter((n) => bmDealer(n)))] : [] };
+  const room = { session: Math.max(0, Math.floor(Number(r.session) || 0)), online, difficulty, burned: names(r.burned), removed };
   if (!room.online.length || room.online.some((n) => !room.difficulty[n])) bmNewSession(room);
   return room;
 }
 // A new session: 10 dealers come online, each with a fresh Insight difficulty (2D6 + 1D10).
 export function bmNewSession(room, rng = Math.random) {
   room.session = (room.session || 0) + 1;
-  room.online = shuffled(BM_DEALERS, rng).slice(0, BM_RULES.online).map((d) => d.name);
+  room.online = shuffled(BM_DEALERS.filter((d) => !room.removed?.includes(d.name)), rng).slice(0, BM_RULES.online).map((d) => d.name);
   room.difficulty = {};
-  for (const n of room.online) { const dice = [die(6, rng), die(6, rng), die(10, rng)]; room.difficulty[n] = { total: dice[0] + dice[1] + dice[2], dice }; }
+  for (const n of room.online) room.difficulty[n] = newDifficulty(rng);
   room.burned ||= [];
+  room.removed ||= [];
   return room;
+}
+// The GM removes a dealer for the rest of the campaign (killed, arrested, gone). If they were online, someone else comes
+// online in their place; bmState then hands their listings on. Orders already paid for stay with the GM. The last one stays*.
+export function removeDealer(room, name, rng = Math.random) {
+  room.removed ||= [];
+  if (!bmDealer(name) || room.removed.includes(name) || room.removed.length >= BM_DEALERS.length - 1) return false;
+  room.removed.push(name);
+  const at = room.online.indexOf(name);
+  if (at < 0) return true;
+  delete room.difficulty[name];
+  const free = BM_DEALERS.map((d) => d.name).filter((n) => !room.removed.includes(n) && !room.online.includes(n));
+  if (!free.length) { room.online.splice(at, 1); return true; }
+  const next = pick(free, rng);
+  room.online[at] = next;
+  room.difficulty[next] = newDifficulty(rng);
+  return true;
+}
+// Back in the draw from the next session on*.
+export function bringBackDealer(room, name) {
+  if (!room.removed?.includes(name)) return false;
+  room.removed = room.removed.filter((n) => n !== name);
+  return true;
 }
 
 // ---- A character's side: their 8 listings, Insight reads, trust.
@@ -241,8 +268,8 @@ export function bmState(c, room, nowMs = 0, rng = Math.random) {
   if (s.session !== room.session) {
     s.session = room.session;
     s.reads = {};
-    for (const l of s.showing) if (!room.online.includes(l.dealer)) l.dealer = pick(room.online, rng);
   }
+  for (const l of s.showing) if (!room.online.includes(l.dealer)) l.dealer = pick(room.online, rng); // (or the GM removed theirs)
   const every = eightOn(c, "market");
   if (!every && s.showing.length > BM_RULES.shown) s.showing.length = BM_RULES.shown; // (the award is over)
   while (every || s.showing.length < BM_RULES.shown) {

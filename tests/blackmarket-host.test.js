@@ -181,3 +181,37 @@ test("Signal to Noise (Signal Hunter): its owner's phone gets the dealers' signa
   assert.deepEqual(Object.keys(v.bmSignals).sort(), [...h.bmRoom.online].sort());
   assert.deepEqual(v.bmKnown, {});
 });
+
+test("The GM removes a dealer: never online again, their listings and paid orders carry on (Jason, 2026-12-28)", async () => {
+  const { BM_DEALERS, cleanBmRoom, bmPlayerRoom, removeDealer } = await import("../public/js/engine/blackmarket.js");
+  const { h, c } = host();
+  h.bmUnlocked = true;
+  h.give("p1", "Yomi", 1000);
+  h.fromPlayer("p1", { type: "bm-open" });
+  const gone = c.bm.showing[0].dealer;
+  h.fromPlayer("p1", { type: "bm-buy", itemId: c.bm.showing[0].id });
+  h.sent.length = 0;
+  assert.equal(h.bmRemoveDealer(gone), true);
+  assert.equal(h.bmRemoveDealer(gone), false, "only once");
+  assert.equal(h.bmRemoveDealer("nobody"), false);
+  assert.equal(h.bmRoom.online.length, 10, "someone takes their place");
+  assert.equal(new Set(h.bmRoom.online).size, 10);
+  assert.ok(h.bmRoom.online.every((n) => h.bmRoom.difficulty[n].total >= 3));
+  assert.ok(c.bm.showing.length === 8 && c.bm.showing.every((l) => h.bmRoom.online.includes(l.dealer)), "same session, listings handed on");
+  assert.ok(h.sent.some((m) => m.type === "shop-update" && m.to === "p1"));
+  assert.equal(bmPlayerRoom(h.bmRoom).removed, undefined, "phones aren't told");
+  for (let i = 0; i < 60; i++) { h.newSession(); assert.ok(!h.bmRoom.online.includes(gone)); }
+  assert.ok(cleanBmRoom(JSON.parse(JSON.stringify(h.bmRoom))).removed.includes(gone), "saved with the room and the campaign file");
+  const ask = h.inbox.find((e) => e.kind === "drop" && e.drop.stage === "schedule");
+  assert.equal(h.bmSetOutcome(ask.id, "clean"), true, "the paid order is still the GM's to finish");
+  assert.equal(h.bmBringBackDealer(gone), true);
+  let back = false;
+  for (let i = 0; i < 400 && !back; i++) { h.newSession(); back = h.bmRoom.online.includes(gone); }
+  assert.ok(back);
+  // Removing nearly everyone: the last one stays, and the market still works.
+  const room = cleanBmRoom(null);
+  for (const d of BM_DEALERS) removeDealer(room, d.name);
+  assert.equal(room.removed.length, BM_DEALERS.length - 1);
+  assert.equal(room.online.length, 1);
+  assert.ok(!room.removed.includes(room.online[0]));
+});

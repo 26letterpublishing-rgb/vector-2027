@@ -8502,3 +8502,9 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - "i like your idea": the Network Profile reads "Vector Score: 0%", "You are completely predictable.", and a NEXT ACTION line. "use the player predictions only, except #4 / After they tap remove #5 and use the rest": seven predictions, four answers (the lists are in the preview).
 - Preview: `../03 Other Resources/Predictable Hallucination Preview.html`, approved 2026-12-28 ("yes"). In the app as #35, ui/predictable.js. It starts in the Network tab outside a fight and ends early if they leave the tab. *A tap anywhere on the profile gets the answer; three rounds, none repeated; then the real score is back. *It isn't a true one.
 (* = mine, not confirmed by Jason.)
+
+## Black Market dealers can be removed (Jason, 2026-12-28)
+- "If a no show happens and a signal hunter tracks them down and kills them as revenge i don't want the same dealer to show up in the future", then "in the gm settings. they can choose from a dropdown list of dealers to remove."
+- GM Settings › Black Market dealers. A removed dealer never comes online again in that campaign (kept with the room and in campaign files).
+- *If they were online, another dealer comes online at once and takes over their listings. *Paid orders stay open for the GM. *Players aren't told. *"Bring back" puts them in the draw again from the next session on. *The last dealer can't be removed.
+(* = mine, not confirmed by Jason.)

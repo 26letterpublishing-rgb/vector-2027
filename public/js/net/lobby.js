@@ -54,7 +54,7 @@ import { NET_RULES, cleanNetRoom, cleanWords, networkTick, playerTasksView, clai
 import { inboxEntry, cleanInbox, addToInbox, stillWaiting, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { aftermarketRolls } from "../engine/aftermarket.js"; // Black Courier: Aftermarket (the whole party's purchases)
 import { dealerSignals } from "../engine/dealersignal.js"; // Signal Hunter: Signal to Noise
-import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
+import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, removeDealer, bringBackDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
 import { useItem, undoUse, undoBlocked, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { mandelaSwap } from "../engine/mandela.js";
 import { fenceItem, exchange } from "../engine/courier.js";
@@ -431,6 +431,23 @@ export class LobbyHost {
     for (const pid of Object.keys(this.characters)) this.bmShopUpdate(pid);
     this.save();
     this.onChange();
+  }
+  // GM Settings, Black Market dealers (Jason, 2026-12-28): gone for the rest of the campaign, or back in the draw.
+  bmRemoveDealer(name) {
+    if (!removeDealer(this.bmRoom, name)) return false;
+    // Their listings move to someone who is online, so the price on a player's screen is the price they pay.
+    for (const c of Object.values(this.characters)) if (c.bm) bmState(c, this.bmRoom, this.clockNow);
+    this.saveBmRoom();
+    this.save();
+    for (const pid of Object.keys(this.characters)) this.bmShopUpdate(pid);
+    this.onChange();
+    return true;
+  }
+  bmBringBackDealer(name) {
+    if (!bringBackDealer(this.bmRoom, name)) return false;
+    this.saveBmRoom();
+    this.onChange();
+    return true;
   }
   // ---- Using items (Jason, 2026-12-06; engine/itemuse.js) ----
   // The GM's computer applies it, keeps it in the Inbox (already read, with
