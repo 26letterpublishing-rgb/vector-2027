@@ -8522,3 +8522,9 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - Preview 1: "its just a tad too similar to Q-Bert. Make him have a bit more fur and have patches of orange and purple furr. Other than that you went above and beyond!" Preview 2 approved: `../03 Other Resources/Hexbert Hallucination Preview 2.html`.
 - *He dies exactly once. *One of the elaborate ones (session 4 or Milestone 20), like the other games. *It waits until the player is there (kind "waits") and the whole map is on screen. *It pauses under an open sheet or card. *A fight, a GM's check, a dice window, or switching to the Stats view ends it, and it doesn't come back for the rest. *Every token on the map is thrown off and dropped back. *Reduce flashing: no flashes, and the win colors change slowly.
 (* = mine, not confirmed by Jason.)
+
+## Hallucination #94: the Mimic (Jason, 2026-12-28: "one and done, its perfect")
+- "The next time the player taps or presses the Turn Puck, inside or outside of combat, it animates into a monster, where the HP icons are its teeth. It acts like it tries to bite the tap. Then spins around 360 and is normal by the time it rotates."
+- Approved on the first preview: `../03 Other Resources/Mimic Hallucination Preview.html`, with what it shows: the ten marks on the wall are the top teeth, the next ten the bottom ones, lost HP is missing teeth, armor is teeth too; eyes, a tongue, a second snap, and another tap while it is awake is bitten at too (three bites at most). About 3 seconds.
+- *It is a simple one (from the start, like the cheeseburger). *The tap that wakes it doesn't open a slice. *The fight goes on meanwhile. *A hit shown on the puck, a dice window, a GM's check, an open sheet, or a popup ends it.
+(* = mine, not confirmed by Jason.)

@@ -2152,13 +2152,16 @@ function renderRings(dt, show = null) {
   const index = Math.max(0, units.findIndex((u) => u.id === focusId));
   const target = rotationFor(index, units.map((u) => ring.size[u.id]));
   if (ring.rotation == null) ring.rotation = target;
-  let delta = ((target - ring.rotation + 540) % 360) - 180; // shortest way round
+  // ring.held: a hallucination has the puck (#94): it stays turned as it is, nothing raised; ring.extra spins it.
+  let delta = ring.held ? 0 : ((target - ring.rotation + 540) % 360) - 180; // shortest way round
   ring.rotation += Math.abs(delta) < 0.05 ? delta : delta * Math.min(1, dt * 7);
   // Keep the angle within one turn; letting it pile up over many spins made
   // the slice walls disappear in long games.
   ring.rotation = ((ring.rotation + 180) % 360 + 360) % 360 - 180;
   ring.spinning = Math.abs(delta) > 3;
-  const raisedId = show?.turning ? show.targetId : ring.pinnedId || ring.hoverId;
+  const raisedId = show?.turning ? show.targetId : ring.held ? null : ring.pinnedId || ring.hoverId;
+  if (ring.held && !show?.turning) ring.raise = {};
+  ring.now = { units, rotation: ring.rotation, sizes: { ...ring.size }, showing: Boolean(show?.turning) };
   for (const u of units) {
     const goal = u.id === raisedId && Math.abs(delta) < 25 ? 1 : 0;
     const cur = ring.raise[u.id] || 0;
@@ -2195,7 +2198,7 @@ function renderRings(dt, show = null) {
     units = units.map((u) => ({ ...u, phase: "decision", ready: false, atb: CONFIG.atbThreshold * Math.min(1, t) }));
     if (t >= 1) tutActive = units[0]?.id;
   }
-  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent, active: tutActive || active, now: performance.now(), lifts: ring.lift, sizes: ring.size });
+  const svg = ringSVG(units, { rotation: ring.rotation + (ring.extra || 0), raise: ring.raise, pops: show?.pops || [], urgent, active: tutActive || active, now: performance.now(), lifts: ring.lift, sizes: ring.size });
   if (svg !== app.ringSvg) { $("ring").innerHTML = svg; app.ringSvg = svg; }
   // The ring grows while the show is on, and jolts each time a mark breaks.
   const wrap = $("ring").closest(".ring-wrap");
@@ -2214,7 +2217,7 @@ function unitFromEvent(event) {
   return event.target.closest?.("[data-unit]")?.dataset.unit || null;
 }
 $("ring").addEventListener("pointermove", (event) => {
-  if (event.pointerType !== "mouse" || ring.spinning) return; // don't chase slices while the ring turns
+  if (event.pointerType !== "mouse" || ring.spinning || ring.held) return; // don't chase slices while the ring turns
   const id = unitFromEvent(event);
   if (id) ring.hoverId = id;
 });

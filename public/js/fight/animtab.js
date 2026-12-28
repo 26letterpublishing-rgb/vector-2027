@@ -187,6 +187,7 @@ const GHOST_STAGE = {
     for (let i = 0; i < 50 && !there(); i += 1) await wait(200);
     await wait(900);
   } },
+  mimic: { hint: () => "Tap the Turn Puck." },
   "badge-99": { hint: () => "Watch the Inbox button." },
   "name-swap": { hint: () => "Another player's sheet: it ends when you scroll, change tabs, or 15 s after a tap." },
   // Explore Features has no play clock (rooms only): show it while the clock races, then hide it again.

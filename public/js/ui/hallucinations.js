@@ -10,7 +10,7 @@
 // - Explore Features (no room) has a small "play one" control in Settings; real rooms never do.
 // Everything works on the real screens from the outside (DOM patches that re-apply when a screen
 // redraws), so the shared files only needed small hooks.
-import { $, app, combat, guest, lobbyClient, roller, map, board, openSheet, closePanels, ENCOUNTER, viewUnitId } from "../main.js";
+import { $, app, combat, guest, lobbyClient, roller, map, board, openSheet, closePanels, ring, ENCOUNTER, viewUnitId } from "../main.js";
 import { renderSheet } from "../fight/sheet.js";
 import { openShop } from "../fight/equipment.js";
 import { showDroneDelivery, cartMartOpen, closeCartMart } from "./cartmart.js";
@@ -67,6 +67,7 @@ import { webSpider } from "./webspider.js";
 import { webFly } from "./webfly.js";
 import { helloTalk } from "./hello.js";
 import { hexbert } from "./hexbert.js";
+import { mimicPuck, mimicOn } from "./mimic.js";
 import { applyHello, endFor as helloEnd } from "../engine/hello.js";
 import { holdChart, chartLies } from "./statsview.js";
 import { hasStatsView } from "../engine/statsview.js";
@@ -290,6 +291,12 @@ function installInput() {
       armed.settings = false;
       hold(new Promise((r) => setTimeout(r, 12000 + Math.random() * 18000)).then(() => { if (playerNeeded()) armed.settings = true; else return settingsGlitch(); }).catch((e) => console.warn("hallucination 55", e)));
     }
+    // #94: the next tap on the Turn Puck wakes it up. That tap is its own: it doesn't open a slice.
+    if (armed.mimic && ev.target.closest?.("#ring") && mimicCan()) {
+      armed.mimic = false; ev.stopPropagation(); ev.preventDefault();
+      hold(playMimic({ x: ev.clientX, y: ev.clientY }).catch((e) => console.warn("hallucination 94", e)));
+      return;
+    }
     if (armed.mirror && ev.target.closest?.("#inboxBtn") && !slotTaken()) { armed.mirror = false; hold(mirrorScreen(8000)); }
   }, true);
   window.addEventListener("click", (ev) => {
@@ -310,10 +317,10 @@ function installInput() {
 }
 
 // ------------------------------------------------------------ the fight ---
-const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false, ones: false, onesReady: false, onesRolling: false, patheticOk: false };
+const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false, mimic: false, ones: false, onesReady: false, onesRolling: false, patheticOk: false };
 // The ones above that wait for their own moment, by number. They're kept in clock.armed, so a reload (every fight's end
 // is one) puts them back in line instead of losing them; the GM already heard about those (clock.told).
-const ARMED = { 22: "crits", 23: "ones", 24: "bsod", 25: "pathetic", 26: "huge", 31: "del", 37: "burger", 55: "settings", 60: "mirror", 72: "battery", 73: "jelly" };
+const ARMED = { 22: "crits", 23: "ones", 24: "bsod", 25: "pathetic", 26: "huge", 31: "del", 37: "burger", 55: "settings", 60: "mirror", 72: "battery", 73: "jelly", 94: "mimic" };
 // #37: the character tabs are open and have finished sliding over the Turn Puck: it becomes a cheeseburger behind them.
 let sheetOpenAt = 0; // (a timer, not the slide's own "finished": that can stall while the page isn't redrawing)
 function checkBurger() {
@@ -539,6 +546,12 @@ const hexbertCan = () => showing() && Boolean(me()) && !onStats() && !overMap() 
 async function playHexbert() {
   const out = bus();
   await leavable((signal) => hexbert({ svg: $("map"), calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, covered: overMap, drop: () => signal.aborted || mustGo() || onStats() || Boolean(document.querySelector(".practice-layer")) }), { fight: true });
+}
+// #94: the Turn Puck is a mimic. In a fight or out of one; a hit being shown on the puck, dice, a check, or anything opened over it ends it.
+const mimicCan = () => !slotTaken() && !mimicOn() && !playerNeeded() && !app.tut && !app.cardOpen && !onStats() && !overMap() && Boolean(ring.now?.units.length) && !ring.now.showing;
+function playMimic(at) {
+  const out = bus();
+  return leavable((signal) => mimicPuck({ svg: $("ring"), at, ring, now: () => ring.now, calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, drop: () => signal.aborted || playerNeeded() || onStats() || overMap() || ring.now.showing }));
 }
 // #85: "the table is sick of waiting for you to act". After this player's next action, a quiet "It's about time.";
 // on their next turn the Command Window turns on them until they choose ("Finally!"). The GM's pause hides it.
@@ -1146,6 +1159,9 @@ const H = [
   { n: 92, name: "A black screen says hello and talks with them (what it gives or takes is real)", fight: "out", ok: () => sawISeeYou(), run() { return playHello().catch((e) => console.warn("hallucination 92", e)); } },
   // #93 (Jason, 2026-12-28; approved on "Hexbert Hallucination Preview 2.html"): "anytime outside of combat, while the stats screen is not showing".
   { n: 93, name: "The map rises into an arcade board and a game plays itself on it (H*xbert)", fight: "out", ok: hexbertCan, run() { return playHexbert().catch((e) => console.warn("hallucination 93", e)); } },
+  // #94 (Jason, 2026-12-28; approved on "Mimic Hallucination Preview.html"): the next tap on the Turn Puck, in a fight or not, wakes a
+  // monster whose teeth are the HP marks; it snaps at the tap, spins around once, and is the puck again (ui/mimic.js).
+  { n: 94, name: "The Turn Puck is a mimic: the next tap on it gets bitten at", fight: "any", ok: () => !mimicOn(), run() { armed.mimic = true; } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1280,7 +1296,7 @@ const IDS = {
   33: ["renamed-attributes", "Renamed Attributes"], 34: ["order-fate", "Order's fate"], 35: ["predictable", "Completely predictable"], 36: ["kill-task", "Kill task"],
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
-  93: ["hexbert", "H*xbert"],
+  93: ["hexbert", "H*xbert"], 94: ["mimic", "The Mimic"],
   92: ["hello-talk", "Hello, [player name]"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
   59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"], 88: ["crying-096", "096 is crying"], 89: ["maze-096", "The 096 maze"], 90: ["web-spider", "Spider on the Stats web"], 91: ["web-fly", "Fly in the Stats web"],

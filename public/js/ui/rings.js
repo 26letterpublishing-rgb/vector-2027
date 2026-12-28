@@ -38,7 +38,7 @@ const isArmor = (type) => type === "shell" || type === "shield";
 
 // A defeated character's slice keeps its shape and depth but is drained of
 // colour: their identity colour blended toward slate grey.
-function drained(hex, amount = 0.62) {
+export function drained(hex, amount = 0.62) {
   const n = parseInt(hex.slice(1), 16);
   const grey = [74, 84, 80];
   const mix = (c, g) => Math.round(c * (1 - amount) + g * amount);
