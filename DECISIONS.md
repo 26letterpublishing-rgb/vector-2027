@@ -8526,5 +8526,5 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 ## Hallucination #94: the Mimic (Jason, 2026-12-28: "one and done, its perfect")
 - "The next time the player taps or presses the Turn Puck, inside or outside of combat, it animates into a monster, where the HP icons are its teeth. It acts like it tries to bite the tap. Then spins around 360 and is normal by the time it rotates."
 - Approved on the first preview: `../03 Other Resources/Mimic Hallucination Preview.html`, with what it shows: the ten marks on the wall are the top teeth, the next ten the bottom ones, lost HP is missing teeth, armor is teeth too; eyes, a tongue, a second snap, and another tap while it is awake is bitten at too (three bites at most). About 3 seconds.
-- *It is a simple one (from the start, like the cheeseburger). *The tap that wakes it doesn't open a slice. *The fight goes on meanwhile. *A hit shown on the puck, a dice window, a GM's check, an open sheet, or a popup ends it.
+- It is a simple one, from the start, like the cheeseburger (Jason: "its good as is"). *The tap that wakes it doesn't open a slice. *The fight goes on meanwhile. *A hit shown on the puck, a dice window, a GM's check, an open sheet, or a popup ends it.
 (* = mine, not confirmed by Jason.)
