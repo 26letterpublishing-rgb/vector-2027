@@ -8495,10 +8495,10 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 (* = mine, not confirmed by Jason.)
 
 ## Hallucination #35 is removed (Jason, 2026-12-28)
-- "remove it": the title that turned into the player's exact Vector Score. Players can already see the score on their Network Profile. *Number 35 stays empty until something replaces it ("Replace the Vector Score Hallucination": nothing chosen yet).
+- "remove it": the title that turned into the player's exact Vector Score. Players can already see the score on their Network Profile. Replaced the same day (below).
 (* = mine, not confirmed by Jason.)
 
 ## The new #35: "You are completely predictable" (Jason, 2026-12-28)
 - "i like your idea": the Network Profile reads "Vector Score: 0%", "You are completely predictable.", and a NEXT ACTION line. "use the player predictions only, except #4 / After they tap remove #5 and use the rest": seven predictions, four answers (the lists are in the preview).
-- Preview: `../03 Other Resources/Predictable Hallucination Preview.html`, waiting for approval. *A tap anywhere on the profile gets the answer; three rounds, none repeated; then the real score is back. *It isn't a true one.
+- Preview: `../03 Other Resources/Predictable Hallucination Preview.html`, approved 2026-12-28 ("yes"). In the app as #35, ui/predictable.js. It starts in the Network tab outside a fight and ends early if they leave the tab. *A tap anywhere on the profile gets the answer; three rounds, none repeated; then the real score is back. *It isn't a true one.
 (* = mine, not confirmed by Jason.)

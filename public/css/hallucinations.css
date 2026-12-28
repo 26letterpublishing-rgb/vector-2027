@@ -97,3 +97,10 @@ body.ge-renamed .vsheet .character-attribute header { padding-inline: 8px; gap: 
 body.ge-renamed .vsheet .character-attribute h3 { font-size: .92rem; }
 body.ge-renamed .vsheet .character-attribute-rating { flex-basis: auto; }
 body.ge-renamed .skill-group { grid-template-columns: 82px minmax(0, 1fr); }
+/* #35, completely predictable (ui/predictable.js) */
+.np-next { margin: -4px 0 0; min-height: 82px; }
+.np-next p { margin: 0 0 8px; color: #e8f5ec; font-size: 12px; }
+.np-next small { display: block; font-size: 10px; letter-spacing: .18em; color: var(--np-ink); }
+.np-next b { display: block; font-size: 15px; line-height: 1.35; color: #fff; min-height: 41px; }
+.np-next.after small { visibility: hidden; }
+.np-next.after b { color: var(--np-ink); }

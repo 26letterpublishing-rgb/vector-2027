@@ -32,6 +32,7 @@ import { deceasedPatch, ripDate } from "./deceased.js";
 import { playBrokenJingle, JINGLE } from "./brokenjingle.js";
 import { addKillTask } from "./killtask.js";
 import { renamer, RENAMED_MS } from "./renamed.js";
+import { predictable } from "./predictable.js";
 import { videoApp } from "./videoapp.js";
 import { bloodFlow } from "./bloodflow.js";
 import { acidTrip } from "./acidtrip.js";
@@ -689,6 +690,33 @@ function armKillTask() {
   });
 }
 
+// #35, completely predictable (Jason, 2026-12-28): it starts as the profile's Vector Score comes into view (the profile is
+// below the tasks) and ends after three rounds, or when they leave the tab or a fight starts.
+function armPredictable() {
+  let game = null, eye = null, watched = null;
+  dormant.add("h35");
+  const begin = () => {
+    if (game || slotTaken() || mustGo() || !sheetOpen("network")) return;
+    eye.disconnect();
+    hold(new Promise((over) => {
+      game = predictable(() => { off(); unensure("h35"); restoreSheet(); over(); });
+      const off = onMakeWay(() => game.stop(), { dice: false, fight: true });
+    }));
+    dormant.delete("h35"); found("predictable");
+    runEnsures();
+  };
+  ensure("h35", () => {
+    const card = sheetOpen("network") ? sheetBody()?.querySelector(".np-card") : null;
+    if (game) { if (card) game.patch(card); else game.stop(); return; }
+    if (!card) { watched = null; return; }
+    if (card === watched) return;
+    watched = card;
+    eye?.disconnect();
+    eye = new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting)) begin(); }, { rootMargin: "0px 0px 120px 0px" });
+    eye.observe(card.querySelector(".np-score") || card);
+  });
+}
+
 // ------------------------------------------------------------ sheet patches ---
 // One Stats / Abilities / Network / Equipment patch at a time per key; `tab` is where it shows.
 function sheetPatch(key, tab, fn) {
@@ -1160,6 +1188,7 @@ const H = [
     sheetPatch("h34", "equipment", (body) => bmLine(body, `[${esc(order.name)}] <span class="ge-glitchy">${esc(fate)}</span>`));
     untilTap(() => endSheetPatch("h34"));
   } },
+  { n: 35, name: "Vector Score 0%: completely predictable", fight: "out", run() { armPredictable(); } },
   { n: 36, name: "A Black Market task: kill another PC", fight: "out", ok: () => targets().length > 0, run() { armKillTask(); } },
   // (The old #37, who acts next, is gone too: Jason, 2026-12-20. Everyone sees the Decision meters on the Turn Puck.)
   { n: 40, name: "Banner: the GM's next chapter title", fight: "out", where: () => cartMartOpen(), truth: true, ok: () => Boolean(intel()?.chapter), run() {
@@ -1217,7 +1246,7 @@ const IDS = {
   21: ["wake-up-banner", "Wake-up banner"], 22: ["crit-fail-storm", "Critical Fail ×5"], 23: ["dice-all-ones", "Dice all 1s"], 24: ["blue-screen", "Blue screen"],
   25: ["pathetic", "Pathetic!"], 26: ["seven-digit-hit", "7-digit hit"], 27: ["phantom-enemy", "Phantom enemy"], 28: ["fight-whisper", "Fight whisper"],
   29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["fake-delete", "Delete your character"], 32: ["kill-tasks", "Kill tasks"],
-  33: ["renamed-attributes", "Renamed Attributes"], 34: ["order-fate", "Order's fate"], 36: ["kill-task", "Kill task"],
+  33: ["renamed-attributes", "Renamed Attributes"], 34: ["order-fate", "Order's fate"], 35: ["predictable", "Completely predictable"], 36: ["kill-task", "Kill task"],
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],

@@ -204,6 +204,7 @@ const GHOST_STAGE = {
   "upside-down": { hint: () => "Tap twice to turn it back." },
   "kill-tasks": { before: async () => { openSheet("network"); await wait(600); } },
   "kill-task": { before: async () => { openSheet("network"); await wait(600); }, hint: () => "Tap the red task." },
+  "predictable": { before: async () => { openSheet("network"); await wait(600); }, hint: () => "Scroll to the Network Profile, then tap it." },
   "renamed-attributes": { before: () => { openSheet("attributes"); }, hint: () => "Look at the Attributes: 4 minutes." },
   "dealer-honesty": { before: (c) => (Object.keys(c.bm?.showing || {}).length ? null : { character: { ...c, bm: { ...(c.bm || {}), showing: [{ id: "sample", dealer: BM_DEALERS[0].name }] } } }) },
   "network-rating": { before: (c) => (Object.keys(c.network?.ratings || {}).length ? null : { character: { ...c, network: { ...(c.network || {}), ratings: { [NETWORK_STATS[0].key]: 7 } } } }) },
