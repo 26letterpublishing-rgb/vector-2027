@@ -1161,8 +1161,8 @@ export class LobbyHost {
       const teacher = this.characters[t.teacher], student = this.characters[t.student];
       this.toInbox({ from: t.teacher, fromName: teacher.name, to: "gm", toName: "GM", unread: false, text: `Mentor: ${teacher.name} taught ${student.name} +1 ${t.skill} (now ${student.skills[t.skill]}).` });
     }
-    // After Milestone 5: a secret 1D4 each for the Vector Score (engine/network.js). No message to anyone, the GM included.
-    for (const c of Object.values(this.characters)) if (!c.deceased) milestoneRise(c.network, n, rng);
+    // After their fifth Milestone: a secret 1D4 each for the Vector Score (engine/network.js). No message to anyone, the GM included.
+    for (const c of Object.values(this.characters)) milestoneRise(c, rng);
     for (const pid of Object.keys(this.characters)) this.streamEvent("cards", pid, { what: "milestone", n });
     this.save();
     this.broadcast();
@@ -1301,6 +1301,7 @@ export class LobbyHost {
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
     addAward(c, { n, xp: Math.max(1, party), superior: true }, rng);
+    milestoneRise(c, rng); // their own Milestone rolls the secret 1D4 too
     this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: spent.glitch ? `${c.name} used ${name} for a Milestone. A glitch: +1 Reverence instead of spending ${cost}.` : `${c.name} spent ${cost} Reverence on a Milestone (${name}).` });
     this.save();
     this.broadcast();
@@ -1324,6 +1325,7 @@ export class LobbyHost {
     const n = superiorMilestoneN(c, party);
     // personal: the GM gave it to this player alone; their screen opens with A PERSONAL MILESTONE (Jason, 2026-12-16).
     addAward(c, { n, xp: Math.max(1, party), personal: true }, rng);
+    milestoneRise(c, rng); // their own Milestone rolls the secret 1D4 too
   }
 
   // The player opened their oldest waiting Milestone: its three Abilities are drawn now.

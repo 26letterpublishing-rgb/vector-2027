@@ -8446,6 +8446,6 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 
 ## A secret 1D4 for the Vector Score at each Milestone (Jason, 2026-12-27)
 - "After Milestone 5 each milestone also rolls 1D4 in secret. 1- nothing happens, 2-3 = +1% to Vector score, 4 = +2% to Vector score". engine/network.js `milestoneRise`, called by LobbyHost.milestoneComplete. +1% a Milestone on average.
-- *From Milestone 6 on. *Each living character rolls their own. *Nobody is told, the GM included: the score just moves (the GM can see it on the Network tab).
-- *Party Milestones only (the button and the Magic 8 Ball's), not a character's own (Superior Reverence, Revered Advancement, story rewards). *It happens before the Ability choices are drawn, so those use the new score.
+- *From a character's sixth Milestone on. *Each living character rolls their own. *Nobody is told, the GM included: the score just moves (the GM can see it on the Network tab).
+- "A Milestone a character earns alone will count." (Superior Reverence, Revered Advancement, a Keyword's, the GM's Give): it rolls the 1D4 too, *and it counts toward the first five (party + own). *It happens before the Ability choices are drawn, so those use the new score.
 (* = mine, not confirmed by Jason.)

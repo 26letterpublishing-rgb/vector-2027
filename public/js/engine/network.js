@@ -336,11 +336,15 @@ export function sessionRise(network, random = Math.random) {
   return rise;
 }
 
-// Every Milestone after Milestone 5 (Jason, 2026-12-27) also rolls 1D4 in secret for each character:
+// Every Milestone after a character's fifth (Jason, 2026-12-27) also rolls 1D4 in secret for them:
 // 1 nothing, 2-3 +1%, 4 +2%. Nobody is told; the score just moves. Returns what it added.
+// Milestones they earned alone count too ("A Milestone a character earns alone will count"). Call it once the
+// Milestone is on the character (milestonesSeen, or record.own through addAward).
 export const MILESTONE_RISE = { after: 5, byRoll: [0, 1, 1, 2] };
-export function milestoneRise(network, milestone, random = Math.random) {
-  if (!network || !(milestone > MILESTONE_RISE.after)) return 0;
+export const milestonesEarned = (c) => (Number(c?.milestonesSeen) || 0) + (Number(c?.record?.own) || 0);
+export function milestoneRise(c, random = Math.random) {
+  const network = c?.network;
+  if (!network || c.deceased || !(milestonesEarned(c) > MILESTONE_RISE.after)) return 0;
   const rise = MILESTONE_RISE.byRoll[Math.floor(random() * 4)];
   network.vectorScore = clampScore(network.vectorScore + rise);
   return rise;
