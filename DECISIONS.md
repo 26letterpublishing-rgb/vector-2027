@@ -8534,3 +8534,11 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - Approved on the first preview: `../03 Other Resources/Whiteboard Hallucination Preview.html`. It borrows the color of a player who is in the room and hasn't drawn; points things out, circles what this player draws, copies their lines; then "this isn't [name]", the words turn this player's color, "it's you", and all the lines gather into their Network portrait, which blinks. The real player drawing skips to the ending. No sound.
 - *A simple one (from the start; pictures are rare enough). *It writes the first word of a long name. *Closed before it gave itself away: it waits for the next picture. *A fight that starts, dice, or a GM's check ends it. *With another hallucination playing, it starts once that is over, if the picture is still open.
 (* = mine, not confirmed by Jason.)
+
+## Hallucination #96: the actual glitch (Jason, 2026-12-28: "reduce the volume of the glitch by about 10% and push it")
+- "Next time a menu is clicked the previous screen and the new screen get overlapped incorrectly. Such as the combat map or stats screen still displays while the tabs are open. Moving to a different tab still shows the previous tabs data. Scrolling only scrolls portions of things. Triggers when a menu changes the screen in a big way."
+- His phone showed the first preview as raw code: "lets take this as a sign. After 5 clicks show the code like in the screenshot i sent. Then have the app glitch back to the app, using the same effect as in the death save."
+- "At the very end, just as the static starts to appear, add some crazy unique glitch sound"; then "its great, but the sound starts about 3 seconds too early". The sound plays the code on screen as if it were a sound file.
+- Approved: `../03 Other Resources/Glitch Hallucination Preview 5.html`, with the sound at 90%.
+- *A simple one (from the start). *Only outside fights; a fight, dice, or a GM check ends it, and if the code had not shown yet it tries again at a later menu. *45 seconds without a menu change shows the code anyway. *The tabs, close buttons, and corner buttons stay clear. *The code names no features.
+(* = mine, not confirmed by Jason.)

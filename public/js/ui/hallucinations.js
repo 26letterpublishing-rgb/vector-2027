@@ -70,6 +70,7 @@ import { hexbert } from "./hexbert.js";
 import { mimicPuck, mimicOn } from "./mimic.js";
 import { onBoardShown, openBoard } from "./whiteboard.js";
 import { impostor, faceDots } from "./impostor.js";
+import { overlap, MENUS } from "./overlap.js";
 import { applyHello, endFor as helloEnd } from "../engine/hello.js";
 import { holdChart, chartLies } from "./statsview.js";
 import { hasStatsView } from "../engine/statsview.js";
@@ -299,6 +300,11 @@ function installInput() {
       hold(playMimic({ x: ev.clientX, y: ev.clientY }).catch((e) => console.warn("hallucination 94", e)));
       return;
     }
+    // #96: the next menu that changes the screen.
+    if (armed.overlap && ev.target.closest?.(MENUS) && !ev.target.closest("#inboxMessages") && overlapCan()) {
+      armed.overlap = false;
+      hold(playOverlap(ev).catch((e) => console.warn("hallucination 96", e)));
+    }
     if (armed.mirror && ev.target.closest?.("#inboxBtn") && !slotTaken()) { armed.mirror = false; hold(mirrorScreen(8000)); }
   }, true);
   window.addEventListener("click", (ev) => {
@@ -319,10 +325,10 @@ function installInput() {
 }
 
 // ------------------------------------------------------------ the fight ---
-const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false, mimic: false, board: false, ones: false, onesReady: false, onesRolling: false, patheticOk: false };
+const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false, mimic: false, board: false, overlap: false, ones: false, onesReady: false, onesRolling: false, patheticOk: false };
 // The ones above that wait for their own moment, by number. They're kept in clock.armed, so a reload (every fight's end
 // is one) puts them back in line instead of losing them; the GM already heard about those (clock.told).
-const ARMED = { 22: "crits", 23: "ones", 24: "bsod", 25: "pathetic", 26: "huge", 31: "del", 37: "burger", 55: "settings", 60: "mirror", 72: "battery", 73: "jelly", 94: "mimic", 95: "board" };
+const ARMED = { 22: "crits", 23: "ones", 24: "bsod", 25: "pathetic", 26: "huge", 31: "del", 37: "burger", 55: "settings", 60: "mirror", 72: "battery", 73: "jelly", 94: "mimic", 95: "board", 96: "overlap" };
 // #37: the character tabs are open and have finished sliding over the Turn Puck: it becomes a cheeseburger behind them.
 let sheetOpenAt = 0; // (a timer, not the slide's own "finished": that can stall while the page isn't redrawing)
 function checkBurger() {
@@ -554,6 +560,13 @@ const mimicCan = () => !slotTaken() && !mimicOn() && !playerNeeded() && !app.tut
 function playMimic(at) {
   const out = bus();
   return leavable((signal) => mimicPuck({ svg: $("ring"), at, ring, now: () => ring.now, calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, drop: () => signal.aborted || playerNeeded() || onStats() || overMap() || ring.now.showing }));
+}
+// #96: old and new screens overlap. Anything that needs the screen ends it; before the code came, it tries again another time.
+const overlapCan = () => !slotTaken() && !mustGo() && Boolean(me()) && !app.tut && !app.cardOpen && !document.querySelector(`${POPUPS}, .practice-layer`);
+function playOverlap(first) {
+  let told = false;
+  return leavable((signal) => overlap({ first, signal, calm: noFlashOn(), onCode: () => { told = true; }, audio: () => { const out = bus(); return out ? { ctx: sound.ctx, out } : null; } }), { fight: true })
+    .finally(() => { if (!told) armed.overlap = true; });
 }
 // #95: somebody else is drawing on the GM's picture. Nobody is. Whose color it borrows: a player who is here and hasn't drawn.
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -1219,6 +1232,9 @@ const H = [
     armed.board = true;
     if (explore()) openBoard({ sample: "assets/cover-notitle.jpg", file: { name: "Picture" }, color: HEX.test(me()?.color) ? me().color : "#4ade80" });
   } },
+  // #96 (Jason, 2026-12-28; approved on "Glitch Hallucination Preview 5.html"): from the next menu they open, pieces of the old screen
+  // stay behind; the fifth change shows the app's code, which glitches back into the app (ui/overlap.js).
+  { n: 96, name: "Menus overlap wrongly, then the app shows its code and glitches back", fight: "out", run() { armed.overlap = true; } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1353,7 +1369,7 @@ const IDS = {
   33: ["renamed-attributes", "Renamed Attributes"], 34: ["order-fate", "Order's fate"], 35: ["predictable", "Completely predictable"], 36: ["kill-task", "Kill task"],
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
-  93: ["hexbert", "H*xbert"], 94: ["mimic", "The Mimic"], 95: ["impostor", "Whiteboard impostor"],
+  93: ["hexbert", "H*xbert"], 94: ["mimic", "The Mimic"], 95: ["impostor", "Whiteboard impostor"], 96: ["overlap", "Overlapping screens"],
   92: ["hello-talk", "Hello, [player name]"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
   59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"], 88: ["crying-096", "096 is crying"], 89: ["maze-096", "The 096 maze"], 90: ["web-spider", "Spider on the Stats web"], 91: ["web-fly", "Fly in the Stats web"],

@@ -247,7 +247,7 @@ test("the elaborate ones wait for session 4 or Milestone 20, either", async () =
     for (const at of [{ session: 2 }, { milestone: 10 }]) assert.equal(tooEarly(n, at), false);
   }
   const simple = Object.values(KINDS).flat().filter((n) => !tooEarly(n)); // the simple ones play from the start (and #81, by its own rule)
-  assert.equal(simple.length, 62);
+  assert.equal(simple.length, 63);
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   assert.match(s, /pickLeastSeen\(H\.filter\(\(h\) => !h\.follows && !locked\(h\)\)/); // never picked
