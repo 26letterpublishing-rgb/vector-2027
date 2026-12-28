@@ -35,6 +35,11 @@ export function skullSVG() {
   const cells = rows.flatMap((row, y) => [...row].map((ch, x) => (ch === "." ? "" : `<rect x="${x}" y="${y}" width=".86" height=".86" fill="${ch === "R" ? RED : GREEN}"/>`))).join("");
   return `<svg viewBox="-1 -1 18 ${rows.length + 2}" shape-rendering="crispEdges" aria-hidden="true" style="background:#031a0a;border-radius:6px">${cells}</svg>`;
 }
+// The same skull with other colors and no background (Black Market tasks on The Network, ui/netsection.js).
+export function skullPixels(bone, eyes) {
+  const part = (want) => ART.skull.flatMap((row, y) => [...row].map((ch, x) => (ch === want ? `<rect x="${x}" y="${y}" width="1.03" height="1.03"/>` : ""))).join("");
+  return `<svg viewBox="0 0 16 ${ART.skull.length}" shape-rendering="crispEdges" aria-hidden="true"><g fill="${bone}">${part("#")}</g><g class="nwbm-eye" fill="${eyes}">${part("R")}</g></svg>`;
+}
 // A Black Market item's picture (every item has its own; Jason, 2026-12-06).
 export const bmArtURL = (name, px = 5) => pixelURL(ITEM_ART[name] || ART.eye, px);
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");

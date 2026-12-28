@@ -50,7 +50,7 @@ const loadsKey = (code) => `vector.loads.${code}`; // saved characters waiting f
 const RETRY_MS = [3000, 8000, 20000, 45000]; // *a check or message that couldn't be sent
 const CHECKS_KEPT = 30, CHECK_WAITS = 12 * 3600e3; // *a check nobody rolled is forgotten after 12 hours
 const loreRoomKey = (code) => `vector.lore.${code}`; // Lore Videos
-import { NET_RULES, cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
+import { NET_RULES, cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, payText, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
 import { inboxEntry, cleanInbox, addToInbox, stillWaiting, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { aftermarketRolls } from "../engine/aftermarket.js"; // Black Courier: Aftermarket (the whole party's purchases)
 import { dealerSignals } from "../engine/dealersignal.js"; // Signal Hunter: Signal to Noise
@@ -92,7 +92,7 @@ const hpBars = (c, shift = 0) => {
   const ex = c.exertion?.max ? Math.max(0, Math.min(1, (c.exertion.current || 0) / c.exertion.max)) : 1;
   return [hp / max, ex];
 };
-export const netResult = (result, t, reason = "") => ({ result, task: t.text || t.teaser || "", karma: Number(t.karma) || 0, ...(reason ? { reason } : {}) });
+export const netResult = (result, t, reason = "") => ({ result, task: t.text || t.teaser || "", karma: Number(t.karma) || 0, ...(t.yomi != null ? { yomi: Number(t.yomi) || 0 } : {}), ...(reason ? { reason } : {}) });
 export const REQUEST_ACTIONS = {
   // Rest (Jason, 2026-11-29): approving it passes the time and rests EVERY
   // player character (engine/rest.js).
@@ -100,7 +100,7 @@ export const REQUEST_ACTIONS = {
   "net-task": {
     approve: (host, playerId, request) => host.netApprove(playerId, request.taskId),
     deny: (host, playerId, request) => host.netReject(playerId, request.taskId),
-    reply: (approve, request, extra) => (approve ? extra : `Not verified: ${request.label.replace(/^Network task: /, "")}`),
+    reply: (approve, request, extra) => (approve ? extra : `Not verified: ${request.label.replace(/^(Network|Black Market) task: /, "")}`),
   },
   rest: {
     check: (host, playerId, message) => (REST_RULES.hours.includes(Number(message.hours)) && canRest(host.characters[playerId]) ? { hours: Number(message.hours) } : null),
@@ -777,7 +777,7 @@ export class LobbyHost {
     if (stage === "receive") return { kind: "drop", ...who, text: `${who.fromName} now knows the drop for ${o.name}: ${o.drop.time}, ${o.drop.place}. Mark it received when they pick it up.`, drop: { playerId: who.from, orderId: o.id, item: o.name, stage } };
     return { kind: "drop", ...who, text: `Black Market order: ${o.name} (¥${o.price} Yomi) from @${o.dealer}. Set the drop.`, drop: { playerId: who.from, orderId: o.id, item: o.name, stage, dealer: o.dealer, honesty: bmDealer(o.dealer)?.honesty, outcome: o.outcome, suggest: o.suggest, ...(o.instant ? { instant: true } : {}) } };
   }
-  taskLine(who, t) { return { kind: "request", ...who, text: `${t.given ? `Their answer: ${t.given}\n` : ""}${t.text}`, request: { action: "net-task", label: `Network task: ${t.teaser} (${t.karma} Karma)`, taskId: t.id } }; }
+  taskLine(who, t) { return { kind: "request", ...who, text: `${t.given ? `Their answer: ${t.given}\n` : ""}${t.text}`, request: { action: "net-task", label: `${t.market ? "Black Market" : "Network"} task: ${t.teaser} (${payText(t)})`, taskId: t.id } }; }
   nameOf(pid) { return this.characters[pid]?.name || this.players.find((p) => p.id === pid)?.name || "Player"; }
 
   // Approve or deny a player's request.
@@ -889,8 +889,9 @@ export class LobbyHost {
     if (!done) return "That task is gone.";
     if (done.task.sw) this.flipSwitch(done.task.sw.name, done.task.sw.to !== "off", `${this.nameOf(pid)} finished "${done.task.teaser}"`);
     this.netSaved();
-    this.streamEvent("cards", pid, { what: "achievement", karma: done.task.karma }); // never the task's words
-    return `+${done.task.karma} Karma.`;
+    // Never the task's words; Yomi stays off the stream, like the GM's gifts of it.
+    if (done.task.yomi == null) this.streamEvent("cards", pid, { what: "achievement", karma: done.task.karma });
+    return `+${payText(done.task)}.`;
   }
   netReject(pid, taskId) { rejectTask(this.characters[pid], taskId, this.clockNow); this.netSaved(); return ""; }
 

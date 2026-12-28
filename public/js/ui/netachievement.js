@@ -2,7 +2,7 @@
 // (Jason, 2026-12-16). The player's phone becomes The Network app: NEW ACHIEVEMENT in 01 Digit,
 // the task's full text struck through word by word, and the Karma counting up in digital
 // colours, with its own chime. Preview: network-achievement-preview.html. Shown by ui/playerui.js for a
-// "message" from the GM's computer that carries net: { result: "done" | "fail", task, karma, reason }.
+// "message" from the GM's computer that carries net: { result: "done" | "fail", task, karma, yomi?, reason }.
 // OBJECTIVE FAILED (Jason, 2026-12-16): the same card gone wrong, in magenta and amber (red is kept for
 // game-wide pauses): the frame stutters, the task text corrupts, the Karma drains to 0, a falling buzz.
 
@@ -145,7 +145,7 @@ const noFlashSetting = () => { try { return localStorage.getItem("vector.noFlash
 // One card at a time: a second result waits for the first to close.
 let queue = Promise.resolve();
 export function showNetResult(net) {
-  const run = () => (net?.result === "fail" ? showNetFailed : showNetAchievement)({ task: net?.task || "", karma: Number(net?.karma) || 0, ...(net?.reason ? { reason: net.reason } : {}), noFlash: noFlashSetting() });
+  const run = () => (net?.result === "fail" ? showNetFailed : showNetAchievement)({ task: net?.task || "", karma: Number(net?.yomi ?? net?.karma) || 0, unit: net?.yomi != null ? "Yomi" : "Karma", ...(net?.reason ? { reason: net.reason } : {}), noFlash: noFlashSetting() });
   queue = queue.then(run, run);
   return queue;
 }
@@ -217,14 +217,14 @@ function payoff(volume) {
 }
 
 // Shows the card. task: the full task text. karma: the award. Resolves when the player taps Continue.
-export function showNetAchievement({ task = "", karma = 0, host = document.body, volume = 1, sound = true, noFlash = false } = {}) {
+export function showNetAchievement({ task = "", karma = 0, unit = "Karma", host = document.body, volume = 1, sound = true, noFlash = false } = {}) {
   addStyle();
   const T = NET_ACHIEVEMENT;
   const soft = noFlash || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const el = document.createElement("div");
   el.className = `nwa${soft ? " soft" : ""}`;
   el.setAttribute("role", "dialog");
-  el.setAttribute("aria-label", `New achievement: ${task}. Plus ${karma} Karma.`);
+  el.setAttribute("aria-label", `New achievement: ${task}. Plus ${karma} ${unit}.`);
   const words = String(task).split(/\s+/).filter(Boolean);
   const head = "NEW ACHIEVEMENT";
   el.innerHTML = `<div class="nwa-frame" aria-hidden="true"><i class="nwa-c tl"></i><i class="nwa-c tr"></i><i class="nwa-c bl"></i><i class="nwa-c br"></i></div>
@@ -234,7 +234,7 @@ export function showNetAchievement({ task = "", karma = 0, host = document.body,
       <div class="nwa-sub">Task complete</div>
       <div class="nwa-task"><div class="h">${PIN}<p class="nwa-text">${words.map((w) => `<span class="nwa-w">${esc(w)}</span>`).join(" ")}</p></div>
         <div class="nwa-done">✓ VERIFIED</div></div>
-      <div class="nwa-karma" aria-hidden="true"><span class="n">+0</span><small>KARMA</small></div>
+      <div class="nwa-karma" aria-hidden="true"><span class="n">+0</span><small>${unit.toUpperCase()}</small></div>
     </div>
     <button type="button" class="nwa-ok">Continue</button>`;
   host.append(el);
@@ -302,14 +302,14 @@ const scramble = (w) => [...w].map(() => NOISE[(Math.random() * NOISE.length) | 
 
 // OBJECTIVE FAILED: task: the full task text. karma: what it would have paid (drains to 0).
 // reason: the small line under the heading. Resolves when the player taps Continue.
-export function showNetFailed({ task = "", karma = 0, reason = "Task not verified", host = document.body, volume = 1, sound = true, noFlash = false } = {}) {
+export function showNetFailed({ task = "", karma = 0, unit = "Karma", reason = "Task not verified", host = document.body, volume = 1, sound = true, noFlash = false } = {}) {
   addStyle();
   const T = NET_ACHIEVEMENT;
   const soft = noFlash || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const el = document.createElement("div");
   el.className = `nwa fail${soft ? " soft" : ""}`;
   el.setAttribute("role", "dialog");
-  el.setAttribute("aria-label", `Objective failed: ${task}. No Karma.`);
+  el.setAttribute("aria-label", `Objective failed: ${task}. No ${unit}.`);
   const words = String(task).split(/\s+/).filter(Boolean);
   const head = "OBJECTIVE FAILED";
   el.innerHTML = `<div class="nwa-frame" aria-hidden="true"><i class="nwa-c tl"></i><i class="nwa-c tr"></i><i class="nwa-c bl"></i><i class="nwa-c br"></i></div>
@@ -319,7 +319,7 @@ export function showNetFailed({ task = "", karma = 0, reason = "Task not verifie
       <div class="nwa-sub">${esc(reason)}</div>
       <div class="nwa-task"><div class="h">${PIN}<p class="nwa-text">${words.map((w) => `<span class="nwa-w" data-w="${esc(w)}">${esc(w)}</span>`).join(" ")}</p></div>
         <div class="nwa-done">✕ NOT VERIFIED</div></div>
-      <div class="nwa-karma" aria-hidden="true"><span class="n">+${karma}</span><small>KARMA</small></div>
+      <div class="nwa-karma" aria-hidden="true"><span class="n">+${karma}</span><small>${unit.toUpperCase()}</small></div>
     </div>
     <button type="button" class="nwa-ok">Continue</button>`;
   host.append(el);

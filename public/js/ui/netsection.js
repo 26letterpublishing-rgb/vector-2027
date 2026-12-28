@@ -6,11 +6,25 @@
 // view: engine/networktasks.js playerTasksView. act(op, fields) → Promise (the GM's computer, or Explore Features).
 import { escapeHtml } from "./history.js";
 import { networkEye } from "./networkeye.js";
-import { NET_RULES, DONE_TOO_SOON, doneTooSoon } from "../engine/networktasks.js";
+import { skullPixels } from "./blackmarket.js";
+import { taskPay, NET_RULES, DONE_TOO_SOON, doneTooSoon } from "../engine/networktasks.js";
 
 const PIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>`;
 const ui = { open: null, answering: null, answer: "", requesting: false, karma: NET_RULES.requestStep, text: "", soon: null };
 let clockFn = () => 0;
+// Black Market tasks (Jason, 2026-12-27; Black Market Task Preview 2.html): red on black, its own type and glitches.
+// The GM ticks the box; they pay Karma or Yomi. A card tears its way in the first time it is seen.
+const SKULL = skullPixels("#b3101c", "#ffd9dc"), SKULL_BACK = skullPixels("#ff1f2d", "#000");
+const ARRIVE_MS = 750;
+const seenAt = new Map();
+function arriving(t) {
+  if (t.status === "taken" || t.status === "expired") return "";
+  if (!seenAt.has(t.id)) seenAt.set(t.id, Date.now());
+  const age = Date.now() - seenAt.get(t.id);
+  return age < ARRIVE_MS ? `animation:nwbmArrive ${ARRIVE_MS}ms steps(1) ${-age}ms both;` : "";
+}
+// (A redraw carries on where the glow and the arrival were.)
+const glowDelay = () => `--nwbm-late:${-(Date.now() % 3600)}ms`;
 
 export const clockText = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -39,13 +53,15 @@ function taskHTML(t, now) {
     ? `<form class="nw-answer" data-nw-answer="${t.id}">${t.answer === "number"
       ? `<input type="number" inputmode="decimal" required aria-label="Your answer" placeholder="Number" value="${escapeHtml(ui.answer)}">`
       : `<input type="text" maxlength="200" required aria-label="Your answer" placeholder="Your report" value="${escapeHtml(ui.answer)}">`}<button type="submit" class="nw-btn">Send</button></form>` : "";
-  return `<article class="nw-task ${t.status} ${t.forYou ? "for-you" : ""}" style="opacity:${fade.toFixed(2)}">
-    ${t.forYou ? `<div class="nw-foryou">JUST FOR YOU</div>` : ""}
-    <div class="nw-head"><span class="nw-pin">${PIN}</span><p class="nw-teaser" data-text="${escapeHtml(mine ? t.text : t.teaser)}">${escapeHtml(mine ? t.text : t.teaser)}</p></div>
-    <div class="nw-row"><span class="nw-pill nw-karma">◆ ${t.karma} Karma</span>${timer}<span class="nw-actions">${actions}</span></div>
+  const pay = taskPay(t), bm = Boolean(t.market);
+  const card = `<article class="nw-task ${t.status} ${t.forYou ? "for-you" : ""} ${bm ? "nwbm" : ""}" style="opacity:${fade.toFixed(2)};${bm ? arriving(t) : ""}">
+    ${bm ? `<div class="nwbm-back">${SKULL_BACK}</div><div class="nwbm-bar">BLACK MARKET<i></i></div>` : ""}${t.forYou ? `<div class="nw-foryou">JUST FOR YOU</div>` : ""}
+    <div class="nw-head"><span class="${bm ? "nwbm-face" : "nw-pin"}">${bm ? SKULL : PIN}</span><p class="nw-teaser" data-text="${escapeHtml(mine ? t.text : t.teaser)}">${escapeHtml(mine ? t.text : t.teaser)}</p></div>
+    <div class="nw-row"><span class="nw-pill nw-karma">${pay.unit === "Yomi" ? "¥" : "◆"} ${pay.amount} ${pay.unit}</span>${timer}<span class="nw-actions">${actions}</span></div>
     ${ui.soon === t.id ? `<p class="nw-soon" role="alert">${DONE_TOO_SOON}</p>` : ""}${answer}${info}
     ${gone ? `<div class="nw-stamp">${t.status === "taken" ? "CLAIMED" : "EXPIRED"}</div>` : ""}
   </article>`;
+  return bm ? `<div class="nwbm-wrap" style="${glowDelay()}">${card}</div>` : card;
 }
 
 function requestHTML(r, karma, now) {
@@ -155,15 +171,16 @@ function scramble(el, ms) {
   el.textContent = chars.join("");
   setTimeout(() => { if (el.isConnected) el.textContent = orig; }, ms);
 }
+const calm = () => document.hidden || document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
 function glitchOnce() {
   const app = document.querySelector(".nw-app");
-  if (!app || document.hidden || document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!app || calm()) return;
   if (Math.random() < 0.04) { // the whole app, for a blink
     app.classList.add("nw-g-bm");
     setTimeout(() => app.classList.remove("nw-g-bm"), 350 + Math.random() * 450);
     return;
   }
-  const els = [...app.querySelectorAll(".nw-top b, .nw-teaser, .nw-info p, .nw-pill, .nw-request p, .nw-btn.wide")].filter((e) => !e.closest(".nw-answer"));
+  const els = [...app.querySelectorAll(".nw-top b, .nw-teaser, .nw-info p, .nw-pill, .nw-request p, .nw-btn.wide")].filter((e) => !e.closest(".nw-answer, .nwbm"));
   if (!els.length) return;
   const el = pick(els);
   const ms = 120 + Math.random() * 380;
@@ -174,3 +191,16 @@ function glitchOnce() {
   setTimeout(() => el.classList.remove(cls), kind === "bm" ? ms + 400 : ms);
 }
 (function loop() { glitchOnce(); setTimeout(loop, 1200 + Math.random() * 2800); })();
+// A Black Market task's own: a little more often, red only (no giant skull, no green type; Jason, 2026-12-27).
+function marketGlitch() {
+  const cards = [...document.querySelectorAll(".nwbm:not(.taken):not(.expired)")];
+  if (!cards.length || calm()) return;
+  const card = pick(cards);
+  const ms = 150 + Math.random() * 350;
+  const show = (el, cls) => { el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); };
+  if (Math.random() < 0.18) return show(card.parentElement, "nwbm-g-slip");
+  const el = pick([...card.querySelectorAll(".nw-teaser, .nw-pill, .nwbm-face, .nw-info p")]);
+  if (el.matches("p") && !el.children.length && Math.random() < 0.4) scramble(el, ms);
+  show(el, "nwbm-g-tear");
+}
+(function loop() { marketGlitch(); setTimeout(loop, 900 + Math.random() * 1700); })();

@@ -5,6 +5,7 @@
 import { escapeHtml } from "./ui/history.js";
 import { sound } from "./ui/sound.js";
 import { FILE_KEYWORD_NAMES, fileFingerprint, markLoaded, readStoryFile, mergeStory } from "./engine/story.js";
+import { payText } from "./engine/networktasks.js";
 import { parseChainFile, CHAIN_FILE_MAX } from "./engine/chainfile.js";
 import { parseEncounterFile, encounterSummary, ENCOUNTER_FILE_MAX } from "./engine/encounterfile.js";
 import { FILE_MAX, fileKind } from "./engine/inbox.js";
@@ -128,7 +129,7 @@ function loaded(kw, ui, got, opts) {
     if (!r.ok) return retry(r.error);
     const toText = { same: "the player who finished the last step", any: "anyone (first to claim)", random: "a random player" };
     return popup(`${head}<h2>Start "${escapeHtml(r.chain.name)}"?</h2>${warn}
-      <div class="kwf-steps">${r.chain.steps.map((s, i) => `<div class="kwf-step"><b>Step ${i + 1}:</b> ${escapeHtml(s.teaser)}<small>${s.karma} Karma${s.limit ? ` · ${s.limit} min to finish` : ""}${i ? ` · goes to ${toText[s.to] || toText.any}${s.liveIn ? `, ${s.liveIn} min after the last step` : ""}` : ""}</small></div>`).join("")}</div>
+      <div class="kwf-steps">${r.chain.steps.map((s, i) => `<div class="kwf-step"><b>Step ${i + 1}:</b> ${escapeHtml(s.teaser)}<small>${s.market ? "Black Market · " : ""}${payText(s)}${s.limit ? ` · ${s.limit} min to finish` : ""}${i ? ` · goes to ${toText[s.to] || toText.any}${s.liveIn ? `, ${s.liveIn} min after the last step` : ""}` : ""}</small></div>`).join("")}</div>
       <div class="kwf-line">
         <label class="field">Step 1 goes to<select data-kwf-to><option value="any">Anyone (first to claim)</option><option value="random">A random player</option>${party.map((p) => `<option value="${escapeHtml(p.pid)}">${escapeHtml(p.name)}</option>`).join("")}</select></label>
         <label class="field">When<select data-kwf-when><option value="now">Right away</option><option value="random">At a random time within…</option><option value="in">In…</option></select></label>

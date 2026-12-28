@@ -61,6 +61,59 @@
 .nw-stepper button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--nw-line); background: transparent; color: var(--nw-ink); font: inherit; font-weight: 800; cursor: pointer; }
 .nw-stepper button:disabled { opacity: .35; }
 
+/* A Black Market task (Jason, 2026-12-27; "03 Other Resources/Black Market Task Preview 2.html"): blood red on black.
+   His exception to "red is reserved for game-wide pauses". */
+.nwbm-wrap { margin: 3px 0; animation: nwbmGlow 3.6s ease-in-out var(--nwbm-late, 0ms) infinite; }
+@keyframes nwbmGlow { 0%, 100% { filter: drop-shadow(0 0 5px rgba(255, 20, 35, .35)); } 50% { filter: drop-shadow(0 0 13px rgba(255, 20, 35, .8)); } }
+.nw-task.nwbm {
+  --r: #ff1f2d; --rd: #b3101c; --nw-red: #ff1f2d; --nw-orange: #ff1f2d;
+  background: #000; color: var(--r); border: 1px solid var(--rd); border-radius: 0; box-shadow: none; padding: 0 14px 13px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); isolation: isolate;
+}
+.nwbm::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(255, 31, 45, .13) 0 1px, transparent 1px 3px); }
+.nwbm-back { position: absolute; right: -8px; top: 26px; width: 132px; z-index: -1; opacity: .17; }
+.nwbm-back svg, .nwbm-face svg { display: block; width: 100%; height: auto; }
+.nwbm-bar { display: flex; align-items: center; gap: 8px; margin: 0 -14px 10px; padding: 5px 24px 5px 14px; background: var(--r); color: #000; font: 900 13px/1 Consolas, "Courier New", monospace; letter-spacing: .2em; white-space: nowrap; }
+.nwbm-bar i { flex: 1; height: 7px; background: repeating-linear-gradient(115deg, #000 0 5px, transparent 5px 10px); }
+.nwbm .nw-head { gap: 11px; }
+.nwbm-face { flex: none; width: 34px; margin-top: 2px; }
+.nwbm-face .nwbm-eye { animation: nwbmEye 5.2s steps(1) var(--nwbm-late, 0ms) infinite; }
+@keyframes nwbmEye { 0%, 91%, 95%, 100% { opacity: 1; } 92%, 96% { opacity: 0; } }
+.nwbm .nw-teaser, .nwbm .nw-info p, .nwbm .nw-soon { font-family: "Special Elite", "Courier New", monospace; font-weight: 400; }
+.nwbm .nw-teaser { font-size: 1.2em; line-height: 1.25; text-shadow: 0 0 10px rgba(255, 31, 45, .55); overflow-wrap: anywhere; }
+.nwbm .nw-info { border-top: 1px dashed var(--rd); color: var(--r); }
+.nwbm .nw-info p { line-height: 1.33; }
+.nwbm .nw-info .nw-requester { margin-top: 8px; }
+.nwbm .nw-requester b { font-weight: 400; color: #ff7a82; }
+.nwbm .nw-row { margin-top: 12px; }
+.nwbm .nw-pill { border-radius: 0; background: transparent; color: var(--r); padding: 3px 0; font: 700 14px/1 "Courier New", monospace; }
+.nwbm .nw-timer { border: 1px dashed var(--rd); padding: 3px 7px; }
+.nwbm .nw-btn { border-radius: 0; background: var(--r); color: #000; font: 700 13px/1 "Courier New", monospace; padding: 9px 13px; }
+.nwbm .nw-btn.ghost { background: #000; color: var(--r); box-shadow: inset 0 0 0 1px var(--rd); }
+.nwbm .nw-btn:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.nwbm .nw-wait { color: var(--r); font-family: "Courier New", monospace; }
+.nwbm .nw-answer input { border-radius: 0; border-color: var(--rd); background: #000; color: #ff7a82; }
+.nwbm .nw-soon { border-radius: 0; background: rgba(255, 31, 45, .14); }
+.nwbm .nw-stamp { background: rgba(0, 0, 0, .62); text-shadow: 0 0 14px rgba(255, 31, 45, .6); }
+/* The Network's green blink never reaches it. */
+.nw-app.nw-g-bm .nw-task.nwbm { background: #000; border-color: var(--rd); }
+.nw-app.nw-g-bm .nwbm .nw-teaser, .nw-app.nw-g-bm .nwbm .nw-pill, .nw-app.nw-g-bm .nwbm p, .nw-app.nw-g-bm .nwbm b, .nw-app.nw-g-bm .nwbm .nw-btn.ghost { color: var(--r) !important; font-family: "Special Elite", "Courier New", monospace !important; text-shadow: none !important; letter-spacing: 0; }
+.nw-app.nw-g-bm .nwbm .nw-btn:not(.ghost) { background: var(--r); color: #000 !important; }
+@keyframes nwbmArrive {
+  0% { opacity: 0; } 15% { opacity: 1; transform: translateX(-14px) skewX(-18deg); clip-path: inset(62% 0 12% 0); }
+  30% { transform: translateX(11px); clip-path: inset(10% 0 66% 0); } 45% { opacity: 0; }
+  58% { opacity: 1; transform: translateX(-6px) skewX(7deg); clip-path: inset(0 0 40% 0); } 78% { opacity: 1; transform: translateX(4px); } 100% { transform: none; }
+}
+.nwbm-g-tear { animation: nwbmTear .1s steps(1) infinite; }
+@keyframes nwbmTear {
+  0% { transform: translateX(6px) skewX(-14deg); text-shadow: -5px 0 #7a0009, 5px 0 #ff6a72; clip-path: inset(0 -9px 48% -9px); }
+  50% { transform: translateX(-5px); text-shadow: 4px 0 #7a0009; clip-path: inset(38% -9px 0 -9px); }
+}
+.nwbm-g-slip { animation: nwbmSlip .16s steps(1) infinite; }
+@keyframes nwbmSlip { 0% { transform: translate(-7px, 1px) skewX(4deg); } 33% { transform: translate(5px, -2px); } 66% { transform: translate(-2px, 0) skewX(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .nwbm-wrap, .nwbm, .nwbm-face .nwbm-eye { animation: none !important; } }
+.gnw-bm { color: #ff3b3b; font-size: 10.5px; letter-spacing: .08em; }
+
 /* The GM's Network tab (gmnetwork.js) */
 .gnw-words { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .gnw-words fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }

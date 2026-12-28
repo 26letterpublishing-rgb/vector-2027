@@ -6,7 +6,8 @@
 // make tasks: now, at a random time, for one player ("Just for you"), for anyone, or as a chain of events.
 // Players can also "Request Something" (c.netRequest) for 100+ Karma.
 import { NETWORK_TASKS } from "./networktasklist.js";
-import { CHAOTIC_NATURE, hasChaoticNature } from "./network.js";
+import { giveYomi } from "./blackmarket.js";
+import { CHAOTIC_NATURE, hasChaoticNature, clampScore } from "./network.js";
 
 export const NET_RULES = {
   maxTasks: 5,
@@ -14,6 +15,7 @@ export const NET_RULES = {
   takeEvery: 7 * 60000, takeChance: 0.25,  // someone else claims one
   fadeMs: 10 * 60000,                      // CLAIMED / EXPIRED tasks fade out
   vectorDrop: 1, vectorDropBig: 2, vectorDropBigChance: 0.25, // after a finished task
+  marketRise: 4,                           // a Black Market task raises it by 1D4 instead (Jason, 2026-12-27)
   requestStep: 100,                        // Request Something: 100+ Karma, in hundreds
   refundOnFail: 0.5,
   doneAfter: 60000,                        // Done is refused for the first 60 s after Claim (Jason, 2026-12-05)
@@ -85,6 +87,11 @@ export function rollRequester(rng = Math.random) {
   return { name: pick(SMALL_BUSINESSES), kind: "business" };
 }
 
+// Black Market tasks (Jason, 2026-12-27): a GM task with market: true can pay Yomi instead of Karma. yomi is only
+// there when it does (karma is 0 then).
+export const taskPay = (t) => (t?.yomi != null ? { amount: Number(t.yomi) || 0, unit: "Yomi" } : { amount: Number(t?.karma) || 0, unit: "Karma" });
+export const payText = (t) => { const p = taskPay(t); return `${p.amount} ${p.unit}`; };
+
 // spec: { teaser, info? (More Info: the nature of the task, no specifics), text, karma, answer?, limit? (min), exact?, liveIn? (min), midnight? }. Returns a task for c.netTasks.
 export function makeTask(spec, { now, words, rng = Math.random, key = null, forYou = false, chain = null, share = null, gm = false }) {
   const liveAt = now + Math.max(0, Number(spec.liveIn) || 0) * MIN;
@@ -98,6 +105,10 @@ export function makeTask(spec, { now, words, rng = Math.random, key = null, forY
   if (spec.exact) t.exact = true;
   if (spec.answer === "number" || spec.answer === "text") t.answer = spec.answer;
   if (forYou) t.forYou = true;
+  if (gm && spec.market) {
+    t.market = true;
+    if (spec.yomi != null) { t.yomi = Math.max(0, Math.round(Number(spec.yomi) || 0)); t.karma = 0; }
+  }
   if (chain) t.chain = chain;
   if (share) t.share = share;
   if (gm) t.gm = true;
@@ -246,7 +257,8 @@ function expireAndFade(all, at, events) {
 export function gmTaskError(spec) {
   if (!str(spec.teaser, 120)) return "Write a brief description (players see only that before they claim it).";
   if (!str(spec.text, 1200)) return "Write the task.";
-  if (!(Number(spec.karma) >= 0)) return "Set the Karma.";
+  if (spec.market && spec.yomi != null) { if (!(Number(spec.yomi) >= 0)) return "Set the Yomi."; }
+  else if (!(Number(spec.karma) >= 0)) return "Set the Karma.";
   return "";
 }
 export function queueTask(net, item) { (net.queue ||= []).push(item); }
@@ -339,17 +351,19 @@ export function finishTask(c, id, answer = "", now = Infinity) {
   return "";
 }
 // The GM approves: Karma, the Vector Score drops 1% (25% chance: 2%), and the next chain step goes out.
+// A Black Market task raises it 1D4 instead, whatever Abilities they have (drop is then below 0).
 export function approveTask(net, characters, pid, id, now, rng = Math.random) {
   const c = characters[pid];
   const t = (c?.netTasks || []).find((x) => x.id === id && x.status === "waiting");
   if (!t) return null;
   c.netTasks = c.netTasks.filter((x) => x !== t);
-  c.karma = (c.karma || 0) + t.karma;
+  if (t.yomi != null) { if (t.yomi > 0) giveYomi(c, t.yomi); } else c.karma = (c.karma || 0) + t.karma;
   let drop = rng() < NET_RULES.vectorDropBigChance ? NET_RULES.vectorDropBig : NET_RULES.vectorDrop;
   if (hasChaoticNature(c)) drop += CHAOTIC_NATURE.taskDrop;
   if (ownsPerk(c, "ge:unwritten")) drop = 0; // Unwritten (Ghost Eyes)
-  if (c.network) c.network.vectorScore = Math.max(0, (Number(c.network.vectorScore) || 0) - drop);
-  (net.log ||= []).push({ pid, name: c.name, teaser: t.teaser, karma: t.karma, at: now });
+  if (t.market) drop = -(1 + Math.floor(rng() * NET_RULES.marketRise));
+  if (c.network) c.network.vectorScore = clampScore((Number(c.network.vectorScore) || 0) - drop);
+  (net.log ||= []).push({ pid, name: c.name, teaser: t.teaser, karma: t.karma, ...(t.yomi != null ? { yomi: t.yomi } : {}), at: now });
   net.log = net.log.slice(-200);
   if (t.chain) chainNext(net, t.chain.id, pid, now);
   return { task: t, drop };
@@ -454,7 +468,7 @@ export function cleanNetRoom(raw) {
 export function playerTasksView(c, now, chains = null) {
   const foresight = ownsPerk(c, "sh:outcome-foresight") || ownsPerk(c, "ce:outcome-foresight");
   const tasks = (c.netTasks || []).filter((t) => live(t, now)).map((t) => {
-    const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.status === "waiting" ? null : t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}), ...(t.requester ? { requester: t.requester, corporate: Boolean(t.corporate) } : {}) };
+    const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.status === "waiting" ? null : t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.market ? { market: true } : {}), ...(t.yomi != null ? { yomi: t.yomi } : {}), ...(t.answer ? { answer: t.answer } : {}), ...(t.requester ? { requester: t.requester, corporate: Boolean(t.corporate) } : {}) };
     if (t.status === "claimed" || t.status === "waiting") { view.text = t.text; if (t.claimedAt != null) view.claimedAt = t.claimedAt; }
     const steps = foresight && t.chain ? chains?.[t.chain.id]?.steps : null;
     if (steps) { const next = steps.slice(t.chain.step + 1, t.chain.step + 3).map((s) => String(s.teaser || "")).filter(Boolean); if (next.length) view.next = next; }

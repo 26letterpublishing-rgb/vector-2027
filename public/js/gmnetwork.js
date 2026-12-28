@@ -1,7 +1,7 @@
 // The GM's side of The Network (Jason, 2026-12-04/05), on the GM's Network tab: the campaign's 20 words,
 // each player's tasks right now, Request Something answers, and making tasks (now, at a random time, just for
 // one player, for anyone, or a chain of events). Rules: engine/networktasks.js. Styles: css/networktasks.css.
-import { WORD_KINDS, WORDS_EACH, wordsReady, NET_RULES, DEMO_WORDS } from "./engine/networktasks.js";
+import { WORD_KINDS, WORDS_EACH, wordsReady, NET_RULES, DEMO_WORDS, payText } from "./engine/networktasks.js";
 import { escapeHtml } from "./ui/history.js";
 import { clockText } from "./ui/netsection.js";
 import { sound } from "./ui/sound.js";
@@ -15,9 +15,9 @@ const taskDetails = (t) => (t.status !== "claimed" && t.status !== "waiting" ? "
   t.exact ? "It has to happen at the exact moment the timer ends." : "",
   t.given ? `Their answer: ${t.given}` : t.answer ? `They will report ${t.answer === "number" ? "a number" : "what they find"}.` : "",
 ].filter(Boolean).map((x) => `<small>${escapeHtml(x)}</small>`).join("")}</div>`);
-const blankStep = () => ({ teaser: "", info: "", text: "", karma: "", answer: "", limit: "", liveIn: "", to: "same" });
+const blankStep = () => ({ teaser: "", info: "", text: "", karma: "", market: false, pay: "Yomi", answer: "", limit: "", liveIn: "", to: "same" });
 function form(g) {
-  return (g.nf ||= { name: "", teaser: "", info: "", text: "", karma: "", answer: "", limit: "", target: "any", forYou: false, when: "now", whenMin: "", steps: [] });
+  return (g.nf ||= { name: "", teaser: "", info: "", text: "", karma: "", market: false, pay: "Yomi", answer: "", limit: "", target: "any", forYou: false, when: "now", whenMin: "", steps: [] });
 }
 const STATUS = { open: "open", claimed: "claimed", waiting: "done?", taken: "claimed", expired: "expired" };
 
@@ -27,7 +27,9 @@ function taskFields(s, prefix, { first }) {
     <label class="field">More Info <small>(the nature of the task, no specific places or people; blank: the brief description)</small><textarea rows="2" maxlength="400" data-nf="${prefix}info" data-keep="${prefix}info" placeholder="e.g. Collect a package from a shop and take it to an address without opening it.">${v("info")}</textarea></label>
     <label class="field">The task <small>(shown once claimed; (street) (public) (private) (NPC) fill in from your words)</small><textarea rows="3" maxlength="1200" data-nf="${prefix}text" data-keep="${prefix}text">${v("text")}</textarea></label>
     <div class="gnw-line">
-      <label class="field">Karma<input type="number" min="0" max="100000" data-nf="${prefix}karma" value="${v("karma")}"></label>
+      <label class="field"><span><input type="checkbox" data-nf="${prefix}market" ${s.market ? "checked" : ""}> Black Market</span></label>
+      ${s.market ? `<label class="field">Pays in<select data-nf="${prefix}pay"><option ${s.pay !== "Karma" ? "selected" : ""}>Yomi</option><option ${s.pay === "Karma" ? "selected" : ""}>Karma</option></select></label>` : ""}
+      <label class="field">${s.market && s.pay !== "Karma" ? "Yomi" : "Karma"}<input type="number" min="0" max="100000" data-nf="${prefix}karma" value="${v("karma")}"></label>
       <label class="field">Time to finish (minutes, blank: none)<input type="number" min="1" data-nf="${prefix}limit" value="${v("limit")}"></label>
       ${first ? "" : `<label class="field">Goes live (minutes after the last step)<input type="number" min="0" data-nf="${prefix}liveIn" value="${v("liveIn")}"></label>`}
       <label class="field">On Done, ask for<select data-nf="${prefix}answer"><option value="">nothing</option><option value="number" ${s.answer === "number" ? "selected" : ""}>a number</option><option value="text" ${s.answer === "text" ? "selected" : ""}>a report</option></select></label>
@@ -47,7 +49,7 @@ export function netToolsHTML(ui, g, party) {
     </section>`;
   const live = party.map(({ pid, c }) => {
     const list = c.netTasks || [];
-    const rows = list.map((t) => `<div class="gnw-task ${t.forYou ? "for-you" : ""}"><span class="st ${t.status}">${t.liveAt > now ? "not live yet" : STATUS[t.status]}</span><span>${escapeHtml(t.teaser)}</span><span class="k">${t.karma} K${t.endsAt != null && !["taken", "expired", "waiting"].includes(t.status) ? ` · ${clockText(t.endsAt - now)}` : ""}</span></div>${taskDetails(t)}`).join("");
+    const rows = list.map((t) => `<div class="gnw-task ${t.forYou ? "for-you" : ""}"><span class="st ${t.status}">${t.liveAt > now ? "not live yet" : STATUS[t.status]}</span><span>${t.market ? `<b class="gnw-bm">BLACK MARKET</b> ` : ""}${escapeHtml(t.teaser)}</span><span class="k">${t.yomi != null ? payText(t) : `${t.karma} K`}${t.endsAt != null && !["taken", "expired", "waiting"].includes(t.status) ? ` · ${clockText(t.endsAt - now)}` : ""}</span></div>${taskDetails(t)}`).join("");
     return `<div class="gnw-pc"><h3>${escapeHtml(c.name)} <small>${list.filter((t) => t.status !== "taken" && t.status !== "expired").length} of ${NET_RULES.maxTasks}</small></h3>${rows || `<div class="empty">No tasks.</div>`}</div>`;
   }).join("");
   const waiting = net.queue.length ? `<p class="fine">${net.queue.length} task${net.queue.length === 1 ? "" : "s"} waiting to go out.</p>` : "";
@@ -98,7 +100,7 @@ export function netToolsHTML(ui, g, party) {
       <div class="roster-actions"><button type="button" class="mini-btn" data-nf-step>+ Add a next step (chain of events)</button><button type="button" class="menu-btn primary small" data-nf-send ${party.length ? "" : "disabled"}>Send task</button>${g.nwSent ? `<span class="gnw-sent fade-in" role="status">Task created</span>` : ""}</div>
       <small class="fine">A chain's next step goes out when the last one is finished (you approve its Done). Players are never told it's a chain. If a step is missed, your inbox asks whether an NPC completed it. Save to file keeps the task (and its steps) without sending it, for a file Keyword in your script to load later.</small>
     </section>`;
-  const log = done.length ? `<section class="tool-card"><h2>Completed</h2>${done.slice(0, 12).map((d) => `<div class="gnw-task"><span class="st">${escapeHtml(d.name)}</span><span>${escapeHtml(d.teaser)}</span><span class="k">${d.karma} K</span></div>`).join("")}</section>` : "";
+  const log = done.length ? `<section class="tool-card"><h2>Completed</h2>${done.slice(0, 12).map((d) => `<div class="gnw-task"><span class="st">${escapeHtml(d.name)}</span><span>${escapeHtml(d.teaser)}</span><span class="k">${d.yomi != null ? payText(d) : `${d.karma} K`}</span></div>`).join("")}</section>` : "";
   return `${ready ? "" : words}${requests}${tasks}${make}${log}${ready ? words : ""}`;
 }
 
@@ -124,7 +126,7 @@ export function bindNetTools(root, ui, g, { render, say }) {
   }));
   root.querySelector("[data-nf-step]")?.addEventListener("click", () => { f.steps.push(blankStep()); render(); });
   root.querySelectorAll("[data-nf-del]").forEach((b) => b.addEventListener("click", () => { f.steps.splice(Number(b.dataset.nfDel), 1); render(); }));
-  const spec = (s) => ({ teaser: s.teaser, ...(s.info?.trim() ? { info: s.info } : {}), text: s.text, karma: Number(s.karma) || 0, ...(s.answer ? { answer: s.answer } : {}), ...(Number(s.limit) > 0 ? { limit: Number(s.limit) } : {}), ...(Number(s.liveIn) > 0 ? { liveIn: Number(s.liveIn) } : {}), ...(s.to ? { to: s.to } : {}), ...(s.swOn && String(s.swName || "").trim() ? { sw: { name: s.swName, to: s.swTo === "off" ? "off" : "on" } } : {}) });
+  const spec = (s) => ({ teaser: s.teaser, ...(s.info?.trim() ? { info: s.info } : {}), text: s.text, karma: s.market && s.pay !== "Karma" ? 0 : Number(s.karma) || 0, ...(s.market ? { market: true, ...(s.pay !== "Karma" ? { yomi: Number(s.karma) || 0 } : {}) } : {}), ...(s.answer ? { answer: s.answer } : {}), ...(Number(s.limit) > 0 ? { limit: Number(s.limit) } : {}), ...(Number(s.liveIn) > 0 ? { liveIn: Number(s.liveIn) } : {}), ...(s.to ? { to: s.to } : {}), ...(s.swOn && String(s.swName || "").trim() ? { sw: { name: s.swName, to: s.swTo === "off" ? "off" : "on" } } : {}) });
   // Save to file (Jason, 2026-12-14): the task and its steps, for a file Keyword (engine/chainfile.js).
   root.querySelector("[data-nf-file]")?.addEventListener("click", async () => {
     const r = exportChain(f.name || f.teaser, [spec(f), ...f.steps.map(spec)]);

@@ -8461,3 +8461,10 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - "After Milestone 2, it gains 1 Ball. Each additional Milestone doubles its balls, up to 16. Then each milestone halves the balls, down to 1." "Each Milestone gain 1D4 to your Vector score. Completes Network Tasks reduce your Vector score by an additional 2 per task", then "1D6 instead of 1D4". Approved on Chaotic Nature Preview 2.html: ball, icon, card text, and that it needs no Attribute or Skill, starts at the next Milestone, counts Milestones earned alone, and adds to the secret 1D4.
 - *Milestones earned alone count for its balls too. *Unwritten still means a task takes nothing at all.
 (* = mine, not confirmed by Jason.)
+
+## Black Market tasks on The Network (Jason, 2026-12-27)
+- "if the GM makes a task they can check a box that says Black Market. If they do it allows the Task to pay in Karma or Yomi, and the look is red text on a black background. It should glitch just a little bit more than standard Network glitches, and it should have a different font." Red here is his exception to "red is reserved for game-wide pauses".
+- Look: Black Market Task Preview 2.html. "i don't like the glitch where the giant skull appears. The font looks too Gothic", then "typed threat is perfect" (Special Elite).
+- "doing a Black Market Task should increase yout Vector score by 1D4": in place of the usual drop, when the GM approves it. *Chaotic Nature's extra 2% doesn't apply, and *Unwritten doesn't stop the rise (its card says the score can still go up). *Nobody is told, like the usual drop.
+- *Every step of a chain has its own box. *Random tasks are never Black Market. *Yomi pay stays off the stream overlay. *The full-screen cards after the GM's answer keep the Network's look and say YOMI.
+(* = mine, not confirmed by Jason.)

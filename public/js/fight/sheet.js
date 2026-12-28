@@ -448,7 +448,7 @@ function netHooks(c) {
   };
 }
 // Explore Features' Network results on this screen (Jason, 2026-12-16).
-const exploreResult = (result, t, reason = "") => ({ result, task: t.text || t.teaser || "", karma: Number(t.karma) || 0, ...(reason ? { reason } : {}) });
+const exploreResult = (result, t, reason = "") => ({ result, task: t.text || t.teaser || "", karma: Number(t.karma) || 0, ...(t.yomi != null ? { yomi: Number(t.yomi) || 0 } : {}), ...(reason ? { reason } : {}) });
 function exploreTimeouts(events) {
   for (const e of events || []) if (e.type === "timeout") showNetResult(exploreResult("fail", e.task, "Time ran out"));
 }

@@ -18,6 +18,10 @@ const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n
 // One step, as the Network tab sends it (gmnetwork.js spec()).
 function cleanStep(s, first) {
   const out = { teaser: clean(s?.teaser, 120), text: clean(s?.text, 1200), karma: Math.floor(num(s?.karma, 0, 100000) ?? 0) };
+  if (s?.market) {
+    out.market = true; // a Black Market task, paid in Karma or Yomi (Jason, 2026-12-27)
+    if (s.yomi != null) { out.yomi = Math.floor(num(s.yomi, 0, 100000) ?? 0); out.karma = 0; }
+  }
   const info = clean(s?.info, 400);
   if (info) out.info = info;
   if (s?.answer === "number" || s?.answer === "text") out.answer = s.answer;
