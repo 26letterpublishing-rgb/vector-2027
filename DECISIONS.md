@@ -8480,3 +8480,9 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 ## No switch for the next chapter's title (Jason, 2026-12-28)
 - "This toggle is not needed. Remove this paragraph and remove the toggle": the Script tab's Ghost Eyes checkbox is gone. *Hallucination #40 stays and is always on, also in rooms where it had been turned off.
 (* = mine, not confirmed by Jason.)
+
+## Hallucination #36 is replaced (Jason, 2026-12-28)
+- "That hallucination is wildly overcomplex for the effect. Remove it. Change it to a hallucination that creates a new Black Market Task that asks the player to kill another PC. Clicking on it would make it glitch quicky out of existence."
+- Preview: `../03 Other Resources/Kill Task Hallucination Preview.html`, waiting for approval. *#36 keeps its number and is swapped in one change, so the old one stays until then.
+- *In the preview: JUST FOR YOU, "Kill [PC].", 5000 Karma, a tap anywhere on the card (its buttons too) ends it in about 0.8 s with a static burst.
+(* = mine, not confirmed by Jason.)
