@@ -125,7 +125,6 @@ test("the GM's computer adds real hidden information only for Ghost Eyes", () =>
   assert.deepEqual(g.ratings, { finance: 3, criminality: 7, elimination: 2 });
   assert.deepEqual(g.fates, { o1: "it's a fake" });
   assert.deepEqual(g.dealers, { Ace: "Crooked", Cy: "Honest" });
-  assert.deepEqual(g.dies, { t1: true, t2: false });
   assert.equal(g.chapter, "The Drowned Arcade");
   // No next chapter: no chapter.
   assert.equal(ghostIntel(c, { honesty, story: { ...story, active: "b" } }).chapter, undefined);
@@ -187,11 +186,11 @@ test("the pick: always one this phone has shown the least, never one already wai
   assert.deepEqual(seenFromClocks([{ used: ["a", "b"], queue: ["b"] }, { used: ["a", "c"], queue: [], hidden: ["c"] }, null, {}]), { a: 1 });
 });
 
-test("the hallucinations are numbered from 1 with no gaps, each with its own id", async () => {
+test("the hallucinations are numbered from 1 with no gaps (but #35, removed 2026-12-28), each with its own id", async () => {
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   const nums = [...s.matchAll(/^\s*\{ n: (\d+), name:/gm)].map((m) => Number(m[1])).sort((a, b) => a - b);
-  assert.deepEqual(nums, nums.map((_, i) => i + 1));
+  assert.deepEqual([...nums, 35].sort((a, b) => a - b), Array.from({ length: nums.length + 1 }, (_, i) => i + 1));
   const ids = [...s.slice(s.indexOf("const IDS")).split("};")[0].matchAll(/(\d+): \["([^"]+)"/g)];
   assert.deepEqual(ids.map((m) => Number(m[1])).sort((a, b) => a - b), nums);
   assert.equal(new Set(ids.map((m) => m[2])).size, nums.length);
@@ -219,7 +218,7 @@ test("a question mark nobody taps goes back in line, until it has been ignored 3
 });
 
 // Jason, 2026-12-22: the five categories.
-test("categories: every hallucination, 1 to 91, in exactly one", async () => {
+test("categories: every hallucination in exactly one", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   const all = [...src.matchAll(/^  \{ n: (\d+), name/gm)].map((m) => Number(m[1])).sort((a, b) => a - b);
@@ -248,7 +247,7 @@ test("the elaborate ones wait for session 4 or Milestone 20, either", async () =
     for (const at of [{ session: 2 }, { milestone: 10 }]) assert.equal(tooEarly(n, at), false);
   }
   const simple = Object.values(KINDS).flat().filter((n) => !tooEarly(n)); // the simple ones play from the start (and #81, by its own rule)
-  assert.equal(simple.length, 60);
+  assert.equal(simple.length, 59);
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
   assert.match(s, /pickLeastSeen\(H\.filter\(\(h\) => !h\.follows && !locked\(h\)\)/); // never picked

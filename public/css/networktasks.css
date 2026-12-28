@@ -111,6 +111,22 @@
 }
 .nwbm-g-slip { animation: nwbmSlip .16s steps(1) infinite; }
 @keyframes nwbmSlip { 0% { transform: translate(-7px, 1px) skewX(4deg); } 33% { transform: translate(5px, -2px); } 66% { transform: translate(-2px, 0) skewX(-6deg); } }
+/* The hallucinated one (#36, ui/killtask.js): a tap tears it out of existence. */
+.nwbm-gone { pointer-events: none; overflow: hidden; animation: nwbmGone .62s steps(1) both; }
+@keyframes nwbmGone {
+  0% { transform: translateX(9px) skewX(-16deg); clip-path: inset(0 0 58% 0); filter: brightness(1.8); }
+  12% { transform: translateX(-13px) skewX(9deg); clip-path: inset(46% 0 0 0); }
+  24% { transform: translateX(5px) scaleY(1.05); clip-path: inset(18% 0 34% 0); filter: brightness(.6); }
+  36% { transform: translateX(-20px) skewX(22deg); clip-path: inset(0 0 71% 0); filter: brightness(2.2); }
+  48% { transform: translateX(16px) skewX(-26deg); clip-path: inset(64% 0 9% 0); }
+  60% { opacity: 0; }
+  68% { opacity: 1; transform: translateX(-4px) scaleX(1.06); clip-path: inset(45% 0 45% 0); filter: brightness(2.6); }
+  84% { opacity: 1; transform: scaleX(.35); clip-path: inset(48% 0 48% 0); filter: brightness(3); }
+  94%, 100% { opacity: 0; }
+}
+.nwbm-gone.calm { animation: nwbmFade .5s both; }
+@keyframes nwbmFade { to { opacity: 0; } }
+.nwbm-shut { overflow: hidden; transition: height .16s ease-in, margin .16s ease-in; }
 @media (prefers-reduced-motion: reduce) { .nwbm-wrap, .nwbm, .nwbm-face .nwbm-eye { animation: none !important; } }
 .gnw-bm { color: #ff3b3b; font-size: 10.5px; letter-spacing: .08em; }
 

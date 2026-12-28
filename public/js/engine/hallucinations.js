@@ -162,7 +162,7 @@ export function canPlayNow(h, inFight) {
 export const KINDS = {
   free: [2, 3, 5, 9, 13, 14, 39, 41, 50, 51, 56, 59, 63, 65, 66, 70, 74, 78, 83, 84, 86],
   triggered: [22, 23, 24, 25, 26, 27, 28, 31, 37, 43, 47, 54, 55, 60, 64, 68, 72, 76, 81, 85, 87, 89],
-  waits: [4, 6, 7, 8, 10, 11, 12, 17, 35, 38, 42, 44, 45, 46, 61, 62, 69, 71, 75, 77, 80, 82],
+  waits: [4, 6, 7, 8, 10, 11, 12, 17, 38, 42, 44, 45, 46, 61, 62, 69, 71, 75, 77, 80, 82],
   wake: [21, 48, 49, 52, 73],
   change: [1, 15, 16, 18, 19, 20, 29, 30, 32, 33, 34, 36, 40, 53, 57, 58, 67, 79, 88, 90, 91],
 };
@@ -202,9 +202,6 @@ export function pickHallucination(list, { inFight = false, can = () => true } = 
 // Added to that player's character view (LobbyHost.playerView) as `ghost`. Nobody else's
 // device receives it.
 export const FATE_TEXT = { clean: "it's clean", late: "it'll be late", fake: "it's a fake", ghost: "nobody comes", snitch: "someone will talk" };
-// A task "involves someone dying" when its full text says so.
-export const DEATH_WORDS = /\b(kill(s|ed|ing)?|murder(s|ed)?|dead|death|dies?|died|dying|corpse|body|bodies|assassinat\w*|execut(e|ed|ion)|grave|funeral|overdose)\b/i;
-
 // honesty(name): a dealer's real honesty. story: the GM's Script. (Its next chapter title: #40, always on.)
 export function ghostIntel(c, { honesty = () => "", story = null } = {}) {
   if (!hasGhostEyes(c)) return undefined;
@@ -216,12 +213,10 @@ export function ghostIntel(c, { honesty = () => "", story = null } = {}) {
   const names = new Set([...(c.bm?.showing || []).map((l) => l.dealer), ...(c.bmOrders || []).filter((o) => o.status !== "done").map((o) => o.dealer)].filter(Boolean));
   const dealers = {};
   for (const n of names) { const h = honesty(n); if (h) dealers[n] = h; }
-  const dies = {};
-  for (const t of c.netTasks || []) if (t.id) dies[t.id] = DEATH_WORDS.test(String(t.text || ""));
   let chapter = "";
   if (story?.chapters?.length) {
     const i = story.chapters.findIndex((ch) => ch.id === story.active);
     if (i >= 0) chapter = String(story.chapters[i + 1]?.name || "").slice(0, 60);
   }
-  return { ratings, fates, dealers, dies, ...(chapter ? { chapter } : {}) };
+  return { ratings, fates, dealers, ...(chapter ? { chapter } : {}) };
 }

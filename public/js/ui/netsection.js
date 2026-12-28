@@ -64,6 +64,9 @@ function taskHTML(t, now) {
   return bm ? `<div class="nwbm-wrap" style="${glowDelay()}">${card}</div>` : card;
 }
 
+// A task that isn't real, drawn exactly like the others (ui/killtask.js).
+export const fakeMarketTaskHTML = (t) => taskHTML(t, 0);
+
 function requestHTML(r, karma, now) {
   // Network Discount: the player pays their share (r.rate) of the difference.
   const extra = r?.status === "price" ? Math.ceil(r.ask * (r.rate ?? 1)) - Math.ceil(r.paid * (r.rate ?? 1)) : 0;

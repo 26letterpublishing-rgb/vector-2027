@@ -11,7 +11,7 @@
 // Everything works on the real screens from the outside (DOM patches that re-apply when a screen
 // redraws), so the shared files only needed small hooks.
 import { $, app, combat, guest, lobbyClient, roller, map, board, openSheet, closePanels, ENCOUNTER, viewUnitId } from "../main.js";
-import { renderSheet, attributeCard, PHYSICAL, MENTAL } from "../fight/sheet.js";
+import { renderSheet } from "../fight/sheet.js";
 import { openShop } from "../fight/equipment.js";
 import { showDroneDelivery, cartMartOpen, closeCartMart } from "./cartmart.js";
 import { sound } from "./sound.js";
@@ -30,6 +30,8 @@ import { netCardShowing } from "./netachievement.js";
 import { giftShowing } from "./giftcards.js";
 import { deceasedPatch, ripDate } from "./deceased.js";
 import { playBrokenJingle, JINGLE } from "./brokenjingle.js";
+import { addKillTask } from "./killtask.js";
+import { renamer, RENAMED_MS } from "./renamed.js";
 import { videoApp } from "./videoapp.js";
 import { bloodFlow } from "./bloodflow.js";
 import { acidTrip } from "./acidtrip.js";
@@ -671,6 +673,21 @@ function armMysteryItem() {
     found("mystery-item");
   });
 }
+// #36, the kill task (Jason, 2026-12-28): in the Network tab until it's tapped; then it glitches out of existence.
+const targets = () => (ROOM ? Object.values(lobbyClient?.characters || {}).filter((x) => x && x.id !== me()?.id) : combat.state.units.filter((u) => u.character.team === "pc" && u.id !== mySeat()).map((u) => u.character)).filter((x) => x.name && !x.deceased).map((x) => x.name);
+function armKillTask() {
+  const id = `ge-${Date.now().toString(36)}`;
+  let name = "";
+  dormant.add("h36"); // (active only while the player is looking at it: activeNow)
+  ensure("h36", () => {
+    const list = sheetOpen("network") && sheetBody()?.querySelector(".nw-list");
+    if (!list || list.querySelector("[data-ge-kill]") || slotTaken()) return;
+    if (!name && !targets().length) return;
+    name ||= pick(targets());
+    addKillTask(list, { id, name, calm: noFlashOn() || document.body.classList.contains("reduced"), onTap: () => unensure("h36") });
+    found("kill-task");
+  });
+}
 
 // ------------------------------------------------------------ sheet patches ---
 // One Stats / Abilities / Network / Equipment patch at a time per key; `tab` is where it shows.
@@ -1131,16 +1148,11 @@ const H = [
     sheetPatch("h32", "network", (body) => body.querySelectorAll(".nw-teaser").forEach((p) => { p.textContent = `Kill ${who}`; p.dataset.text = `Kill ${who}`; }));
     onNextTap(() => setTimeout(() => endSheetPatch("h32"), 0));
   } },
-  { n: 33, name: "A hidden Attribute flashes with its real dice", fight: "out", where: () => sheetOpen("attributes"), truth: true, ok: () => hiddenAttrs().length > 0, run() {
-    const c = me(), key = pick(hiddenAttrs());
-    const visible = [...PHYSICAL, ...MENTAL].filter((k) => c.attributes[k]?.visible).length;
-    showTab("attributes");
-    sheetPatch("h33", "attributes", (body) => {
-      const grid = body.querySelector(".character-attribute-grid");
-      if (!grid) return;
-      grid.insertAdjacentHTML("beforeend", attributeCard(c, key, visible + 1).replace("character-attribute", "character-attribute ge-ghost-attr"));
-    });
-    untilTap(() => endSheetPatch("h33"));
+  { n: 33, name: "Every Attribute renamed for 4 minutes", fight: "out", where: () => sheetOpen("attributes"), run() {
+    const names = renamer();
+    document.body.classList.add("ge-renamed");
+    ensure("h33", names.apply);
+    return new Promise((over) => later(() => { unensure("h33"); names.undo(); document.body.classList.remove("ge-renamed"); over(); }, RENAMED_MS));
   } },
   { n: 34, name: "A Black Market order's real fate", fight: "out", where: () => sheetOpen("equipment"), truth: true, ok: () => liveFates().length > 0, run() {
     const [order, fate] = pick(liveFates());
@@ -1148,20 +1160,7 @@ const H = [
     sheetPatch("h34", "equipment", (body) => bmLine(body, `[${esc(order.name)}] <span class="ge-glitchy">${esc(fate)}</span>`));
     untilTap(() => endSheetPatch("h34"));
   } },
-  { n: 35, name: "Your exact Vector Score as the title", fight: "any", truth: true, ok: () => me()?.network?.vectorScore != null, run() {
-    const score = me().network.vectorScore;
-    ensure("h35", () => { const logo = $("logo"); if (!logo) return; if (logo.classList.contains("waiting")) unmask(logo); else mask(logo, `VECTOR SCORE ${score}%`, true); });
-    untilTap(() => { unensure("h35"); unmask($("logo")); if (ensures.has("h12")) runEnsures(); });
-  } },
-  { n: 36, name: "A task's hidden reward: someone dies", fight: "out", where: () => sheetOpen("network"), truth: true, ok: () => liveTasks().length > 0, run() {
-    const t = pick(liveTasks()), dies = intel().dies[t.id];
-    showTab("network");
-    sheetPatch("h36", "network", (body) => {
-      const card = body.querySelector(`[data-id="${CSS.escape(t.id)}"], [data-nw-info="${CSS.escape(t.id)}"]`)?.closest(".nw-task");
-      card?.querySelector(".nw-row")?.insertAdjacentHTML("beforeend", `<span class="nw-pill ge-glitchy">${dies ? "☠ reward: someone dies" : "reward: nobody dies"}</span>`);
-    });
-    untilTap(() => endSheetPatch("h36"));
-  } },
+  { n: 36, name: "A Black Market task: kill another PC", fight: "out", ok: () => targets().length > 0, run() { armKillTask(); } },
   // (The old #37, who acts next, is gone too: Jason, 2026-12-20. Everyone sees the Decision meters on the Turn Puck.)
   { n: 40, name: "Banner: the GM's next chapter title", fight: "out", where: () => cartMartOpen(), truth: true, ok: () => Boolean(intel()?.chapter), run() {
     shopForBanner("h40");
@@ -1218,7 +1217,7 @@ const IDS = {
   21: ["wake-up-banner", "Wake-up banner"], 22: ["crit-fail-storm", "Critical Fail ×5"], 23: ["dice-all-ones", "Dice all 1s"], 24: ["blue-screen", "Blue screen"],
   25: ["pathetic", "Pathetic!"], 26: ["seven-digit-hit", "7-digit hit"], 27: ["phantom-enemy", "Phantom enemy"], 28: ["fight-whisper", "Fight whisper"],
   29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["fake-delete", "Delete your character"], 32: ["kill-tasks", "Kill tasks"],
-  33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
+  33: ["renamed-attributes", "Renamed Attributes"], 34: ["order-fate", "Order's fate"], 36: ["kill-task", "Kill task"],
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
@@ -1228,11 +1227,9 @@ for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
 export const HALLUCINATIONS = H;
 
-function hiddenAttrs() { const c = me(); return c ? [...PHYSICAL, ...MENTAL].filter((k) => c.attributes?.[k] && !c.attributes[k].visible) : []; }
 function liveFates() { const c = me(), f = intel()?.fates || {}; return (c?.bmOrders || []).filter((o) => o.status !== "done" && f[o.id]).map((o) => [o, f[o.id]]); }
 // The Network tasks on this device (Explore Features keeps them on the fighter itself).
 const myTasks = () => (ROOM ? me()?.net?.tasks : me()?.netTasks) || [];
-function liveTasks() { const d = intel()?.dies || {}; return myTasks().filter((t) => t.id in d && !t.goneAt); }
 
 // Cart Mart's banner (#21, #40).
 // plain: it looks exactly like a real Cart Mart banner (Jason, 2026-12-06, for #21); otherwise a dark glitchy one.
@@ -1358,6 +1355,7 @@ const ON_SCREEN = ".fd-layer, .hp-layer, .ge-ov, .ge-pop, .hx-bug, .hx-count, .h
 function activeNow() {
   if (deadTaps || armed.onesRolling || timers.size || hooks.some((h) => !h.free) || [...ensures.keys()].some((k) => !dormant.has(k))) return true;
   if (sheetOpen("equipment") && sheetBody()?.querySelector("[data-hx-item]")) return true;
+  if (sheetOpen("network") && sheetBody()?.querySelector("[data-ge-kill]")) return true;
   if (fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || fakeDeathShowing() || lowBatteryShowing()) return true;
   if (document.querySelector(ON_SCREEN)) return true;
   return [...document.body.children].some((e) => e.tagName === "CANVAS" && e.style.zIndex === "9850");
@@ -1526,7 +1524,7 @@ function giveAway(id) {
   lobbyClient.ghostNow({ type: "ghost-send", key, id }).catch(stay);
 }
 // The ones that need something of the player's own (Ghost Eyes' hidden information, the Stats view, two fingers...). The rest wait for their moment.
-const NEEDS_THEIRS = [29, 30, 32, 33, 34, 35, 36, 39, 40, 67, 68, 69, 79, 90, 91];
+const NEEDS_THEIRS = [29, 30, 32, 34, 36, 39, 40, 67, 68, 69, 79, 90, 91];
 function couldHave(id) {
   const c = me(), h = byId(id);
   if (!c || c.deceased || !h || locked(h) || unseen.has(id) || clock?.queue.includes(id) || gifts.some((g) => g.id === id)) return false;

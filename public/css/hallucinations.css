@@ -64,7 +64,6 @@ body.noflash .ge-ov.crits .cf { animation-name: ge-fade; }
 body.ge-bob .hex-cell { animation: ge-bob var(--d, .5s) ease-in-out infinite alternate; transform-box: fill-box; }
 
 /* The sheet */
-.character-attribute.ge-ghost-attr { border-style: dashed; opacity: .85; animation: ge-flicker .2s steps(2) infinite; }
 .character-attribute.null-attr.ge-null-hide { visibility: hidden; }
 .character-attribute.null-attr.ge-null-new { animation: ge-reveal 1.4s ease-out; }
 .ge-noskill { color: #9bb0a2; font-family: var(--ge-mono); }
@@ -93,3 +92,8 @@ body.noflash .kill-alarm { animation-duration: 1.6s; animation-iteration-count: 
 @keyframes ge-up { from { transform: translateY(120%); } }
 @keyframes ge-reveal { 0% { opacity: 0; filter: blur(6px); transform: scaleY(.1); } 60% { opacity: 1; filter: blur(0); transform: scaleY(1.1); } 100% { transform: none; } }
 @keyframes ge-glitchall { 0%, 100% { transform: none; filter: none; } 20% { transform: translate(-6px, 2px) skewX(8deg); filter: hue-rotate(90deg); } 40% { transform: translate(5px, -3px); filter: invert(1); } 60% { transform: skewX(-12deg); } 80% { transform: translate(2px, 4px); filter: hue-rotate(-90deg); } }
+/* #33, the renamed Attributes (ui/renamed.js): whole words where there is room for three letters. */
+body.ge-renamed .vsheet .character-attribute header { padding-inline: 8px; gap: 4px; }
+body.ge-renamed .vsheet .character-attribute h3 { font-size: .92rem; }
+body.ge-renamed .vsheet .character-attribute-rating { flex-basis: auto; }
+body.ge-renamed .skill-group { grid-template-columns: 82px minmax(0, 1fr); }

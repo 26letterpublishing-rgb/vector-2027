@@ -8483,13 +8483,17 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 
 ## Hallucination #36 is replaced (Jason, 2026-12-28)
 - "That hallucination is wildly overcomplex for the effect. Remove it. Change it to a hallucination that creates a new Black Market Task that asks the player to kill another PC. Clicking on it would make it glitch quicky out of existence."
-- Preview: `../03 Other Resources/Kill Task Hallucination Preview.html`, waiting for approval. *#36 keeps its number and is swapped in one change, so the old one stays until then.
+- Preview: `../03 Other Resources/Kill Task Hallucination Preview.html`, approved 2026-12-28 ("put it in"). In the app as #36, ui/killtask.js.
 - *In the preview: JUST FOR YOU, "Kill [PC].", 5000 Karma, a tap anywhere on the card (its buttons too) ends it in about 0.8 s with a static burst.
 (* = mine, not confirmed by Jason.)
 
 ## Hallucination #33 is replaced (Jason, 2026-12-28)
 - "The hallucination that shows you a hidden attribute should be removed. Theres too short of a window for it to have any effect. Replace that hallucination with one where all your attributes are renamed for 4 minutes, to similar words (Health becomes Constitution, Dexterity becomes Agility, etc)"
-- Preview: `../03 Other Resources/Renamed Attributes Preview 2.html`, waiting for approval. *#33 keeps its number and is swapped in one change, so the old one stays until then.
+- Preview: `../03 Other Resources/Renamed Attributes Preview 2.html`, approved 2026-12-28, with Charisma for Charm. In the app as #33, ui/renamed.js. *It starts when the player opens the Attributes tab out of a fight, and keeps going through checks and fights.
 - "Dont abbreviate the attribute alt names for the hallucination": full names everywhere, also where the app normally shows only STR, DEX, and so on. *The small label under the Rating is hidden meanwhile.
-- *The other words: Might, Resolve, Wits, Senses, Presence, Reflexes, Void. *Everywhere on that phone, colors and numbers unchanged.
+- *The other words: Might, Resolve, Wits, Senses, Charisma (Jason), Reflexes, Void. *Everywhere on that phone, colors and numbers unchanged.
+(* = mine, not confirmed by Jason.)
+
+## Hallucination #35 is removed (Jason, 2026-12-28)
+- "remove it": the title that turned into the player's exact Vector Score. Players can already see the score on their Network Profile. *Number 35 stays empty until something replaces it ("Replace the Vector Score Hallucination": nothing chosen yet).
 (* = mine, not confirmed by Jason.)

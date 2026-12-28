@@ -203,19 +203,11 @@ const GHOST_STAGE = {
   "dead-buttons": { hint: () => "Tap anything 5 times." },
   "upside-down": { hint: () => "Tap twice to turn it back." },
   "kill-tasks": { before: async () => { openSheet("network"); await wait(600); } },
-  "task-death": { before: async () => { openSheet("network"); await wait(600); } },
-  "hidden-attribute": { before: (c) => {
-    const k = ["WIL", "INT", "PER", "CHA", "REA", "HTH", "DEX", "STR"].find((x) => c.attributes?.[x] && !c.attributes[x].visible);
-    if (k) return null;
-    const hide = ["WIL", "CHA", "PER", "INT"].find((x) => c.attributes?.[x]?.visible);
-    if (!hide) return null;
-    c.attributes[hide].visible = false; renderSheet();
-    return { undo: () => setTimeout(() => { c.attributes[hide].visible = true; renderSheet(); }, 3500) };
-  } },
+  "kill-task": { before: async () => { openSheet("network"); await wait(600); }, hint: () => "Tap the red task." },
+  "renamed-attributes": { before: () => { openSheet("attributes"); }, hint: () => "Look at the Attributes: 4 minutes." },
   "dealer-honesty": { before: (c) => (Object.keys(c.bm?.showing || {}).length ? null : { character: { ...c, bm: { ...(c.bm || {}), showing: [{ id: "sample", dealer: BM_DEALERS[0].name }] } } }) },
   "network-rating": { before: (c) => (Object.keys(c.network?.ratings || {}).length ? null : { character: { ...c, network: { ...(c.network || {}), ratings: { [NETWORK_STATS[0].key]: 7 } } } }) },
   "order-fate": { before: (c) => ((c.bmOrders || []).some((o) => o.status !== "done" && o.outcome) ? null : { character: { ...c, bmOrders: [...(c.bmOrders || []), { id: "ge-sample", name: "Sample order", dealer: BM_DEALERS[0].name, status: "shipping", outcome: "fake" }] } }) },
-  "vector-score-title": { before: (c) => (c.network?.vectorScore != null ? null : { character: { ...c, network: { ...(c.network || {}), vectorScore: 63 } } }) },
   "chapter-banner": { before: () => ({ chapter: "The Long Night" }) },
 };
 async function previewHallucination(root, id) {
