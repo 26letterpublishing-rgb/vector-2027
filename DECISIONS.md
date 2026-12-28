@@ -8476,3 +8476,7 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 ## Mandela Effect's Difficulties are suggestions (Jason, 2026-12-27)
 - "Someone has been dead for three years" stays at 20, "but tell the GM this is just a suggestion. If the GM doesn't want to allow the player to 'deathnote' someone at any time just because they got NUL 20 don't allow it. Give more than 3 examples". Handbook only; the app has no table. The five new examples and their numbers: "This is all good!"
 (* = mine, not confirmed by Jason.)
+
+## No switch for the next chapter's title (Jason, 2026-12-28)
+- "This toggle is not needed. Remove this paragraph and remove the toggle": the Script tab's Ghost Eyes checkbox is gone. *Hallucination #40 stays and is always on, also in rooms where it had been turned off.
+(* = mine, not confirmed by Jason.)

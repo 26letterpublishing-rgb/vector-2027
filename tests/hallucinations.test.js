@@ -121,14 +121,13 @@ test("the GM's computer adds real hidden information only for Ghost Eyes", () =>
   };
   const honesty = (n) => ({ Ace: "Crooked", Cy: "Honest" }[n] || "");
   const story = { chapters: [{ id: "a", name: "One" }, { id: "b", name: "The Drowned Arcade" }], active: "a" };
-  const g = ghostIntel(c, { honesty, story, chapterOn: true });
+  const g = ghostIntel(c, { honesty, story });
   assert.deepEqual(g.ratings, { finance: 3, criminality: 7, elimination: 2 });
   assert.deepEqual(g.fates, { o1: "it's a fake" });
   assert.deepEqual(g.dealers, { Ace: "Crooked", Cy: "Honest" });
   assert.deepEqual(g.dies, { t1: true, t2: false });
   assert.equal(g.chapter, "The Drowned Arcade");
-  // The GM's switch off, or no next chapter: no chapter.
-  assert.equal(ghostIntel(c, { honesty, story, chapterOn: false }).chapter, undefined);
+  // No next chapter: no chapter.
   assert.equal(ghostIntel(c, { honesty, story: { ...story, active: "b" } }).chapter, undefined);
 });
 

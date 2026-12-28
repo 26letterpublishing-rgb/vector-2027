@@ -362,10 +362,7 @@ export class LobbyHost {
   // Black Market: no outcomes, no fakes, and a dealer's honesty only once the player knows it.
   playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, shUses: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c), superiorUsed: c.superiorSession != null && c.superiorSession === this.bmRoom?.session, eightUsed: c.eightSession != null && c.eightSession === this.bmRoom?.session, fameUsed: c.fameSession != null && c.fameSession === this.bmRoom?.session }; }
   // Ghost Eyes (2026-12-06): real hidden information for the true hallucinations, only on a Ghost-Eyed player's device.
-  ghostView(c) { return ghostIntel(c, { honesty: (n) => bmDealer(n)?.honesty || "", story: this.story, chapterOn: this.ghostChapterOn }); }
-  // The GM's switch in the Script tab: hallucination #40 (the next chapter's title on a Cart Mart banner). Default on.
-  get ghostChapterOn() { try { return localStorage.getItem(`vector.ghostChapter.${this.code}`) !== "0"; } catch { return true; } }
-  set ghostChapterOn(on) { try { localStorage.setItem(`vector.ghostChapter.${this.code}`, on ? "1" : "0"); } catch { /* storage blocked */ } this.broadcast(); }
+  ghostView(c) { return ghostIntel(c, { honesty: (n) => bmDealer(n)?.honesty || "", story: this.story }); }
   // The Newbie Room (Jason, 2026-12-16): marked on the GM's computer, told to the players (hallucination testing).
   get newbie() { try { return localStorage.getItem(`vector.newbieRoom.${this.code}`) === "1"; } catch { return false; } }
   set newbie(on) { try { localStorage.setItem(`vector.newbieRoom.${this.code}`, on ? "1" : "0"); } catch { /* storage blocked */ } }
@@ -1057,7 +1054,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, eightKey, poolKey, (c) => `vector.ghostChapter.${c}`, topDamageKey, gravesKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, (c) => `vector.secretDc.${c}`, (c) => `vector.newbieRoom.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, checksKey, loadsKey, outboxKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, eightKey, poolKey, topDamageKey, gravesKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }

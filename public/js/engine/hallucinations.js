@@ -205,8 +205,8 @@ export const FATE_TEXT = { clean: "it's clean", late: "it'll be late", fake: "it
 // A task "involves someone dying" when its full text says so.
 export const DEATH_WORDS = /\b(kill(s|ed|ing)?|murder(s|ed)?|dead|death|dies?|died|dying|corpse|body|bodies|assassinat\w*|execut(e|ed|ion)|grave|funeral|overdose)\b/i;
 
-// honesty(name): a dealer's real honesty. story: the GM's Script. chapterOn: the GM's switch (#40).
-export function ghostIntel(c, { honesty = () => "", story = null, chapterOn = true } = {}) {
+// honesty(name): a dealer's real honesty. story: the GM's Script. (Its next chapter title: #40, always on.)
+export function ghostIntel(c, { honesty = () => "", story = null } = {}) {
   if (!hasGhostEyes(c)) return undefined;
   const net = c.network || {};
   const ratings = { ...(net.ratings || {}) };
@@ -219,7 +219,7 @@ export function ghostIntel(c, { honesty = () => "", story = null, chapterOn = tr
   const dies = {};
   for (const t of c.netTasks || []) if (t.id) dies[t.id] = DEATH_WORDS.test(String(t.text || ""));
   let chapter = "";
-  if (chapterOn && story?.chapters?.length) {
+  if (story?.chapters?.length) {
     const i = story.chapters.findIndex((ch) => ch.id === story.active);
     if (i >= 0) chapter = String(story.chapters[i + 1]?.name || "").slice(0, 60);
   }
