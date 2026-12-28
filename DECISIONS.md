@@ -8468,3 +8468,7 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - "doing a Black Market Task should increase yout Vector score by 1D4": in place of the usual drop, when the GM approves it. *Chaotic Nature's extra 2% doesn't apply, and *Unwritten doesn't stop the rise (its card says the score can still go up). *Nobody is told, like the usual drop.
 - *Every step of a chain has its own box. *Random tasks are never Black Market. *Yomi pay stays off the stream overlay. *The full-screen cards after the GM's answer keep the Network's look and say YOMI.
 (* = mine, not confirmed by Jason.)
+
+## Collapse has no limit (Jason, 2026-12-27)
+- "no limit (except when someone is watching. The GM can say the player must spend Exertion for more difficult requests)". The app only shows the card, so nothing changed there; the Handbook paragraph says it. *The card's text stays as it is.
+(* = mine, not confirmed by Jason.)
