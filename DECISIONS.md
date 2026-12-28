@@ -8449,3 +8449,5 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - *From a character's sixth Milestone on. *Each living character rolls their own. *Nobody is told, the GM included: the score just moves (the GM can see it on the Network tab).
 - "A Milestone a character earns alone will count." (Superior Reverence, Revered Advancement, a Keyword's, the GM's Give): it rolls the 1D4 too, *and it counts toward the first five (party + own). *It happens before the Ability choices are drawn, so those use the new score.
 (* = mine, not confirmed by Jason.)
+- Bug fixed (Jason: "Fix the bug"): undoing any item use cut a Vector Score above 100% down to 100%. It now stops at 200% like everything else.
+- "The Handbook should mention it" (the secret 1D4): queued for the next #commit of the book.

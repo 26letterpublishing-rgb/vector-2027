@@ -224,7 +224,7 @@ function putBack(c, b, a) {
     if (b.stimDoses?.session !== a.stimDoses?.session) delete c.stimDoses;
     else for (const [k, n] of Object.entries(a.stimDoses)) if (k !== "session") c.stimDoses[k] = Math.max(0, (c.stimDoses[k] || 0) + (b.stimDoses[k] || 0) - n);
   }
-  if (c.network && b.network && a.network) c.network.vectorScore = clamp((c.network.vectorScore || 0) + (b.network.vectorScore || 0) - (a.network.vectorScore || 0), 0, 100);
+  if (c.network && b.network && a.network) c.network.vectorScore = clampScore((c.network.vectorScore || 0) + (b.network.vectorScore || 0) - (a.network.vectorScore || 0));
   if (c.bm && a.bm) for (const [k, v] of Object.entries(a.bm.known)) if (!same(v, b.bm?.known?.[k])) { if (b.bm?.known?.[k] === undefined) delete c.bm.known?.[k]; else c.bm.known[k] = b.bm.known[k]; }
 }
 

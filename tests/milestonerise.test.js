@@ -60,3 +60,19 @@ test("a Milestone earned alone rolls too: the GM's or a Keyword's, and one bough
   assert.equal(p2.network.vectorScore, 35, "nobody else rolls");
   assert.ok(!h.inbox.some((e) => /vector score/i.test(e.text || "")));
 });
+
+test("undoing an item use keeps a Vector Score above 100% (Jason, 2026-12-27: \"Fix the bug\")", async () => {
+  const { useItem, undoUse } = await import("../public/js/engine/itemuse.js");
+  const undo = (item, extra = {}) => {
+    const c = pc("Ash");
+    c.network.vectorScore = 140;
+    c.items = [item];
+    const r = useItem({ party: { p1: c }, userId: "p1", index: 0, rng: () => 0.5, ...extra });
+    assert.ok(r.ok, r.error);
+    const used = c.network.vectorScore;
+    assert.equal(undoUse({ p1: c }, r.use), true);
+    return [used, c.network.vectorScore];
+  };
+  assert.deepEqual(undo({ name: "Vector Score Inhibitor", blackMarket: "vector-inhibitor", amount: 1 }, { choice: "up" }), [150, 140]);
+  assert.deepEqual(undo({ name: "Rumor Mill", blackMarket: "rumor-mill", amount: 1 }, { choice: "Vex" }), [140, 140]);
+});
