@@ -68,6 +68,8 @@ import { webFly } from "./webfly.js";
 import { helloTalk } from "./hello.js";
 import { hexbert } from "./hexbert.js";
 import { mimicPuck, mimicOn } from "./mimic.js";
+import { onBoardShown, openBoard } from "./whiteboard.js";
+import { impostor, faceDots } from "./impostor.js";
 import { applyHello, endFor as helloEnd } from "../engine/hello.js";
 import { holdChart, chartLies } from "./statsview.js";
 import { hasStatsView } from "../engine/statsview.js";
@@ -84,7 +86,7 @@ import { tokenBox } from "./tokenbox.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
 import { attributeRating } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
-import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
+import { NETWORK_STATS, ELIMINATION, silhouetteFor } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
 import { ECLIPSE, eclipsed } from "../engine/eclipse.js";
@@ -317,10 +319,10 @@ function installInput() {
 }
 
 // ------------------------------------------------------------ the fight ---
-const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false, mimic: false, ones: false, onesReady: false, onesRolling: false, patheticOk: false };
+const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false, mimic: false, board: false, ones: false, onesReady: false, onesRolling: false, patheticOk: false };
 // The ones above that wait for their own moment, by number. They're kept in clock.armed, so a reload (every fight's end
 // is one) puts them back in line instead of losing them; the GM already heard about those (clock.told).
-const ARMED = { 22: "crits", 23: "ones", 24: "bsod", 25: "pathetic", 26: "huge", 31: "del", 37: "burger", 55: "settings", 60: "mirror", 72: "battery", 73: "jelly", 94: "mimic" };
+const ARMED = { 22: "crits", 23: "ones", 24: "bsod", 25: "pathetic", 26: "huge", 31: "del", 37: "burger", 55: "settings", 60: "mirror", 72: "battery", 73: "jelly", 94: "mimic", 95: "board" };
 // #37: the character tabs are open and have finished sliding over the Turn Puck: it becomes a cheeseburger behind them.
 let sheetOpenAt = 0; // (a timer, not the slide's own "finished": that can stall while the page isn't redrawing)
 function checkBurger() {
@@ -553,6 +555,55 @@ function playMimic(at) {
   const out = bus();
   return leavable((signal) => mimicPuck({ svg: $("ring"), at, ring, now: () => ring.now, calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, drop: () => signal.aborted || playerNeeded() || onStats() || overMap() || ring.now.showing }));
 }
+// #95: somebody else is drawing on the GM's picture. Nobody is. Whose color it borrows: a player who is here and hasn't drawn.
+const HEX = /^#[0-9a-f]{6}$/i;
+function boardMates(board) {
+  if (board.sample) return [{ name: partyNames()[0] || "Sam", color: "#fb923c" }];
+  const drawn = board.colors(), id = lobbyClient?.playerId, all = lobbyClient?.characters || {};
+  return (lobbyClient?.players || []).filter((p) => p.online && p.id !== id).map((p) => all[p.id]).filter((c) => c && !c.deceased && HEX.test(c.color) && c.color !== board.color && !drawn.has(c.color));
+}
+const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+async function myFace() {
+  const c = me(), key = silhouetteFor(c?.race || "Human", c?.profile?.silhouette, c?.profile?.sex);
+  try { return faceDots(...await Promise.all([picture(`assets/portraits/${key}.png`), picture(`assets/portraits/${key}-ghost.png`)])); } catch { return []; }
+}
+async function playImpostor(board) {
+  const mate = pick(boardMates(board));
+  let told = false, stop = () => {}, gone = false;
+  const out = () => { gone = true; stop(); };
+  board.onClose(out);
+  try {
+    const face = await myFace();
+    if (gone) return;
+    await leavable((signal) => {
+      const g = impostor({ board, name: mate.name, theirs: mate.color, mine: board.color, face, calm: noFlashOn() });
+      stop = g.stop; signal.addEventListener("abort", g.stop);
+      board.onDrew(g.drew); board.onOther((c) => { if (c.toLowerCase() === mate.color.toLowerCase()) g.hurry(); });
+      board.draws((ctx, w, h) => {
+        if (g.now() !== "copying") told = true;
+        const dots = g.dots(); if (!dots) return;
+        const r = w * 0.0062;
+        ctx.globalAlpha = 0.55 * (dots.dim || 0); ctx.fillStyle = "#020604"; ctx.fillRect(0, 0, w, h);
+        for (const p of dots) { ctx.globalAlpha = p.a; ctx.fillStyle = p.eye ? "#ffffff" : p.c; ctx.fillRect(p.x * w - r / 1.4, p.y * h - r / 1.4, r * 1.5, r * 1.5); }
+        ctx.globalAlpha = 1;
+      });
+      return g.how;
+    }, { fight: true });
+  } finally {
+    board.done();
+    if (!told) armed.board = true; // closed before it gave itself away: the next picture, then
+  }
+}
+// (Pictures are rare: with something in the way it starts once that is over, while the picture is still open.)
+onBoardShown((board) => {
+  const go = () => {
+    if (board.closed()) return;
+    if (!armed.board || slotTaken() || mustGo() || !me() || !boardMates(board).length) { setTimeout(go, 1000); return; }
+    armed.board = false;
+    hold(playImpostor(board).catch((e) => console.warn("hallucination 95", e)));
+  };
+  go();
+});
 // #85: "the table is sick of waiting for you to act". After this player's next action, a quiet "It's about time.";
 // on their next turn the Command Window turns on them until they choose ("Finally!"). The GM's pause hides it.
 const myDecision = () => { const p = combat.state.pending; return p?.type === "decision" && p.unitId === mySeat() && p.commandTotal != null ? p : null; };
@@ -1162,6 +1213,12 @@ const H = [
   // #94 (Jason, 2026-12-28; approved on "Mimic Hallucination Preview.html"): the next tap on the Turn Puck, in a fight or not, wakes a
   // monster whose teeth are the HP marks; it snaps at the tap, spins around once, and is the puck again (ui/mimic.js).
   { n: 94, name: "The Turn Puck is a mimic: the next tap on it gets bitten at", fight: "any", ok: () => !mimicOn(), run() { armed.mimic = true; } },
+  // #95 (Jason, 2026-12-28; approved on "Whiteboard Hallucination Preview.html"): the next picture from the GM they open, with somebody
+  // else in the room: that player seems to draw on it, until "this isn't Sam", "it's you" (ui/impostor.js).
+  { n: 95, name: "Somebody draws on the GM's picture with them: \"this isn't Sam\", \"it's you\"", fight: "any", run() {
+    armed.board = true;
+    if (explore()) openBoard({ sample: "assets/cover-notitle.jpg", file: { name: "Picture" }, color: HEX.test(me()?.color) ? me().color : "#4ade80" });
+  } },
   // #67 (Jason, 2026-12-16; approved on spiderhead-preview.html): a black, red-eyed spider-legged head hides somewhere
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); it stays until it's found (Jason, 2026-12-22: Change).
@@ -1296,7 +1353,7 @@ const IDS = {
   33: ["renamed-attributes", "Renamed Attributes"], 34: ["order-fate", "Order's fate"], 35: ["predictable", "Completely predictable"], 36: ["kill-task", "Kill task"],
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
-  93: ["hexbert", "H*xbert"], 94: ["mimic", "The Mimic"],
+  93: ["hexbert", "H*xbert"], 94: ["mimic", "The Mimic"], 95: ["impostor", "Whiteboard impostor"],
   92: ["hello-talk", "Hello, [player name]"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
   59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 84: ["police-scanner", "Police scanner"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"], 85: ["stressful-turn", "The stressful turn"], 86: ["ants", "Ants"], 87: ["escape", "Escape the Network"], 88: ["crying-096", "096 is crying"], 89: ["maze-096", "The 096 maze"], 90: ["web-spider", "Spider on the Stats web"], 91: ["web-fly", "Fly in the Stats web"],

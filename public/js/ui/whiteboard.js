@@ -12,9 +12,12 @@ const PEN = 0.0045;          // pen width, as a share of the picture's width
 const PEN_MIN_PX = 2.5;
 
 let open = null; // one board at a time
+let guestDraws = null; // hallucination #95 (ui/impostor.js): told when a player's picture is up
+export const onBoardShown = (fn) => { guestDraws = fn; };
 
 // code: room code. file: { id, name }. color: "#rrggbb". auth: { token } (GM) or { player }.
-export function openBoard({ code, file, color = "#ffffff", auth, isGm = false }) {
+// sample: a picture of the app's own, with no room and no server (Explore Features' preview of #95).
+export function openBoard({ code, file, color = "#ffffff", auth = {}, isGm = false, sample = "" }) {
   open?.close();
   const me = Math.random().toString(36).slice(2, 8); // my stroke ids start with this
   const layer = document.createElement("div");
@@ -29,7 +32,7 @@ export function openBoard({ code, file, color = "#ffffff", auth, isGm = false })
     </div>
     <div class="wb-view" data-wb-view>
       <div class="wb-stage" data-wb-stage>
-        <img class="wb-img" alt="${escapeHtml(file.name || "Picture from the GM")}" draggable="false" src="/api/room/${encodeURIComponent(code)}/file/${encodeURIComponent(file.id)}">
+        <img class="wb-img" alt="${escapeHtml(file.name || "Picture from the GM")}" draggable="false" src="${sample ? escapeHtml(sample) : `/api/room/${encodeURIComponent(code)}/file/${encodeURIComponent(file.id)}`}">
         <canvas class="wb-canvas"></canvas>
       </div>
       <p class="wb-gone" data-wb-gone hidden>This picture is no longer on the server.</p>
@@ -43,6 +46,8 @@ export function openBoard({ code, file, color = "#ffffff", auth, isGm = false })
 
   const strokes = new Map(); // sid -> { color, pts: [[x,y]], at }
   let fade = true, fadeMs = 25000, dirty = true, lastDraw = 0, raf = 0, closed = false;
+  let extra = null, hidden = false, lastInput = -1e9; // #95: its dots, the board's lines hidden meanwhile, when the player last drew
+  const ears = { drew: [], other: [], close: [] };
 
   // ---- drawing on screen ----
   function size() {
@@ -67,8 +72,9 @@ export function openBoard({ code, file, color = "#ffffff", auth, isGm = false })
     ctx.lineWidth = Math.max(PEN * w, PEN_MIN_PX * Math.min(2, window.devicePixelRatio || 1));
     for (const [sid, s] of strokes) {
       const age = now - s.at;
-      if (fade && age > fadeMs) { strokes.delete(sid); continue; }
-      ctx.globalAlpha = fade ? Math.min(1, (fadeMs - age) / FADE_OUT_MS) : 1;
+      if (fade && age > fadeMs && !s.keep) { strokes.delete(sid); continue; }
+      if (hidden || !s.pts.length) continue;
+      ctx.globalAlpha = fade && !s.keep ? Math.min(1, (fadeMs - age) / FADE_OUT_MS) : 1;
       ctx.strokeStyle = s.color;
       ctx.beginPath();
       s.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * w, y * h) : ctx.moveTo(x * w, y * h)));
@@ -76,19 +82,21 @@ export function openBoard({ code, file, color = "#ffffff", auth, isGm = false })
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    extra?.(ctx, w, h);
     lastDraw = now;
     dirty = false;
   }
   // Redraw when something changed, and ~10 times a second while strokes are fading.
   function loop() {
     if (closed) return;
-    if (dirty || (fade && strokes.size && Date.now() - lastDraw > 100)) draw();
+    if (dirty || extra || (fade && strokes.size && Date.now() - lastDraw > 100)) draw();
     raf = requestAnimationFrame(loop);
   }
 
   // ---- the server ----
   const authQuery = auth.token ? `token=${encodeURIComponent(auth.token)}` : `player=${encodeURIComponent(auth.player)}`;
-  const source = new EventSource(`/api/room/${encodeURIComponent(code)}/board/${encodeURIComponent(file.id)}?${authQuery}`);
+  const source = sample ? { close() {} } : new EventSource(`/api/room/${encodeURIComponent(code)}/board/${encodeURIComponent(file.id)}?${authQuery}`);
+  if (sample) status("Live");
   source.onopen = () => status("Live");
   source.onerror = () => { if (!closed) status("Reconnecting…"); };
   source.onmessage = (event) => {
@@ -104,12 +112,13 @@ export function openBoard({ code, file, color = "#ffffff", auth, isGm = false })
       s.pts.push(...m.pts);
       s.at = Date.now();
       strokes.set(m.sid, s);
+      ears.other.forEach((fn) => fn(s.color));
     } else if (m.type === "clear") strokes.clear();
     else if (m.type === "fade") { fade = m.on; if (fade) for (const s of strokes.values()) s.at = Date.now(); showFade(); }
     else if (m.type === "gone") { $("[data-wb-gone]").hidden = false; stage.hidden = true; source.close(); status(""); }
     dirty = true;
   };
-  const postBoard = (body) => fetch(`/api/room/${encodeURIComponent(code)}/board`, {
+  const postBoard = (body) => sample ? Promise.resolve() : fetch(`/api/room/${encodeURIComponent(code)}/board`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ board: file.id, ...auth, ...body }),
   }).catch(() => {});
@@ -142,7 +151,12 @@ export function openBoard({ code, file, color = "#ffffff", auth, isGm = false })
     sending = false;
     if (queue.length) schedule();
   }
-  const endStroke = () => { stroke = null; };
+  const endStroke = () => {
+    const s = stroke && strokes.get(stroke.sid);
+    if (stroke) lastInput = performance.now();
+    stroke = null;
+    if (s) ears.drew.forEach((fn) => fn(s));
+  };
   view.addEventListener("pointerdown", (e) => {
     if (stage.hidden) return;
     view.setPointerCapture?.(e.pointerId);
@@ -221,6 +235,7 @@ export function openBoard({ code, file, color = "#ffffff", auth, isGm = false })
   function close() {
     if (closed) return;
     closed = true;
+    ears.close.forEach((fn) => fn());
     endStroke();
     source.close();
     cancelAnimationFrame(raf);
@@ -231,6 +246,20 @@ export function openBoard({ code, file, color = "#ffffff", auth, isGm = false })
   }
   $("[data-wb-close]").addEventListener("click", close);
   raf = requestAnimationFrame(loop);
+  // What hallucination #95 may do with a player's board. Its own lines start with this player's id, so the server's news leaves them alone.
+  if (!isGm && guestDraws) img.addEventListener("load", () => {
+    if (closed) return;
+    let n = 0;
+    guestDraws({
+      ratio: img.naturalHeight / img.naturalWidth, color, sample: Boolean(sample),
+      add: (c) => { const s = { color: c, pts: [], at: Date.now(), guest: true }; strokes.set(`${me}-guest${n += 1}`, s); return s; },
+      strokes: () => [...strokes.values()], colors: () => new Set([...strokes.values()].map((s) => s.color)),
+      wipe: () => { hidden = true; }, lastInput: () => (stroke ? 0 : performance.now() - lastInput), draws: (fn) => { extra = fn; dirty = true; },
+      onDrew: (fn) => ears.drew.push(fn), onOther: (fn) => ears.other.push(fn), onClose: (fn) => ears.close.push(fn), closed: () => closed,
+      // Its lines go; everyone's real ones are back.
+      done: () => { hidden = false; extra = null; for (const [sid, s] of strokes) if (s.guest) strokes.delete(sid); dirty = true; },
+    });
+  }, { once: true });
   open = { close };
   return open;
 }

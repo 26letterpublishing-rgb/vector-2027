@@ -8528,3 +8528,9 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - Approved on the first preview: `../03 Other Resources/Mimic Hallucination Preview.html`, with what it shows: the ten marks on the wall are the top teeth, the next ten the bottom ones, lost HP is missing teeth, armor is teeth too; eyes, a tongue, a second snap, and another tap while it is awake is bitten at too (three bites at most). About 3 seconds.
 - It is a simple one, from the start, like the cheeseburger (Jason: "its good as is"). *The tap that wakes it doesn't open a slice. *The fight goes on meanwhile. *A hit shown on the puck, a dice window, a GM's check, an open sheet, or a popup ends it.
 (* = mine, not confirmed by Jason.)
+
+## Hallucination #95: the whiteboard impostor (Jason, 2026-12-28: "Its good! push it!")
+- "It would need to both be convincing its another player, and then later obvious its not." And: "if you get to a point where it's too complex to code (how would it finish a line the player was drawing?) then simplify it. This hallucination wouldn't even show if the gm never shares an image, so don't strain yourself".
+- Approved on the first preview: `../03 Other Resources/Whiteboard Hallucination Preview.html`. It borrows the color of a player who is in the room and hasn't drawn; points things out, circles what this player draws, copies their lines; then "this isn't [name]", the words turn this player's color, "it's you", and all the lines gather into their Network portrait, which blinks. The real player drawing skips to the ending. No sound.
+- *A simple one (from the start; pictures are rare enough). *It writes the first word of a long name. *Closed before it gave itself away: it waits for the next picture. *A fight that starts, dice, or a GM's check ends it. *With another hallucination playing, it starts once that is over, if the picture is still open.
+(* = mine, not confirmed by Jason.)
