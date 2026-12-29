@@ -16,7 +16,8 @@ test("dice pools take the cheapest purchase (Naked Combat.txt)", () => {
   assert.deepEqual(dicePoolForRating(4), [4, 4, 4, 4]);
   assert.deepEqual(dicePoolForRating(5), [6, 4, 4, 4]);
   assert.deepEqual(dicePoolForRating(16), [10, 10, 10, 10]);
-  for (let rating = 1; rating <= 16; rating += 1) assert.equal(ratingForDice(dicePoolForRating(rating)), rating);
+  assert.deepEqual([17, 18, 19, 20, 25].map(dicePoolForRating), [[12, 10, 10, 10], [12, 12, 10, 10], [12, 12, 12, 10], [12, 12, 12, 12], [12, 12, 12, 12]]);
+  for (let rating = 1; rating <= 20; rating += 1) assert.equal(ratingForDice(dicePoolForRating(rating)), rating);
 });
 
 test("attribute checks keep the highest two dice", () => {

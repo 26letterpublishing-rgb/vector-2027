@@ -7,10 +7,11 @@ export function ratingForDice(pool) {
 }
 
 // The cheapest purchase path for a Rating: add d4s until there are four,
-// then upgrade one die at a time (d4 -> d6 -> d8 -> d10), lowest die first.
-// Rating 1 = 1d4, 2 = 2d4, 5 = d6+3d4, 16 = 4d10.
+// then upgrade one die at a time (d4 -> d6 -> d8 -> d10 -> d12), lowest die first.
+// Rating 1 = 1d4, 2 = 2d4, 5 = d6+3d4, 16 = 4d10, 17 = d12+3d10, 20 = 4d12.
+export const TOP_RATING = 20;
 export function dicePoolForRating(rating) {
-  const target = Math.max(1, Math.min(16, Math.round(rating)));
+  const target = Math.max(1, Math.min(TOP_RATING, Math.round(rating)));
   const pool = [4];
   while (ratingForDice(pool) < target) {
     if (pool.length < 4) pool.push(4);

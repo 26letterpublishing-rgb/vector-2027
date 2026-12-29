@@ -34,7 +34,7 @@ test("the third built-in NPC is the Corporate Soldier; OP Johnson is Explore onl
   const f = buildNpc(cs, "npc-cs-1");
   assert.ok(Object.values(f.skills).every((v) => v === 3));
   assert.ok(!DEFAULT_NPCS.some((n) => n.id === "op-johnson"));
-  assert.deepEqual([OP_JOHNSON.rating, OP_JOHNSON.skill], [16, 6]);
+  assert.deepEqual([OP_JOHNSON.rating, OP_JOHNSON.skill], [20, 6]);
   assert.equal(validateNpc(OP_JOHNSON), null);
 });
 

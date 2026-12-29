@@ -43,7 +43,7 @@ import { exportEncounter, encounterFileName, mergeStartHexes } from "./engine/en
 import { downloadJSON } from "./ui/printsheet.js";
 import { OBJECT_TYPES, OBJECT_TO_HIT, PICKER, breakable as objectBreakable, objectHexes } from "./engine/mapobjects.js";
 import { ringSVG, rotationFor, staysOnPuck, markIconSVG, isUrgent } from "./ui/rings.js";
-import { ratingForDice } from "./engine/dice.js";
+import { ratingForDice, TOP_RATING } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
@@ -1571,7 +1571,7 @@ function setupHTML() {
   const card = (id) => {
     const s = setup[id];
     const placed = Boolean(combat.unit(id).pos);
-    const options = Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${s.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("");
+    const options = Array.from({ length: TOP_RATING }, (_, i) => `<option value="${i + 1}" ${s.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("");
     const sprites = SPRITES.map((name) => `<option value="${name}" ${s.sprite === name ? "selected" : ""}>${name.replaceAll("-", " ")}</option>`).join("");
     const where = placed ? "placed ✓" : app.placing === id ? "tap a hex to place" : "not placed";
     // An encounter's fighters are ready-made (party characters, library NPCs).

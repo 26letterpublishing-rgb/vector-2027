@@ -2,6 +2,7 @@
 // (the Script tab and the floating Quick Check panel are in gmstory.js).
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
+import { TOP_RATING } from "./engine/dice.js";
 import { GROWTH } from "./engine/networkgrowth.js";
 import { closedSections, foldCard, foldable, setSectionClosed, settingsOrder } from "./ui/gmsettings.js";
 import { milestoneXp } from "./engine/abilities.js";
@@ -549,7 +550,7 @@ function npcEditorHTML(t) {
     <label class="field">Name<input data-npc-field="name" maxlength="32" value="${escapeHtml(t.name)}" placeholder="e.g. Street Thug"></label>
     <label class="npc-ally"><input type="checkbox" data-npc-field="ally" ${t.ally ? "checked" : ""}> Ally <small>fights on the players' side</small></label>
     <div class="form-grid">
-      <label class="field">Rating <small>sets every Attribute</small><select data-npc-field="rating">${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${t.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
+      <label class="field">Rating <small>sets every Attribute</small><select data-npc-field="rating">${Array.from({ length: TOP_RATING }, (_, i) => `<option value="${i + 1}" ${t.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
       <label class="field">Race <small>optional</small><select data-npc-field="race"><option value="" ${t.race ? "" : "selected"}>None</option>${RACES.map((r) => `<option value="${r}" ${t.race === r ? "selected" : ""}>${r}${NPC_ONLY_RACES.includes(r) ? " (NPC only)" : ""}</option>`).join("")}</select></label>
       <label class="field">Skill level <small>every Skill, ${NPC_SKILL_SUGGESTED} or less suggested</small><input type="number" data-npc-field="skill" min="0" step="1" inputmode="numeric" value="${Number.isFinite(t.skill) ? t.skill : ""}"></label>
       <label class="field">Poise <small>shrugs off Staggers</small><select data-npc-field="poise"><option value="" data-npc-autopoise ${t.poise == null ? "selected" : ""}>Auto (${1 + Math.floor((t.skill || 0) / 2)})</option>${Array.from({ length: 11 }, (_, i) => `<option value="${i}" ${t.poise === i ? "selected" : ""}>${i}</option>`).join("")}</select></label>

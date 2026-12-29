@@ -3,6 +3,7 @@
 // sets every Attribute (cheapest dice, like the duel fighters) and one Skill
 // level for every Skill. The library is saved in the GM's browser.
 import { ALL_SKILLS, CONFIG } from "./config.js";
+import { TOP_RATING } from "./dice.js";
 import { makeDuelFighter, exertionMax, NPC_MULT_MAX, fightSide } from "./rules.js";
 import { darkTint, RACES } from "./creation.js";
 import { playerNetworkView } from "./network.js";
@@ -18,7 +19,7 @@ export const DEFAULT_NPCS = [
 ];
 
 // OP Johnson (Jason 2026-12-21): a joke character for Explore Features only, never in the main game.
-export const OP_JOHNSON = { id: "op-johnson", name: "OP Johnson", sprite: "Combat-Specialist", color: "#fb923c", rating: 16, skill: 6 };
+export const OP_JOHNSON = { id: "op-johnson", name: "OP Johnson", sprite: "Combat-Specialist", color: "#fb923c", rating: TOP_RATING, skill: 6 }; // "Max out OP Johnson whenever he is mentioned"
 
 // A saved library or campaign file from before 2026-12-21 may still hold OP Johnson: he becomes the Corporate Soldier.
 export function retireOpJohnson(list) {
@@ -50,7 +51,7 @@ export const NPC_SKILL_SUGGESTED = 6;
 
 export function validateNpc(t) {
   if (!String(t.name || "").trim()) return "Give the NPC a name.";
-  if (!(t.rating >= 1 && t.rating <= 16)) return "Rating is 1 to 16.";
+  if (!(t.rating >= 1 && t.rating <= TOP_RATING)) return `Rating is 1 to ${TOP_RATING}.`;
   if (!(Number.isSafeInteger(t.skill) && t.skill >= 0)) return "Skill level is a whole number, 0 or higher.";
   if (!/^#[0-9a-fA-F]{6}$/.test(t.color || "")) return "Pick an ATB color.";
   if (t.race && !RACES.includes(t.race)) return "Unknown Race.";
@@ -152,9 +153,9 @@ export function startingHexes(fighters, board = { cols: 8, rows: 4 }) {
 // ---------- Quick NPC (Jason, 2026-12-06) ----------
 // "easier npc add for gm / lvl default based on milestone / random name/color/icon
 // chosen but can be customized". Level = the NPC's Rating (every Attribute).
-// Level +1 every 5 Milestones (from 1, up to 16); every Skill +1 every 15
+// Level +1 every 5 Milestones (from 1, up to 20: d12s from 17; Jason, 2026-12-28); every Skill +1 every 15
 // Milestones, the first at 10 (from 1, up to 6): 10, 25, 40, 55...
-export const npcLevelFor = (milestones) => Math.min(16, 1 + Math.floor(Math.max(0, milestones || 0) / 5));
+export const npcLevelFor = (milestones) => Math.min(TOP_RATING, 1 + Math.floor(Math.max(0, milestones || 0) / 5));
 export const npcSkillFor = (milestones) => { const m = Math.max(0, milestones || 0); return Math.min(6, m < 10 ? 1 : 2 + Math.floor((m - 10) / 15)); };
 
 export const NPC_SWATCHES = ["#fb923c", "#f43f5e", "#ef4444", "#facc15", "#a3e635", "#38bdf8", "#a855f7", "#ec4899", "#e2e8f0", "#14b8a6"];

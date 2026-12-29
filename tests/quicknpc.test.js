@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { npcLevelFor, npcSkillFor, randomNpcName, randomNpcColor, quickNpcTemplate, NPC_SWATCHES, buildEncounter, validateNpc } from "../public/js/engine/npcs.js";
 
 test("Quick NPC Level: +1 every 5 Milestones, from 1, up to 16", () => {
-  assert.deepEqual([0, 4, 5, 9, 10, 49, 75, 200].map(npcLevelFor), [1, 1, 2, 2, 3, 10, 16, 16]);
+  assert.deepEqual([0, 4, 5, 9, 10, 49, 75, 80, 95, 200].map(npcLevelFor), [1, 1, 2, 2, 3, 10, 16, 17, 20, 20]);
 });
 
 test("Quick NPC Skills: +1 every 15 Milestones, the first at 10, up to 6", () => {

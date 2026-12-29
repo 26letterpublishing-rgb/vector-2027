@@ -8546,4 +8546,10 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 ## NPC Skills have no cap (2026-12-28)
 Jason: "I think there shouldn't be a cap, but it's suggested the GM never goes higher than 6."
 - The NPC editor takes any whole number from 0 up, and Quick NPC's + no longer stops at 6. Both say "6 or less suggested" (`NPC_SKILL_SUGGESTED`).*
-- Unchanged: the Skill level Quick NPC suggests by Milestones still stops at 6, and Rating is still 1 to 16.*
+- Unchanged: the Skill level Quick NPC suggests by Milestones still stops at 6.*
+
+## NPC Ratings go to 20 (2026-12-28)
+Jason: "We might have to update the NPCs so their attribute ratings can get to 20, using the same dice flow. Longer campaigns will need NPCs rolling D12's to keep up with the players"
+- 17 = 1d12 + 3d10, 18 = 2d12 + 2d10, 19 = 3d12 + 1d10, 20 = 4d12 (`dicePoolForRating`, `TOP_RATING` in engine/dice.js). Players still need Mastery! for d12s.
+- Quick NPC's suggested Level keeps rising 1 every 5 Milestones: 17 at Milestone 80, 20 at Milestone 95.*
+- OP Johnson is maxed out, so he is Rating 20 now.* Explore Features' own Rating menus go to 20 too.*

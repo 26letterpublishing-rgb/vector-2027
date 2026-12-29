@@ -4,6 +4,7 @@
 // It opens filled in: a random name, color and icon, and a Level and Skills
 // from the room's Milestones. Each has a 🎲; any can be typed or picked by hand.
 // "Also save to the NPC list" keeps it for later; off (the default*), it's a one-off.
+import { TOP_RATING } from "../engine/dice.js";
 import { SPRITES } from "./sprites.js";
 import { spriteHTML } from "./sheetview.js";
 import { escapeHtml } from "./history.js";
@@ -87,7 +88,7 @@ export function mountQuickCard(host, k, ctx, { onAdd, onCancel }) {
     else if (c === "color") k.color = el.dataset.v;
     else if (c === "sprite") { k.sprite = el.dataset.v; k.icons = false; }
     else if (c === "icons") k.icons = !k.icons;
-    else if (c === "level") { k.level = Math.max(1, Math.min(16, k.level + Number(el.dataset.d))); k.levelSet = k.level !== npcLevelFor(ctx.milestones); }
+    else if (c === "level") { k.level = Math.max(1, Math.min(TOP_RATING, k.level + Number(el.dataset.d))); k.levelSet = k.level !== npcLevelFor(ctx.milestones); }
     else if (c === "level-reset") { k.level = npcLevelFor(ctx.milestones); k.levelSet = false; }
     else if (c === "skill") k.skill = Math.max(0, k.skill + Number(el.dataset.d));
     else if (c === "count") k.count = Math.max(1, Math.min(12, k.count + Number(el.dataset.d)));
