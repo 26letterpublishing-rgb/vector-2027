@@ -1,4 +1,4 @@
-# VECTOR: Escape the Network (Claude Code build)
+# VECTOR: DysUtopian Outliers (Claude Code build)
 
 Naked-combat playtest: John Doe (PC) vs OP Johnson (NPC), unarmed, on a hex map.
 

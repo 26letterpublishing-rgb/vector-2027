@@ -120,10 +120,11 @@ const CSS = `
 .ec.red .ec-skip { color: #a33; border-color: #4a1f1f; }
 .ec-g.big { font-weight: 700; }
 @keyframes ecTear { 0% { transform: translateX(-12px); filter: drop-shadow(4px 0 #ff3fa4) drop-shadow(-4px 0 #3ff0ff); } 50% { transform: translateX(9px); } 100% { transform: none; } }
-.ec-tagline { font-size: clamp(13px, 3.4vw, 20px); letter-spacing: .55em; color: #9bd8b0; min-height: 1.5em; }
+.ec-tagline { font-variant-caps: small-caps; font-size: clamp(13px, 3.4vw, 20px); letter-spacing: .55em; color: #9bd8b0; min-height: 1.5em; }
 .ec-thx .t { font-size: clamp(26px, 7vw, 46px); color: #d6ffe3; text-shadow: 0 0 18px rgba(74,222,128,.6); letter-spacing: .06em; }
 .ec-same { display: block; margin-top: 6px; }
 .ec-game { font-size: clamp(18px, 4.6vw, 30px); letter-spacing: .18em; color: #d6ffe3; text-shadow: 0 0 16px rgba(74,222,128,.55); margin-bottom: 18px; }
+.ec-dys { font-variant-caps: small-caps; white-space: nowrap; } /* small capitals keep the tall D and U of the logo (Jason, 2026-12-29) */
 .ec-skip { position: absolute; right: 14px; bottom: 14px; z-index: 6; font: 12px ui-monospace, Consolas, monospace; letter-spacing: .2em; color: #2a9152;
   background: transparent; border: 1px solid #1f4a31; border-radius: 8px; padding: 7px 12px; cursor: pointer; opacity: .55; }
 .ec-skip:hover { opacity: 1; color: ${GREEN}; }
@@ -171,7 +172,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   el.setAttribute("aria-label", "End credits");
   // Each name is its own part, so the space between parts can spread evenly (a heading rides with its first name).
   // Order (Jason, 2026-12-17): Directed by (the GM's name), the cast, the NPCs, the room code, the campaign record,
-  // "Vector: Escape the Network created by Zombiemouse (j.keech)", Presented by 26 Letter Publishing, Thanks for playing.
+  // "Vector: DysUtopian Outliers (the name since 2026-12-29) created by Zombiemouse (j.keech)", Presented by 26 Letter Publishing, Thanks for playing.
   const blocks = [];
   // Jason (2026-12-17): the GM's name (asked after the warning) in place of THE GM.
   blocks.push(`<div class="ec-block"><div class="ec-dir">DIRECTED BY<b data-decode>${esc(String(data.director || "").trim() || "THE GM")}</b></div></div>`);
@@ -187,7 +188,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
       ${record.topDamage ? `<span>HIGHEST DAMAGE</span><b>${esc(record.topDamage.amount)} by ${esc(record.topDamage.by)}</b>` : ""}</div></div>`);
   // *The game's name on its own line, then "CREATED BY"; under it ZOMBIEMOUSE (J.KEECH) in the same font and size as
   // "CREATED BY" (Jason, 2026-12-17). ZOMBIEMOUSE keeps its title-screen glitch.
-  blocks.push(`<div class="ec-block"><div class="ec-game">VECTOR: ESCAPE THE NETWORK</div><div class="ec-dir">CREATED BY<span class="ec-same"><span class="z">ZOMBIEMOUSE</span> (J.KEECH)</span></div></div>`);
+  blocks.push(`<div class="ec-block"><div class="ec-game">VECTOR: <span class="ec-dys">DysUtopian outliers</span></div><div class="ec-dir">CREATED BY<span class="ec-same"><span class="z">ZOMBIEMOUSE</span> (J.KEECH)</span></div></div>`);
   blocks.push(`<div class="ec-block"><div class="ec-pres">PRESENTED BY</div>${MARK_SVG}<div class="ec-co">26 LETTER PUBLISHING</div></div>`);
   // Jason (2026-12-17): the last line is "Thanks for playing" (without Zombiemouse, who moved up).
   blocks.push(`<div class="ec-block ec-thx"><div class="t">Thanks for playing</div></div>`);
@@ -400,7 +401,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
       }
     }
     if (t >= logoSec && !logoUp) riseLogo(t > logoSec + 9);
-    if (t >= logoSec + 8 && !tagTyped) { tagTyped = true; typeLine(el.querySelector(".ec-tagline"), "ESCAPE THE NETWORK", 90); }
+    if (t >= logoSec + 8 && !tagTyped) { tagTyped = true; typeLine(el.querySelector(".ec-tagline"), "DysUtopian outliers", 90); }
     if (t >= dropSec && !dropped) { for (const [s] of T.shakes) if (s <= dropSec + 0.5) shook.add(s); drop(); }
     if (t >= T.fadeSec && !ended) { finish(); return; }
     raf = requestAnimationFrame(frame);

@@ -104,7 +104,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .brand { background: #15121a; color: #fff; padding: .08in .16in; display: grid; align-content: center; }
   .brand b { font-size: 22pt; letter-spacing: .16em; font-weight: 900; line-height: 1; }
   .brand b i { color: #ff3fa4; font-style: normal; }
-  .brand span { font-size: 6.5pt; letter-spacing: .3em; margin-top: 4px; color: #ffb3dc; }
+  .brand span { font-size: 7.4pt; font-variant-caps: small-caps; letter-spacing: .2em; white-space: nowrap; margin-top: 4px; color: #ffb3dc; }
   .who { padding: .06in 0; display: grid; align-content: center; min-width: 0; }
   .who small { font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase; color: #6b6670; font-weight: 800; }
   .who h1 { margin: 0; font-size: 22pt; line-height: 1.05; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -235,7 +235,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
 
   <main class="page">
     <header class="head">
-      <div class="brand"><b>VE<i>C</i>TOR</b><span>ESCAPE THE NETWORK</span></div>
+      <div class="brand"><b>VE<i>C</i>TOR</b><span>DysUtopian outliers</span></div>
       <div class="who"><small>Character</small><h1>${escapeHtml(name)}</h1>${c.race || c.className ? `<div class="line">${[c.race, c.className].filter(Boolean).map(escapeHtml).join(" · ")}</div>` : ""}</div>
       <div class="portrait" style="--atb:${escapeHtml(c.color || "#14b8a6")}"><div class="sprite" style="background-image:url('${spriteUrl}')"></div></div>
     </header>
@@ -281,7 +281,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
 
   <main class="page">
     <header class="head">
-      <div class="brand"><b>VE<i>C</i>TOR</b><span>ESCAPE THE NETWORK</span></div>
+      <div class="brand"><b>VE<i>C</i>TOR</b><span>DysUtopian outliers</span></div>
       <div class="who"><small>Network Profile</small><h1>${escapeHtml(name)}</h1><div class="line">What the Network has on file</div></div>
       <div class="portrait" style="--atb:${escapeHtml(c.color || "#14b8a6")}"><div class="sprite" style="background-image:url('${spriteUrl}')"></div></div>
     </header>

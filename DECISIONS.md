@@ -8587,3 +8587,10 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - With several people down on the hex: the ones waiting for a death save first, then your own side, then enemies.*
 - The First Aid Kit and Defibrillator work on anyone on your hex too, enemies and rivals included (asked Jason, who said yes). The GM is not asked: the item does what it says. Your own side is listed first.* The Back-Alley Stim is still for allies only; it was not part of the question.
 - Jason: "Update the Grab your balls hallucination game with the new balls look." The claw machine shows every ball as the Jidōhanbaiki does, with the rare ones moving.
+
+## The new full name: Vector: DysUtopian Outliers (2026-12-29)
+- Jason picked "Vector: DysUtopian Outliers" (VDUO for short) to replace "Escape the Network": players manipulate or stop the Network, they don't escape it. The capital U is on purpose: dystopia and utopia in one word.
+- Approved logo: all green, with a tall D and U. Most places still just say "Vector"; only the title and a few rare places show the full name.
+- The old cover lettering of the word VECTOR is not used anywhere anymore.
+- Changed in the app: the end credits (the name line and the line under the logo), the printed character sheet, and one of the random lines on the Join screen. In the credits and on the sheet, small capitals keep the D and U tall.*
+- The Escape the Network mini-game (#87) keeps its name.*
