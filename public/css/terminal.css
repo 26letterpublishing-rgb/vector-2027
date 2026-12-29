@@ -47,6 +47,7 @@ body.term .term-screen { display: grid; justify-items: center; gap: 14px; width:
 .term-opts { display: grid; justify-items: start; gap: 6px; margin-top: 10px; text-align: left; }
 .term-opt { font: inherit; font-size: .85rem; letter-spacing: .03em; color: var(--t-green); background: none; border: 0; padding: 0 6px; min-height: 2em; line-height: 2em; cursor: pointer; text-align: left; text-decoration: none; display: inline-block; }
 .term-opt:hover, .term-opt:focus-visible { color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .55); outline: none; }
+.term-danger { color: #ff4d4d; font-weight: 700; font-size: .85rem; }
 .term-opt.back { color: var(--t-muted); }
 .term-opt.resume { color: #ffd9a8; }
 .term-msg { font-size: .62rem; line-height: 1.8; color: #ffc857; min-height: 1.2em; max-width: 40ch; }

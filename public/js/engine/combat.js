@@ -393,6 +393,10 @@ export class Combat {
     return Math.min(g.weapon.magazine - Math.max(0, g.mag - used), (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) + BM.reloadExtra(unit, g)); // Black Market weapons: + Amp rounds
   }
 
+  // Every one of these is empty and there is nothing to reload with ("no ammo"). A battery just runs out: that stays "empty".
+  outOfAmmo(unit, guns) {
+    return guns.every((g) => g.mag <= 0) && !guns.some((g) => this.needsReload(unit, g) || BM.noReload(g));
+  }
   needsReload(unit, g) {
     if (g.weapon.kind !== "gun" || BM.noReload(g)) return false; // Black Market weapons: a battery never reloads
     if (g.item.jammed) return true;
@@ -2065,7 +2069,7 @@ export class Combat {
         const empty = guns.every((g) => g.mag <= 0);
         list.push({
           id: "fire", label: "Fire Gun", enabled: fireable.length > 0 && inSight.length > 0,
-          note: !fireable.length ? (empty ? "empty" : "hands full") : !inSight.length ? "no line of sight" : undefined,
+          note: !fireable.length ? (empty ? (this.outOfAmmo(unit, guns) ? "no ammo" : "empty") : "hands full") : !inSight.length ? "no line of sight" : undefined,
           targets: inSight.map((u) => u.id), unseen, guns: guns.map(info), canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
         });
       }
@@ -2073,7 +2077,7 @@ export class Combat {
         const ready = rockets.filter((g) => this.canFire(unit, g));
         list.push({
           id: "rocket", label: new Set(rockets.map((g) => g.weapon.hexLabel || "Fire Rocket")).size === 1 ? rockets[0].weapon.hexLabel || "Fire Rocket" : "Fire at Hex", enabled: ready.length > 0,
-          note: ready.length ? undefined : rockets.every((g) => g.mag <= 0) ? "no rocket loaded" : "hands full",
+          note: ready.length ? undefined : rockets.every((g) => g.mag <= 0) ? (this.outOfAmmo(unit, rockets) ? "no ammo" : "no rocket loaded") : "hands full",
           guns: rockets.map(info), canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
         });
       }

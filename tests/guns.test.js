@@ -327,7 +327,7 @@ test("an empty gun can't fire", () => {
   untilPending(combat);
   const fire = combat.availableActions("john").find((a) => a.id === "fire");
   assert.equal(fire.enabled, false);
-  assert.equal(fire.note, "empty");
+  assert.equal(fire.note, "no ammo");
   assert.ok(!combat.availableActions("john").find((a) => a.id === "reload"), "no ammo, no reload");
 });
 
@@ -370,4 +370,16 @@ test("Put Away (Jason, 2026-12-28): an empty two-handed gun goes back in the tim
   unit.deployedUid = "long";
   assert.deepEqual(option("put-away").guns.map((g) => g.uid), [guns[0].uid]);
   assert.equal(combat.choose("john", { id: "put-away", gunUid: "nope" }).ok, false);
+});
+
+test("an empty gun says \"no ammo\" when there is nothing to reload it with (Jason, 2026-12-28)", () => {
+  for (const boxes of [0, 1]) {
+    const { combat, guns } = fight({ boxes });
+    untilPending(combat);
+    guns[0].mag = 0;
+    const acts = combat.availableActions("john"), fire = acts.find((a) => a.id === "fire");
+    assert.equal(acts.some((a) => a.id === "reload"), boxes > 0);
+    if (!boxes) assert.deepEqual([fire.enabled, fire.note], [false, "no ammo"]);
+    else if (!fire.enabled) assert.equal(fire.note, "empty");
+  }
 });

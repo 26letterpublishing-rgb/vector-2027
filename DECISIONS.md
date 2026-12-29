@@ -8574,3 +8574,8 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - **Put Away** is an action. Asked how long it takes, Jason picked "Same as Draw": 1 s for most weapons, counted as Recovery, with the same fast-draw and slow-draw changes.
 - Two-handed guns always need both hands. Jason picked "Put Away only" over a one-hand switch.
 - With more than one weapon in hand, the one that fills the most hands goes first, then an empty one.* A gun that's set up needs Pack Up first.*
+
+## No ammo, pictures that never arrive, and the Explore Features warning (2026-12-28)
+- Jason: "Please add "No Ammo"." An empty gun with nothing to reload it says "no ammo"; with spare rounds it still says "empty". Rocket launchers too*; a dead battery stays "empty"*.
+- Jason saw "just a box with an X" twice in Examine Balls. All 263 pictures exist and draw; one lost download used to leave a broken picture until the page was reloaded. Now it stays blank and is asked for again (5 more tries over about 23 seconds, then whenever it's shown next), and a ball's card reuses the picture its ball already has.
+- The Explore Features screen opens with Jason's DEBUG MODE warning, "You have been warned." in bold red (his wording and color), then one line each for the Playtest Sandbox and the Newbie Room.

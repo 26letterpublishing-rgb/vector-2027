@@ -207,8 +207,13 @@ function exploreHTML() {
   return `<section class="term-screen">
     <div data-status="explore:1"></div>
     <h1 class="term-head">EXPLORE FEATURES</h1>
-    <p class="term-line">The sandbox: John, Jane and Jimmy Doe, 9,999 Karma, everything on sale.</p>
-    <p class="term-line">The Newbie Room is a real room, just like a new game: Cart Mart starts with only the starting weapons, the character has 0 XP and 0 Karma, and the sheet only shows what their INT allows. This tab is the GM; a second tab plays one brand-new random character. Keep both tabs open side by side.</p>
+    <p class="term-line"><b>DEBUG MODE: GM ONLY</b></p>
+    <p class="term-line">If you are a player, DO NOT CONTINUE!!!!!</p>
+    <p class="term-line">If you ever plan to play Vector as a PC, DO NOT CONTINUE!!!!!</p>
+    <p class="term-line">These features will spoil your experience and reveal everything the game has to offer.</p>
+    <p class="term-line term-danger">You have been warned.</p>
+    <p class="term-line">Playtest Sandbox: three ready-made characters with everything on sale. Try any feature.</p>
+    <p class="term-line">Newbie Room: a new game with one brand-new character. You are the GM in this tab, and the player is in a second tab.</p>
     <nav class="term-opts">
       <a class="term-opt" href="duel.html">&gt; PLAYTEST SANDBOX</a>
       <button class="term-opt" data-go="newbie" type="button">&gt; NEWBIE ROOM</button>

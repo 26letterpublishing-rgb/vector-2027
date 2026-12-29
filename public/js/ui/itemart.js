@@ -12,7 +12,21 @@ import { ITEM_PICTURES } from "./itempictures.js";
 // parts"), so wood stocks, coloured trim and the dark outline stay as drawn.
 // The tint is worked out once per item and colour in a canvas and cached.
 const PICTURE_DIR = "assets/items/";
-const tinted = new Map(); // "art|Colour" -> data URL, "pending" or "failed"
+const tinted = new Map(); // "art|Colour" -> data URL, "pending" or "plain" (this device can't recolour it)
+const jobs = new Map(); // "art|Colour" -> the promise of its data URL
+
+// A picture that doesn't arrive is asked for again (Jason, 2026-12-28: "two times the Ability Graphics were just a box with
+// an X in them"): one lost request used to leave a broken picture until the page was reloaded.
+const TRIES = [600, 1500, 3000, 6000, 12000]; // ms before each new try
+const loadPicture = (src, tries = TRIES) => new Promise((resolve, reject) => {
+  const go = (n) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => (n < tries.length ? setTimeout(go, tries[n], n + 1) : reject(new Error("no picture")));
+    img.src = src;
+  };
+  go(0);
+});
 
 function rgbOf(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -35,47 +49,53 @@ function targetAt(colorName, x, y, size) {
 }
 
 // colorName: a Cart Mart colour name ("Gold", "Rainbow", "Camo"...) or a hex.
+// Made once and shared, so a ball's card uses the picture its ball already has instead of asking the server again.
 export function tintPicture(src, colorName) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const size = img.naturalWidth || 256;
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = size;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0, size, size);
-      const data = ctx.getImageData(0, 0, size, size);
-      const p = data.data;
-      const lum = (i) => (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) / 255;
-      const greyish = (i) => p[i + 3] > 40 && Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]) < 30 && lum(i) > 0.1;
-      // The picture's average grey becomes exactly the chosen colour.
-      let sum = 0, count = 0;
-      for (let i = 0; i < p.length; i += 4) if (greyish(i)) { sum += lum(i); count += 1; }
-      const ref = count ? Math.min(0.85, Math.max(0.15, sum / count)) : 0.5;
-      // Shiny Gold and Silver (Jason, 2026-11-30): stronger light and shade,
-      // plus a soft diagonal gloss across the metal.
-      const shiny = colorName === "Gold" || colorName === "Silver";
-      for (let i = 0; i < p.length; i += 4) {
-        if (!greyish(i)) continue;
-        let L = lum(i);
-        const px = (i / 4) % size;
-        const py = Math.floor(i / 4 / size);
-        if (shiny) {
-          const d = (L - ref) * 1.6;
-          const gloss = Math.exp(-(((px - py * 0.7 - size * 0.32) / (size * 0.09)) ** 2)) * 0.35;
-          L = Math.min(0.98, Math.max(0.02, ref + d + gloss));
-        }
-        const t = targetAt(colorName, px, py, size);
-        for (let c = 0; c < 3; c += 1) {
-          p[i + c] = L <= ref ? t[c] * (L / ref) : t[c] + (255 - t[c]) * ((L - ref) / (1 - ref));
-        }
-      }
-      ctx.putImageData(data, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    img.onerror = reject;
-    img.src = src;
-  });
+  const key = `${src}|${colorName}`;
+  if (!jobs.has(key)) {
+    const job = loadPicture(src).then((img) => recolour(img, colorName));
+    jobs.set(key, job);
+    job.catch(() => jobs.delete(key)); // the next one to ask tries again
+  }
+  return jobs.get(key);
+}
+function recolour(img, colorName) {
+  const size = img.naturalWidth || 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, size, size);
+  const data = ctx.getImageData(0, 0, size, size);
+  const p = data.data;
+  const lum = (i) => (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) / 255;
+  const greyish = (i) => p[i + 3] > 40 && Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]) < 30 && lum(i) > 0.1;
+  // The picture's average grey becomes exactly the chosen colour.
+  let sum = 0, count = 0;
+  for (let i = 0; i < p.length; i += 4) if (greyish(i)) { sum += lum(i); count += 1; }
+  const ref = count ? Math.min(0.85, Math.max(0.15, sum / count)) : 0.5;
+  // Shiny Gold and Silver (Jason, 2026-11-30): stronger light and shade,
+  // plus a soft diagonal gloss across the metal.
+  const shiny = colorName === "Gold" || colorName === "Silver";
+  for (let i = 0; i < p.length; i += 4) {
+    if (!greyish(i)) continue;
+    let L = lum(i);
+    const px = (i / 4) % size;
+    const py = Math.floor(i / 4 / size);
+    if (shiny) {
+      const d = (L - ref) * 1.6;
+      const gloss = Math.exp(-(((px - py * 0.7 - size * 0.32) / (size * 0.09)) ** 2)) * 0.35;
+      L = Math.min(0.98, Math.max(0.02, ref + d + gloss));
+    }
+    const t = targetAt(colorName, px, py, size);
+    for (let c = 0; c < 3; c += 1) {
+      p[i + c] = L <= ref ? t[c] * (L / ref) : t[c] + (255 - t[c]) * ((L - ref) / (1 - ref));
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  const url = canvas.toDataURL("image/png");
+  canvas.width = canvas.height = 0; // phones have little memory for these
+  if (url.length < 100) throw new Error("no canvas"); // out of memory: an empty picture
+  return url;
 }
 
 function startTint(key, src, colorName) {
@@ -85,25 +105,33 @@ function startTint(key, src, colorName) {
     for (const el of document.querySelectorAll("img[data-tint-key]")) {
       if (el.dataset.tintKey !== key) continue;
       if (url) el.src = url;
+      const sheen = url && el.closest(".ab-sheen"); // the rainbow sweep keeps to the picture's shape
+      if (sheen) sheen.style.maskImage = sheen.style.webkitMaskImage = `url("${url}")`;
       el.classList.remove("tinting");
     }
   };
   tintPicture(src, colorName)
     .then((url) => { tinted.set(key, url); show(url); })
-    .catch(() => { tinted.set(key, "failed"); show(null); });
+    .catch((error) => {
+      // It never arrived: stay blank, not broken, and try again when it's next shown. It arrived but can't be recoloured: plain.
+      if (error?.message === "no picture") { tinted.delete(key); return; }
+      tinted.set(key, "plain");
+      show(src);
+    });
 }
 
+export const readyTint = (src, color) => { const t = tinted.get(`${src}|${color}`); return t?.startsWith("data:") ? t : t === "plain" ? src : null; };
 // An <img> of a greyscale picture tinted in a colour (cached; shown once the
 // tint is ready). Used by Cart Mart and the Ability icons.
 export function tintedImageHTML(src, color, className = "") {
-  const tag = (url, extra = "") => `<img class="${className}${extra}" src="${url}" alt="" draggable="false" decoding="async"`;
+  const tag = (url, extra = "") => `<img class="${className}${extra}"${url ? ` src="${url}"` : ""} alt="" draggable="false" decoding="async"`;
   if (!color || typeof document === "undefined") return `${tag(src)}>`;
   const key = `${src}|${color}`;
   const done = tinted.get(key);
   if (done && done.startsWith("data:")) return `${tag(done)}>`;
-  if (done === "failed") return `${tag(src)}>`;
+  if (done === "plain") return `${tag(src)}>`;
   startTint(key, src, color);
-  return `${tag(src, " tinting")} data-tint-key="${key.replace(/"/g, "")}">`;
+  return `${tag(null, " tinting")} data-tint-key="${key.replace(/"/g, "")}">`;
 }
 
 function pictureHTML(item, colorName) {
