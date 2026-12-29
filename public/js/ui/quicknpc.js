@@ -7,7 +7,7 @@
 import { SPRITES } from "./sprites.js";
 import { spriteHTML } from "./sheetview.js";
 import { escapeHtml } from "./history.js";
-import { NPC_SWATCHES, npcLevelFor, npcSkillFor, randomNpcName, randomNpcColor, buildNpc, quickNpcTemplate } from "../engine/npcs.js";
+import { NPC_SWATCHES, npcLevelFor, npcSkillFor, randomNpcName, randomNpcColor, buildNpc, quickNpcTemplate, NPC_SKILL_SUGGESTED } from "../engine/npcs.js";
 import { actionTiming, decisionFillSeconds, hpThreshold } from "../engine/rules.js";
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -43,7 +43,7 @@ export function quickCardHTML(k, ctx) {
       <span>Level</span>
       <div><span class="qn-step"><button type="button" data-qc="level" data-d="-1" aria-label="Lower Level">−</button><b>${k.level}</b><button type="button" data-qc="level" data-d="1" aria-label="Higher Level">+</button></span> <span class="qn-hint">${levelNote}</span></div>
       <span>Skills</span>
-      <div><span class="qn-step"><button type="button" data-qc="skill" data-d="-1" aria-label="Lower Skills">−</button><b>${k.skill}</b><button type="button" data-qc="skill" data-d="1" aria-label="Higher Skills">+</button></span> <span class="qn-hint">every Skill</span></div>
+      <div><span class="qn-step"><button type="button" data-qc="skill" data-d="-1" aria-label="Lower Skills">−</button><b>${k.skill}</b><button type="button" data-qc="skill" data-d="1" aria-label="Higher Skills">+</button></span> <span class="qn-hint">${NPC_SKILL_SUGGESTED} or less suggested</span></div>
       <span>Color</span>
       <div class="qn-sw">${NPC_SWATCHES.map((c) => `<button type="button" class="${c === k.color ? "on" : ""}${taken.has(c) && c !== k.color ? " taken" : ""}" data-qc="color" data-v="${c}" style="--c:${c}" title="${taken.has(c) ? "Already in this fight" : c}" aria-label="Color ${c}"></button>`).join("")}<button type="button" class="qn-dice" data-qc="roll-color" title="New random color">🎲</button></div>
       <span>Icon</span>
@@ -89,7 +89,7 @@ export function mountQuickCard(host, k, ctx, { onAdd, onCancel }) {
     else if (c === "icons") k.icons = !k.icons;
     else if (c === "level") { k.level = Math.max(1, Math.min(16, k.level + Number(el.dataset.d))); k.levelSet = k.level !== npcLevelFor(ctx.milestones); }
     else if (c === "level-reset") { k.level = npcLevelFor(ctx.milestones); k.levelSet = false; }
-    else if (c === "skill") k.skill = Math.max(0, Math.min(6, k.skill + Number(el.dataset.d)));
+    else if (c === "skill") k.skill = Math.max(0, k.skill + Number(el.dataset.d));
     else if (c === "count") k.count = Math.max(1, Math.min(12, k.count + Number(el.dataset.d)));
     else if (c === "cancel") return onCancel();
     else if (c === "add") {

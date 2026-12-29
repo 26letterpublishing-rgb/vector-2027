@@ -8,7 +8,7 @@ import { milestoneXp } from "./engine/abilities.js";
 import { ATTRIBUTES, ATTRIBUTE_NAMES, EVERY_SKILL, SECRET_SKILLS, CONFIG } from "./engine/config.js";
 import { pickableSkills } from "./engine/secretballs.js";
 import { EXTRA_STABILITY_MAX } from "./engine/extrastability.js";
-import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
+import { loadNpcs, saveNpcs, validateNpc, buildNpc, NPC_SKILL_SUGGESTED } from "./engine/npcs.js";
 import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcWearChoices, npcWeaponListing, CUSTOM_PREFIX, isCustomWear, parseNpcArmor } from "./engine/npcgear.js";
 import { SLOT_NAMES, pointText } from "./engine/armor.js";
 import { GEAR_MOVE } from "./engine/gearmove.js";
@@ -551,10 +551,10 @@ function npcEditorHTML(t) {
     <div class="form-grid">
       <label class="field">Rating <small>sets every Attribute</small><select data-npc-field="rating">${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${t.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
       <label class="field">Race <small>optional</small><select data-npc-field="race"><option value="" ${t.race ? "" : "selected"}>None</option>${RACES.map((r) => `<option value="${r}" ${t.race === r ? "selected" : ""}>${r}${NPC_ONLY_RACES.includes(r) ? " (NPC only)" : ""}</option>`).join("")}</select></label>
-      <label class="field">Skill level <small>every Skill</small><select data-npc-field="skill">${Array.from({ length: 7 }, (_, i) => `<option value="${i}" ${t.skill === i ? "selected" : ""}>${i}</option>`).join("")}</select></label>
-      <label class="field">Poise <small>shrugs off Staggers</small><select data-npc-field="poise"><option value="" ${t.poise == null ? "selected" : ""}>Auto (${1 + Math.floor((t.skill || 0) / 2)})</option>${Array.from({ length: 11 }, (_, i) => `<option value="${i}" ${t.poise === i ? "selected" : ""}>${i}</option>`).join("")}</select></label>
+      <label class="field">Skill level <small>every Skill, ${NPC_SKILL_SUGGESTED} or less suggested</small><input type="number" data-npc-field="skill" min="0" step="1" inputmode="numeric" value="${Number.isFinite(t.skill) ? t.skill : ""}"></label>
+      <label class="field">Poise <small>shrugs off Staggers</small><select data-npc-field="poise"><option value="" data-npc-autopoise ${t.poise == null ? "selected" : ""}>Auto (${1 + Math.floor((t.skill || 0) / 2)})</option>${Array.from({ length: 11 }, (_, i) => `<option value="${i}" ${t.poise === i ? "selected" : ""}>${i}</option>`).join("")}</select></label>
     </div>
-    <div class="npc-preview">Every Attribute: <b>${diceText}</b> · ${escapeHtml(npcSummary(t))}</div>
+    <div class="npc-preview">Every Attribute: <b>${diceText}</b> · <span data-npc-summary>${escapeHtml(npcSummary(t))}</span></div>
     <div class="field-label">ATB color</div>
     <div class="swatches">${ATB_SWATCHES.map((col) => `<button type="button" class="swatch ${t.color === col ? "on" : ""}" data-npc-color="${col}" style="--c:${col}" aria-label="Color ${col}"></button>`).join("")}
       <label class="swatch custom ${ATB_SWATCHES.includes(t.color) ? "" : "on"}" style="--c:${escapeHtml(t.color)}"><input type="color" data-npc-field="color" value="${escapeHtml(t.color)}" aria-label="Any color"><span>+</span></label></div>
@@ -1016,9 +1016,19 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
       const apply = () => {
         if (field === "poise") { if (input.value === "") delete e.poise; else e.poise = Number(input.value); return; }
         if (field === "ally") { if (input.checked) e.ally = true; else delete e.ally; return; }
-        e[field] = field === "rating" || field === "skill" ? Number(input.value) : input.value;
+        if (field === "skill") { e.skill = input.value.trim() === "" ? NaN : Number(input.value); return; }
+        e[field] = field === "rating" ? Number(input.value) : input.value;
       };
       if (field === "name") input.addEventListener("input", () => { apply(); const save = root.querySelector("[data-npc-save]"); if (save) save.disabled = Boolean(validateNpc(e)); });
+      // Typed, so no redraw (it would swallow a click on Save): only what the Skill level changes.
+      else if (field === "skill") input.addEventListener("input", () => {
+        apply();
+        const auto = root.querySelector("[data-npc-autopoise]");
+        if (auto) auto.textContent = `Auto (${1 + Math.floor((e.skill || 0) / 2)})`;
+        const line = root.querySelector("[data-npc-summary]");
+        if (line && !validateNpc({ ...e, name: "x" })) line.textContent = npcSummary(e);
+        checkTyped();
+      });
       else if (field === "color") { input.addEventListener("input", apply); input.addEventListener("change", () => { apply(); keepScroll(); }); }
       else input.addEventListener("change", () => { apply(); keepScroll(); });
     });

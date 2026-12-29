@@ -8542,3 +8542,8 @@ list, chances, Golden Token, claw machine, Handbook, or GM menu shows them. (Jid
 - Approved: `../03 Other Resources/Glitch Hallucination Preview 5.html`, with the sound at 90%.
 - *A simple one (from the start). *Only outside fights; a fight, dice, or a GM check ends it, and if the code had not shown yet it tries again at a later menu. *45 seconds without a menu change shows the code anyway. *The tabs, close buttons, and corner buttons stay clear. *The code names no features.
 (* = mine, not confirmed by Jason.)
+
+## NPC Skills have no cap (2026-12-28)
+Jason: "I think there shouldn't be a cap, but it's suggested the GM never goes higher than 6."
+- The NPC editor takes any whole number from 0 up, and Quick NPC's + no longer stops at 6. Both say "6 or less suggested" (`NPC_SKILL_SUGGESTED`).*
+- Unchanged: the Skill level Quick NPC suggests by Milestones still stops at 6, and Rating is still 1 to 16.*

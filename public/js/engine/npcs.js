@@ -45,10 +45,13 @@ export function saveNpcs(list, storage = globalThis.localStorage) {
   storage.setItem(KEY, JSON.stringify(list));
 }
 
+// Jason, 2026-12-28: NPC Skills have no cap, but it's suggested the GM never goes above 6.
+export const NPC_SKILL_SUGGESTED = 6;
+
 export function validateNpc(t) {
   if (!String(t.name || "").trim()) return "Give the NPC a name.";
   if (!(t.rating >= 1 && t.rating <= 16)) return "Rating is 1 to 16.";
-  if (!(t.skill >= 0 && t.skill <= 6)) return "Skill level is 0 to 6.";
+  if (!(Number.isSafeInteger(t.skill) && t.skill >= 0)) return "Skill level is a whole number, 0 or higher.";
   if (!/^#[0-9a-fA-F]{6}$/.test(t.color || "")) return "Pick an ATB color.";
   if (t.race && !RACES.includes(t.race)) return "Unknown Race.";
   if (t.poise != null && !(t.poise >= 0 && t.poise <= 10)) return "Poise is 0 to 10.";
