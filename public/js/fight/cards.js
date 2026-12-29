@@ -29,7 +29,8 @@ import { GIVE_RULES, canGive } from "../engine/give.js"; // Give (Charm 5)
 // ---------- Insight cards and tutorials (players only) ----------
 // Cards wait their turn: never on top of a roll window, the damage show, a
 // dice roll or another card.
-export function queueCard(show) { app.cardQueue.push(show); }
+// (The Newbie Room's test character starts with everything: no card for each of it, only Milestones and #81's.)
+export function queueCard(show, { always = false } = {}) { if (always || app.milestoneQueued || !lobbyClient?.character?.ghostTest) app.cardQueue.push(show); }
 // Just after a character is made (Jason, 2026-12-01): "Something new!" must be tapped to go on (the rest
 // of the screen waits behind it), and once the award cards are done an arrow points at the Character tab.
 const freshCharacter = () => { try { return Boolean(sessionStorage.getItem("vector.newChar")); } catch { return false; } };

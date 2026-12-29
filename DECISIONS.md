@@ -8558,3 +8558,12 @@ Jason: "We might have to update the NPCs so their attribute ratings can get to 2
 Jason: "Use that space for a dropdown menu for basic weapons and armor." After the preview: "I like the 8 weapons you mentioned. Let's use those, plus a Katana. For the Armor, let's use the Trench Coat, The Security Vest, and Kevlar Vest."
 - `QUICK_WEAPONS` and `QUICK_CHEST` in engine/npcgear.js; menus in ui/quicknpc.js (Encounter tab and + New NPC in a fight). Both start on None.* Every copy in a group gets the same gear.*
 - The card in a fight is wider on a computer (740 px) so the menus fit beside the settings.*
+
+## Test all Hallucinations (2026-12-28)
+Jason: "I think that button should be renamed to "test all hallucinations" and it will open a tab for a new character that is capable of seeing all the hallucinations. Currently the test character can't see the stats page. Instead of "queueing" them all, have a 0.5 second wait period between hallucinations, and have the most possible "waiting" as the app allows. Make sure that all of them are capable of playing. After 2 seconds, if zero hallucinations are triggered, display a hint on where I should click to trigger the next one." Then: "If all the hallucinations play, have the hint say "all hallucinations have been displayed"" and "Make sure that the hallucinations follow the rules too. Don't have 096 show up until it's allowed to."
+- The Newbie Room's Party tab opens a new tab with a new character. Each click makes another one, starting from the first hallucination.*
+- Rules kept: #92 after #2, #69 after #47, #79 after #67, #89 after #88 and then Begin Session, #87 at Begin Session, #81 at a Milestone. The session and Milestone waits that hold back elaborate ones stay open, as everywhere in the Newbie Room.*
+- The test character has every Attribute at 10, both currencies, and five Network tasks.* Waits longer than 20 seconds become 8.* What the room lacks (another player, a ball, a Black Market task) is a sample.*
+- On a computer, holding the right mouse button is the two-finger lens, for this character only.* Unlock cards don't show for them, except Milestones.*
+- The hint also shows while one is on screen for 2 seconds and needs a tap to go on.*
+- Also fixed for real games: #64 (the broken jingle) was forgotten when a fight ended before it played.

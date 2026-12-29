@@ -367,8 +367,6 @@ export class LobbyHost {
   // The Newbie Room (Jason, 2026-12-16): marked on the GM's computer, told to the players (hallucination testing).
   get newbie() { try { return localStorage.getItem(`vector.newbieRoom.${this.code}`) === "1"; } catch { return false; } }
   set newbie(on) { try { localStorage.setItem(`vector.newbieRoom.${this.code}`, on ? "1" : "0"); } catch { /* storage blocked */ } }
-  // "Queue all Hallucinations" (Newbie Room only): every hallucination waits on that player's phone.
-  queueAllHallucinations(playerId) { if (this.newbie) this.send({ type: "ghost-queue-all" }, playerId); }
   bmView(c) {
     const room = this.bmRoom;
     const known = {};
@@ -2381,10 +2379,10 @@ const WAITS = (what) => `${what} goes through as soon as the GM's computer is ba
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostQueueAll, onGhostSent }) {
+  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostSent }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostQueueAll, onGhostSent };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onMilestoneRefused, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onEightAward, onSkullFlyBy, onGhostSent };
     this.clock = null;        // play clock view from the GM, and when it arrived
     this.clockAt = 0;
     this.playerId = playerId;
@@ -2557,7 +2555,6 @@ export class LobbyGuest {
     // Campaign Ends (Jason, 2026-12-16): the GM rolls the end credits on every player's screen too.
     if (msg.type === "credits") return this.handlers.onCredits?.(msg);
     if (["ghost-offer", "ghost-result", "ghost-take"].includes(msg.type)) return this.handlers.onGhostSent?.(msg); // Solar Eclipse
-    if (msg.type === "ghost-queue-all") return this.handlers.onGhostQueueAll?.(msg);
     if (msg.type === "delivered") return this.handlers.onDelivered?.(msg);
     if (msg.type === "order-placed") { this.buying = false; return this.handlers.onOrderPlaced?.(msg); }
     if (msg.type === "shop-error") { this.buying = false; return this.handlers.onShopError?.(msg.text); }

@@ -10,6 +10,7 @@ keepAwake(); // the screen stays on, everywhere in Vector
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature, resetTitleLooks } from "./ui/terminal.js";
 import { startTitleSong, stopTitleSong, TIMING as SONG_TIMING } from "./ui/titlesong.js";
 import { exploreOpen, watchSecretExplore } from "./ui/secretexplore.js";
+import { makeTestCharacter } from "./engine/testcharacter.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
@@ -220,12 +221,14 @@ function newbieWaitHTML() {
   return `<section class="term-screen"><h1 class="term-head">NEWBIE ROOM</h1><p class="term-line">Waiting for the GM tab to open the room...</p><div class="term-msg">${escapeHtml(ui.message)}</div></section>`;
 }
 const NEWBIE_NAMES = ["Sam", "Alex", "Riley", "Jordan", "Casey", "Morgan", "Taylor", "Quinn", "Jamie", "Avery", "Robin", "Drew"];
+const newbieId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+const newbieLink = (pid, code) => `./?newbie=${pid}&code=${code}`;
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 // GM tab: make a new room and the character, then offer a link that opens
 // the player tab (a clicked link always opens; "noopener" gives the new tab
 // its own fresh memory, so it can't think it's the GM).
 async function startNewbieRoom() {
-  const pid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const pid = newbieId();
   ui.host?.close();
   LobbyHost.forget();
   await hostGame();
@@ -239,12 +242,28 @@ async function startNewbieRoom() {
   });
   c.playerId = pid;
   h.characters[pid] = c;
-  h.newbie = true; // (the room remembers it: Queue all Hallucinations, 5 s between hallucinations)
+  h.newbie = true; // (the room remembers it: Test all Hallucinations, 5 s between hallucinations)
   h.save();
   h.broadcast();
-  ui.newbieLink = `./?newbie=${pid}&code=${h.code}`;
+  ui.newbieLink = newbieLink(pid, h.code);
   try { sessionStorage.setItem("vector.newbieLink", JSON.stringify({ code: h.code, link: ui.newbieLink })); } catch { /* storage blocked */ }
   render();
+}
+// "Test all Hallucinations" (Jason, 2026-12-28): "it will open a tab for a new character that is capable of seeing all the
+// hallucinations." A real link, so the tab always opens; the click makes its character first.
+function addTestCharacter(pid) {
+  const h = ui.host;
+  if (!h?.newbie || h.characters[pid]) return;
+  const race = pickOne(PLAYABLE_RACES), party = Object.values(h.characters);
+  const free = (list, used) => pickOne(list.filter((x) => !used.includes(x)).length ? list.filter((x) => !used.includes(x)) : list);
+  const c = makeTestCharacter({
+    id: `pc-${pid.slice(0, 8)}`, name: `${pickOne(NEWBIE_NAMES)} (Test)`, race, skills: newbieSkills(),
+    sprite: free(SPRITES, party.map((x) => x.sprite)), color: free(ATB_SWATCHES, party.map((x) => x.color)), profile: randomProfile(race), birthday: randomBirthday(),
+  }, { party: h.characters, now: h.clockNow });
+  c.playerId = pid;
+  h.characters[pid] = c;
+  h.save();
+  h.broadcast();
 }
 // The GM tab's reminder, until the player tab has joined.
 function newbieBannerHTML(h) {
@@ -586,6 +605,10 @@ function startEncounter(choice) {
   h.announceEncounter().finally(() => { location.href = "duel.html?encounter=1"; });
 }
 
+function testGhostsHTML() {
+  const pid = newbieId();
+  return `<a class="mini-btn" data-test-ghosts="${pid}" href="${escapeHtml(newbieLink(pid, ui.host.code))}" target="_blank" rel="noopener" title="Newbie Room only: opens a new character who can see every hallucination, half a second apart">👁 Test all Hallucinations</a>`;
+}
 function rosterCardHTML(player, c) {
   const status = player.away ? "" : `<span class="dot ${player.online ? "on" : ""}"></span>${escapeHtml(player.name)}${player.online ? "" : " · offline"}`;
   if (!c) {
@@ -602,7 +625,7 @@ function rosterCardHTML(player, c) {
       ${down ? `<button class="mini-btn" data-revive="${player.id}" type="button">Restore to 1 HP</button><button class="mini-btn warn" data-kill="${player.id}" type="button">Permanently Kill</button>` : ""}
       <span class="heal-row"><input type="number" min="1" max="40" value="5" data-heal-amt="${player.id}" aria-label="HP to heal"><button class="mini-btn" data-heal="${player.id}" type="button">Heal</button><button class="mini-btn" data-heal-full="${player.id}" type="button">Heal full</button></span>
       ${c.exertion ? `<span class="exert-row"><span>Exertion ${c.exertion.current} / ${c.exertion.max}</span><button class="mini-btn" data-exert-less="${player.id}" type="button" ${c.exertion.current > 0 ? "" : "disabled"}>−1 Exertion</button></span>` : ""}
-      ${ui.host?.newbie && (c.cybernetics?.["ghost-eye"] || 0) > 0 ? `<button class="mini-btn" data-queue-ghosts="${player.id}" type="button" title="Newbie Room only: every hallucination waits on their phone, then they play 5 seconds apart">👁 Queue all Hallucinations</button>` : ""}
+      ${ui.host?.newbie && !c.ghostTest ? testGhostsHTML() : ""}
       ${(c.items || []).some((i) => i.blackMarket === "kill-agent-alarm") ? `<button class="mini-btn warn" data-kill-alarm="${player.id}" type="button" title="They own a Kill Agent Alarm: it beeps and flashes red on their phone">🚨 Kill Agent Alarm</button>` : ""}</div>`;
   return `<article class="roster-card ${c.deceased ? "deceased" : ""}">
     <div class="who">${spriteHTML(c.sprite, 44)}<div><b>${escapeHtml(c.name)}</b><small>${escapeHtml(c.race)} · ${escapeHtml(c.className)}</small><small>${status}</small></div></div>
@@ -1070,8 +1093,8 @@ function bind() {
   }));
   root.querySelectorAll("[data-heal]").forEach((b) => b.addEventListener("click", () => ui.host.heal(b.dataset.heal, Number(root.querySelector(`[data-heal-amt="${b.dataset.heal}"]`)?.value) || 0)));
   root.querySelectorAll("[data-heal-full]").forEach((b) => b.addEventListener("click", () => ui.host.heal(b.dataset.healFull, Infinity)));
-  // Newbie Room: Queue all Hallucinations (Jason, 2026-12-16: "I want to test this.")
-  root.querySelectorAll("[data-queue-ghosts]").forEach((b) => b.addEventListener("click", () => { ui.host.queueAllHallucinations(b.dataset.queueGhosts); b.textContent = "👁 Queued"; b.disabled = true; }));
+  // Newbie Room: Test all Hallucinations (Jason, 2026-12-16: "I want to test this.")
+  root.querySelectorAll("[data-test-ghosts]").forEach((a) => a.addEventListener("click", () => { addTestCharacter(a.dataset.testGhosts); setTimeout(render, 500); })); // (then a fresh link, once this one has opened)
   root.querySelectorAll("[data-exert-less]").forEach((b) => b.addEventListener("click", () => ui.host.takeExertion(b.dataset.exertLess)));
   root.querySelectorAll("[data-revive]").forEach((b) => b.addEventListener("click", () => ui.host.reviveOne(b.dataset.revive)));
   root.querySelectorAll("[data-kill-alarm]").forEach((b) => b.addEventListener("click", () => ui.host.killAgentAlarm(b.dataset.killAlarm)));

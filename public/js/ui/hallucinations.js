@@ -75,6 +75,8 @@ import { applyHello, endFor as helloEnd } from "../engine/hello.js";
 import { holdChart, chartLies } from "./statsview.js";
 import { hasStatsView } from "../engine/statsview.js";
 import { hideSpiderHead, spiderHeadSpot } from "./spiderhead.js";
+import { magnifyAt, closeMagnifier } from "./magnifier.js";
+import { nextHint, activeHint, showHint } from "./ghosttest.js"; // Test all Hallucinations
 import { skullFlyBy } from "./skullflyby.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing, helloVoice, impLaugh, loadImpLaugh } from "./hallucinations-extra.js";
 import { deathSceneShowing } from "./deathscene.js";
@@ -89,9 +91,9 @@ import { attributeRating } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION, silhouetteFor } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
-import { bmDealer } from "../engine/blackmarket.js";
+import { BM_DEALERS, bmDealer } from "../engine/blackmarket.js";
 import { ECLIPSE, eclipsed } from "../engine/eclipse.js";
-import { COSMOS_INSIGHTS, hallucinates, hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, ghostPenalty, pickLeastSeen, seenFromClocks, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, tooEarly, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
+import { FATE_TEXT, COSMOS_INSIGHTS, hallucinates, hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, ghostPenalty, pickLeastSeen, seenFromClocks, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone, tooEarly, kindOf, kindPlays, AFK_MS } from "../engine/hallucinations.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -111,6 +113,8 @@ function me() {
   if (explore()) return combat.unit(viewUnitId())?.character || null;
   return null; // the GM's fight screen: never
 }
+// The Newbie Room's test character (engine/testcharacter.js): this phone plays every hallucination, one after another.
+const testing = () => Boolean(ROOM && lobbyClient?.newbie && me()?.ghostTest);
 const mySeat = () => (ROOM ? guest?.seat || null : viewUnitId());
 // The fighter it plays on: the player's own, or in an Explore preview from the GM view, the one previewed.
 const myUnitId = () => mySeat() || (previewCharacter && combat.state.units.find((u) => u.character === previewCharacter || (previewCharacter.id && u.character?.id === previewCharacter.id))?.id) || null;
@@ -147,7 +151,11 @@ function intel() {
   if (!c) return null;
   if (!ROOM) return ghostIntel({ ...c, cybernetics: { ...(c.cybernetics || {}), "ghost-eye": 1 } }, { honesty: (n) => bmDealer(n)?.honesty || "", story: previewStory });
   if (c.ghost) intelCache = { id: c.id, ...c.ghost };
-  return intelCache?.id === c.id ? intelCache : null;
+  const known = intelCache?.id === c.id ? intelCache : null;
+  if (!testing()) return known;
+  // The test character: samples of whatever this room doesn't have.
+  const some = (o, sample) => (Object.keys(o || {}).length ? o : sample);
+  return { ...known, ratings: some(known?.ratings, { [NETWORK_STATS[0].key]: 7 }), dealers: some(known?.dealers, { [BM_DEALERS[0].name]: BM_DEALERS[0].honesty }), chapter: known?.chapter || "The Long Night" };
 }
 function enemies() {
   const mine = combat.unit(mySeat());
@@ -157,6 +165,7 @@ function enemies() {
 const tokenEl = (id) => document.querySelector(`#map .token[data-unit="${CSS.escape(String(id))}"]`);
 // #67 and #79: hidden until it's found, one at a time (headUp). It's active only from then on: others can play meanwhile.
 let headUp = false;
+const canLens = () => navigator.maxTouchPoints > 1 || testing(); // (the test character has a lens on the mouse: testLens)
 function lensHead(id, escape, after = () => {}) {
   headUp = true;
   hold(hideSpiderHead({ escape }).then((seen) => { headUp = false; if (seen) { found(id); after(); } }), { paused: () => Boolean(spiderHeadSpot()) });
@@ -184,7 +193,8 @@ const present = () => isPresent({ hidden: document.hidden, lastInput: Date.now()
 // 2026-12-06: the black and white "seemed to remain indefinitely" while they just watched)*.
 const showing = () => !document.hidden;
 const timers = new PresentTimers(); // timed ones count down only while the player is here
-const later = (fn, ms) => timers.add(fn, ms);
+const brief = (ms) => (testing() && ms > 20000 ? 8000 : ms); // (the test character: an hour's hallucination takes 8 seconds)
+const later = (fn, ms) => timers.add(fn, brief(ms));
 const freeTimers = new PresentTimers(); // black and white's (#9): the only one that may overlap others
 
 // "No flashing" (Settings): flashes become fades. Saved on this device like the other settings.
@@ -292,7 +302,7 @@ function installInput() {
     // (while another one is active they wait for the next time)
     if (armed.settings && ev.target.closest?.("#settingsBtn") && !slotTaken()) {
       armed.settings = false;
-      hold(new Promise((r) => setTimeout(r, 12000 + Math.random() * 18000)).then(() => { if (playerNeeded()) armed.settings = true; else return settingsGlitch(); }).catch((e) => console.warn("hallucination 55", e)));
+      hold(new Promise((r) => setTimeout(r, testing() ? 2000 : 12000 + Math.random() * 18000)).then(() => { if (playerNeeded()) armed.settings = true; else return settingsGlitch(); }).catch((e) => console.warn("hallucination 55", e)));
     }
     // #94: the next tap on the Turn Puck wakes it up. That tap is its own: it doesn't open a slice.
     if (armed.mimic && ev.target.closest?.("#ring") && mimicCan()) {
@@ -420,7 +430,7 @@ function playCosmos() {
       } finally { done(); }
       if (!inFight()) await cosmos({ who: me()?.name || "", calm: noFlashOn(), audio: sound3(), laugh: impLaugh, drop: inFight });
       over();
-    });
+    }, { always: true });
     runCardQueue();
   });
 }
@@ -430,7 +440,7 @@ function playCosmos() {
 let escapeAt = 0; // when it could first play: a moment later, so a Lore Video goes first
 function escapeReady() {
   if (!me()) return false;
-  if (!ROOM || lobbyClient?.newbie) return true; // Explore Features and the Newbie Room: at once
+  if (!ROOM) return true; // Explore Features: at once
   if (!clock?.escape?.due || app.loreHold || app.milestoneQueued) { escapeAt = 0; return false; }
   escapeAt ||= Date.now();
   return Date.now() - escapeAt > 3000;
@@ -496,7 +506,7 @@ function playWeb(show, after) {
 let mazeAt = 0;
 function mazeReady() {
   if (!me()) return false;
-  if (!ROOM || lobbyClient?.newbie) return true;
+  if (!ROOM) return true;
   if (!clock?.maze?.due || app.loreHold || app.milestoneQueued) { mazeAt = 0; return false; }
   mazeAt ||= Date.now();
   return Date.now() - mazeAt > 3000;
@@ -513,7 +523,8 @@ async function playMaze() {
   } finally { runCardQueue(); }
 }
 // #92: "this one would require that one to have been activated" (Jason): #2, on this phone, in any campaign*.
-const sawISeeYou = () => !ROOM || Boolean(lobbyClient?.newbie) || Number(seen()["black-screen"]) > 0;
+// (The Newbie Room doesn't count what was shown, so there it's this character's own clock.)
+const sawISeeYou = () => !ROOM || (lobbyClient?.newbie ? Boolean(clock?.sawTwo) : Number(seen()["black-screen"]) > 0);
 async function playHello() {
   const own = ROOM ? clock : null, awake = Date.now() - lastInput < AFK_MS;
   let over = false;
@@ -573,7 +584,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 function boardMates(board) {
   if (board.sample) return [{ name: partyNames()[0] || "Sam", color: "#fb923c" }];
   const drawn = board.colors(), id = lobbyClient?.playerId, all = lobbyClient?.characters || {};
-  return (lobbyClient?.players || []).filter((p) => p.online && p.id !== id).map((p) => all[p.id]).filter((c) => c && !c.deceased && HEX.test(c.color) && c.color !== board.color && !drawn.has(c.color));
+  const mates = (lobbyClient?.players || []).filter((p) => p.online && p.id !== id).map((p) => all[p.id]).filter((c) => c && !c.deceased && HEX.test(c.color) && c.color !== board.color && !drawn.has(c.color));
+  return mates.length || !testing() ? mates : [{ name: partyNames()[0] || "Sam", color: board.color === "#fb923c" ? "#4ade80" : "#fb923c" }];
 }
 const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 async function myFace() {
@@ -947,7 +959,7 @@ const H = [
     await new Promise((r) => later(r, 3500));
     [date, play].forEach(unmask);
   } },
-  { n: 9, name: "Black and white for 2 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); onNextTap(() => freeTimers.add(() => document.documentElement.classList.remove("ge-gray"), 2 * 60000), false, true); } },
+  { n: 9, name: "Black and white for 2 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); onNextTap(() => freeTimers.add(() => document.documentElement.classList.remove("ge-gray"), brief(2 * 60000)), false, true); } },
   { n: 10, name: "A fake GM menu until you tap", fight: "out", run() {
     const mine = me()?.name || joinName();
     const others = partyNames();
@@ -973,7 +985,7 @@ const H = [
     onNextTap(() => later(() => { unensure("h12"); unmask($("logo")); }, 60 * 60000));
   } },
   { n: 13, name: "A red tint creeps in over 5 minutes", fight: "any", run() {
-    const ov = overlay("tint"); const ms = 5 * 60000, steps = 100;
+    const ov = overlay("tint"); const ms = testing() ? 9000 : 5 * 60000, steps = testing() ? 30 : 100;
     ov.style.transitionDuration = `${ms / steps}ms`;
     const step = (i) => { ov.style.opacity = String((0.45 * i) / steps); if (i < steps) later(() => step(i + 1), ms / steps); else untilTap(() => { ov.style.transitionDuration = "1.5s"; ov.style.opacity = "0"; later(() => ov.remove(), 1600); }); };
     step(1);
@@ -1172,12 +1184,12 @@ const H = [
     if (dronesHere) return false; // a second visit and the first would wait for each other
     dronesHere = true;
     const back = app.showMap?.(); // the drones come for the character on the map, not the Stats view
-    const h = hold(droneVisit({ token: myTokenInView, sprite: mySheet, drop: inFight, clear: () => !slotTaken(h) })
+    const h = hold(droneVisit({ token: myTokenInView, sprite: mySheet, drop: inFight, clear: () => !slotTaken(h), ...(testing() ? { gaps: [2000, 2000] } : {}) })
       .catch((e) => console.warn("hallucination 78", e)).finally(() => { dronesHere = false; back?.(); }), { paused: inFight }); // a fight's own can play meanwhile
   } },
   // #79 (Jason, 2026-12-21; approved on spider-escape-preview.html): #67 again, but 2 seconds after it's found the head leaps
   // at the glass and climbs out of the lens. Only for a character who has found #67 and seen it run off (c.lensHeadSeen).
-  { n: 79, name: "The spider-legged head again, but it climbs out of the magnifier", fight: "any", ok: () => navigator.maxTouchPoints > 1 && Boolean(me()?.lensHeadSeen) && !headUp, run() { lensHead("lens-escape", true); } },
+  { n: 79, name: "The spider-legged head again, but it climbs out of the magnifier", fight: "any", ok: () => canLens() && Boolean(me()?.lensHeadSeen) && !headUp, run() { lensHead("lens-escape", true); } },
   // #80 (Jason, 2026-12-21; approved on claw-preview.html): the wheel's question mark, but it opens a claw machine full of the
   // balls in their own Ability pool. Three tries; a ball that's won is a real new Ability (engine/clawprize.js).
   { n: 80, name: "A question mark that opens a claw machine (a ball won is a real Ability)", fight: "out", ok: () => !clawUp && lottery(me()).length > 0, run() { clawHold = hold(offerClaw().catch((e) => { clawUp = false; console.warn("hallucination 80", e); }), { paused: inFight }); } },
@@ -1254,7 +1266,7 @@ const H = [
     if (ROOM) lobbyClient.skullFlyBy();
     return skullFlyBy({ fromLeft: true, pitch: 1 }).catch((e) => console.warn("hallucination 69", e));
   } },
-  { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1 && !headUp, run() { lensHead("lens-head", false, rememberLensHead); } },
+  { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => canLens() && !headUp, run() { lensHead("lens-head", false, rememberLensHead); } },
   // #38 (was #65; Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
   { n: 38, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return leavable((signal) => videoApp({ sound, noFlash: noFlashOn(), signal }), { fight: true }); } },
@@ -1289,7 +1301,7 @@ const H = [
     untilTap(() => endSheetPatch("h30"));
   } },
   // (The old #31, an enemy's Threshold, is gone: Jason, 2026-12-20. The fight's history already shows it on every hit.)
-  { n: 32, name: "Every Network task: \"Kill [character]\"", fight: "out", where: () => sheetOpen("network"), ok: () => myTasks().length > 0 || explore(), run() {
+  { n: 32, name: "Every Network task: \"Kill [character]\"", fight: "out", where: () => sheetOpen("network"), ok: () => myTasks().length > 0 || explore() || testing(), run() {
     const others = partyNames();
     const who = others.length ? pick(others) : me()?.name || "yourself";
     showTab("network");
@@ -1378,7 +1390,7 @@ for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
 export const HALLUCINATIONS = H;
 
-function liveFates() { const c = me(), f = intel()?.fates || {}; return (c?.bmOrders || []).filter((o) => o.status !== "done" && f[o.id]).map((o) => [o, f[o.id]]); }
+function liveFates() { const c = me(), f = intel()?.fates || {}, real = (c?.bmOrders || []).filter((o) => o.status !== "done" && f[o.id]).map((o) => [o, f[o.id]]); return real.length || !testing() ? real : [[{ name: "Sample order" }, FATE_TEXT.fake]]; }
 // The Network tasks on this device (Explore Features keeps them on the fighter itself).
 const myTasks = () => (ROOM ? me()?.net?.tasks : me()?.netTasks) || [];
 
@@ -1538,6 +1550,7 @@ function play(h, { forced = false } = {}) {
 // The GM's quiet Inbox line (a real room only).
 function tellGM(h) {
   countSeen(h.id);
+  if (h.n === 2 && clock) clock.sawTwo = true;
   const by = clock?.from?.[h.id]; // whose Solar Eclipse sent it
   if (by) delete clock.from[h.id];
   if (ROOM && lobbyClient) lobbyClient.hallucinated(h.gmName, Boolean(h.truth), by);
@@ -1567,18 +1580,21 @@ function lieInWait(h) {
     if (!h.where()) { left = true; at = 0; return; }
     if (!left) return;
     at ||= Date.now();
-    if (Date.now() - at > ARRIVE_MS) { left = false; return; } // only as they get there: nothing pops in later
+    if (testing() ? Date.now() - lastPlayAt < TEST_GAP_MS : false) return;
+    if (Date.now() - at > ARRIVE_MS && !testing()) { left = false; return; } // only as they get there: nothing pops in later
     if (slotTaken() || mustGo() || !canPlay(h)) return;
     unensure(key);
     let result;
     try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); }
     if (result === false) { setTimeout(() => lieInWait(h), 0); return; }
     if (typeof result?.then === "function") hold(result);
+    testNow = h.id;
     found(h.id);
   });
 }
 function found(id) {
   if (!unseen.delete(id)) return; // (a preview)
+  testNow = id;
   if (clock?.hidden) { clock.hidden = clock.hidden.filter((x) => x !== id); saveClock(); }
   tellGM(byId(id));
 }
@@ -1626,6 +1642,8 @@ const GAP_MS = 40000;                     // ...then 40 s for the rest
 const NEWBIE_GAP_MS = 5000;               // the Newbie Room: always 5 s
 let runPlayed = 0; // how many have played since nothing was left to play (a new run starts at once)
 const FIGHT_EACH_MS = 60000;  // a saved one in a fight: about once a minute each
+// The ones that wait for their own moment now. (#64 too, until its visit to the Network tab.)
+const armedNow = () => H.filter((h) => (h.n === 64 ? ensures.has("h64") : ARMED[h.n] && armed[ARMED[h.n]]) && !clock?.queue.includes(h.id)).map((h) => h.id);
 const byId = (id) => H.find((h) => h.id === id);
 function loadClock(key) {
   try {
@@ -1699,11 +1717,13 @@ function tickClock() {
     for (const id of (clock.armed || []).filter(byId)) if (!clock.queue.includes(id)) { clock.queue.push(id); (clock.told ||= []).push(id); }
     clock.armed = []; }
   const before = JSON.stringify(clock);
-  const waiting = H.filter((h) => ARMED[h.n] && armed[ARMED[h.n]] && !clock.queue.includes(h.id)).map((h) => h.id);
+  const waiting = armedNow();
   if (JSON.stringify(waiting) !== JSON.stringify(clock.armed || [])) { clock.armed = waiting; saveClock(); }
   for (const g of gifts.splice(0)) if (!clock.queue.includes(g.id)) { clock.queue.push(g.id); (clock.from ||= {})[g.id] = g.by; }
   const eyes = hasGhostEyes(c), nul = eyes ? attributeRating(c, "NUL") : 1; // (without them: only what is sent)
-  const fresh = tickGhostQueue(clock, { playMs: eyes ? lobbyClient.realPlayMs ?? lobbyClient.clockMs : null, nul, penalty: ghostPenalty(c, nul), pick: () => pickNext() });
+  const test = testing();
+  if (test) fillTest();
+  const fresh = test ? [] : tickGhostQueue(clock, { playMs: eyes ? lobbyClient.realPlayMs ?? lobbyClient.clockMs : null, nul, penalty: ghostPenalty(c, nul), pick: () => pickNext() });
   picking = [];
   for (const id of fresh) if (eclipsed(c)) giveAway(id);
   if (clock.queue.includes("cosmos")) {
@@ -1724,29 +1744,90 @@ function tickClock() {
     if (clock.maze.due && clock.escape?.due && !clock.escape.id) clock.escape = { ...clock.escape, due: false };
     if (JSON.stringify([clock.maze, clock.escape]) !== was) saveClock();
   }
+  if (test) { testTick(); return; }
   // The scarecrow, picked while practising: at once.
   if (fresh.includes("scarecrow") && !asked.has("scarecrow") && inPractice() && !slotTaken() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
   drain(fresh);
-  // A saved scarecrow: it plays when the player hits the Training Dummy in practice.
-  if (clock.queue.includes("scarecrow") && inPractice()) { try { practiceFrame().contentWindow.vectorOnDummyHit = scarecrowOnHit; } catch { /* not loaded yet */ } }
+  listenForDummy();
   if ((fresh.length || Date.now() - savedAt > 5000) && JSON.stringify(clock) !== before) saveClock();
 }
-// "Queue all Hallucinations" (the GM, Newbie Room only): every hallucination not already waiting joins the queue, in
-// a random order; they play as usual (each where it can), 5 s apart.
-export function queueAllHallucinations() {
-  if (!lobbyClient?.newbie) return 0;
-  tickClock();
-  if (!clock) return 0;
-  const add = H.map((h) => h.id).filter((id) => !clock.queue.includes(id) && !unseen.has(id)).sort(() => Math.random() - 0.5);
-  clock.queue.push(...add);
+// A saved scarecrow: it plays when the player hits the Training Dummy in practice.
+function listenForDummy() {
+  if (clock.queue.includes("scarecrow") && inPractice()) { try { practiceFrame().contentWindow.vectorOnDummyHit = scarecrowOnHit; } catch { /* not loaded yet */ } }
+}
+// "Test all Hallucinations" (the Newbie Room; Jason, 2026-12-28): "have a 0.5 second wait period between hallucinations, and have
+// the most possible "waiting" as the app allows. Make sure that all of them are capable of playing. After 2 seconds, if zero
+// hallucinations are triggered, display a hint on where I should click to trigger the next one."
+// The test character's queue starts with every one there is. The ones that hide or wait for a moment are all put in place at
+// once; the rest play in order. Timers are short (brief), nobody has to be away, and what the room lacks is a sample. Then:
+// "Make sure that the hallucinations follow the rules too. Don't have 096 show up until it's allowed to": what has to come first
+// still does (#2 before #92, #47 before #69, #67 before #79, #88 and then Begin Session before #89, Begin Session for #87, a
+// Milestone for #81).
+const TEST_GAP_MS = 500, HINT_MS = 2000;
+const TEST_LAST = [84, 85];  // these two hold the slot until the player does something
+const TEST_ARMS = (h) => (ARMED[h.n] && h.n !== 73) || [64, 68, 76].includes(h.n);
+let testNow = "", quietAt = 0, activeAt = 0, armedWere = [];
+function fillTest() {
+  if (clock.test) return; // the first time on this phone
+  clock.test = true;
+  clock.queue = H.filter((h) => !h.follows).sort((a, b) => TEST_LAST.includes(a.n) - TEST_LAST.includes(b.n) || a.n - b.n).map((h) => h.id);
   saveClock();
-  return add.length;
+}
+function testTick() {
+  const now = Date.now();
+  testLens();
+  listenForDummy();
+  for (const id of [...clock.queue]) {
+    const h = byId(id);
+    if ((h.kind !== "change" && !TEST_ARMS(h)) || unseen.has(id) || !fits(h)) continue;
+    take(id);
+    if (!play(h)) clock.queue.push(id);
+    saveClock();
+  }
+  const armedIds = armedNow(), went = armedWere.find((id) => !armedIds.includes(id) && !clock.queue.includes(id));
+  if (went) testNow = went;
+  armedWere = armedIds;
+  if (busy()) lastPlayAt = now;
+  else if (present() && now - lastPlayAt >= TEST_GAP_MS) {
+    const id = clock.queue.find((x) => fits(byId(x)));
+    if (id) { lastPlayAt = now; take(id); testNow = id; if (!play(byId(id))) clock.queue.push(id); saveClock(); }
+  }
+  testHint(now);
+}
+function testHint(now) {
+  const c = me(), pending = [...new Set([...clock.queue, ...unseen, ...armedNow(), ...(c.extraDie ? ["extra-die"] : []), ...(c.revGlitch ? ["reverence-glitch"] : [])])];
+  if (pending.includes("crying-096") && !pending.includes("maze-096")) pending.push("maze-096"); // it comes after it
+  const left = `${H.length - pending.length} of ${H.length} played`;
+  if (slotTaken()) {
+    if (weeper && !dormant.has("h88") && ensures.has("h88")) testNow = "crying-096"; // (active from the moment its tab is open, found or not)
+    quietAt = now; activeAt ||= now;
+    showHint(now - activeAt >= HINT_MS && !playerNeeded() ? activeHint(testNow, Boolean(deadTaps) || hooks.some((h) => !h.free)) : null, left);
+    return;
+  }
+  activeAt = 0; testNow = "";
+  if (playerNeeded() || app.cardOpen || document.querySelector(".modal-layer, .lore-layer")) quietAt = now;
+  if (now - quietAt < HINT_MS) { showHint(null); return; }
+  if (!pending.length) { showHint({ text: "All hallucinations have been displayed." }, left); return; }
+  const open = $("cabinet")?.classList.contains("open");
+  showHint(nextHint(pending, { fight: inFight(), practice: inPractice(), sheet: open ? app.sheetTab || "attributes" : "", stats: onStats(), shop: cartMartOpen(), touch: navigator.maxTouchPoints > 1, head: spiderHeadSpot() }), left);
+}
+// Two fingers open the lens; on a computer the test character holds the right mouse button instead.
+let lensReady = false;
+function testLens() {
+  if (lensReady) return;
+  lensReady = true;
+  let on = false;
+  const mouse = (e) => e.pointerType === "mouse";
+  addEventListener("contextmenu", (e) => { if (testing()) e.preventDefault(); });
+  addEventListener("pointerdown", (e) => { if (testing() && mouse(e) && e.button === 2) { on = true; magnifyAt(e.clientX, e.clientY, 190); } }, true);
+  addEventListener("pointermove", (e) => { if (on && mouse(e)) magnifyAt(e.clientX, e.clientY, 190); }, true);
+  addEventListener("pointerup", (e) => { if (on && mouse(e) && e.button === 2) { on = false; closeMagnifier(); } }, true);
 }
 function take(id) { const i = clock.queue.indexOf(id); if (i >= 0) clock.queue.splice(i, 1); }
 // Can this one play here and now (apart from the moment and pacing)?
 function fits(h, away) {
   if (!h || h.practice || locked(h)) return false;
-  if (!kindPlays(h.kind, { away, sinceWoke: Date.now() - wokeAt })) return false;
+  if (!testing() && !kindPlays(h.kind, { away, sinceWoke: Date.now() - wokeAt })) return false;
   if (h.fight === "in" && !inFight()) return false;
   if (h.fight === "out" && inFight()) return false;
   return canPlay(h);
@@ -1804,7 +1885,7 @@ function logScarecrow() { tellGM(byId("scarecrow")); }
 let installing = false;
 function checkInstall() {
   const c = me();
-  if (!ROOM || !c?.attributes?.NUL?.visible || busy() || inFight() || !present()) return;
+  if (!ROOM || c?.ghostTest || !c?.attributes?.NUL?.visible || busy() || inFight() || !present()) return;
   const key = `vector.nullSeen.${c.id}`;
   try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { return; }
   installMoment();
