@@ -53,6 +53,8 @@ function marks(count, remaining, cls) {
   return Array.from({ length: count }, (_, i) => `<span class="${cls}${i >= remaining ? " lost" : ""}"></span>`).join("");
 }
 
+// The real Vector logo in white (Jason, 2026-12-29). Each page needs its own mask id.
+const logo = (id) => `<svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="-30 -57 593 203" role="img" aria-label="Vector"><defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-40" y="-40" width="200" height="200"><rect x="-40" y="-40" width="200" height="200" fill="#fff"/><path d="M43.2 60 L44.9 60 L48.9 133 L47.1 133 Z" fill="#000"/></mask></defs><g fill="#fff" fill-rule="evenodd" transform="skewX(-10)"><g transform="translate(-6 -30) skewX(-18) scale(1.3)"><g mask="url(#${id})"><path d="M-8 -16 L26 2 L44 66 L64 4 L96 -8 L58 102 L48 132 L38 102 Z"/></g><path d="M-8 -16 L96 -8 L89.6 -5.6 L-3.46 -13.6 Z"/></g><path transform="translate(92 0)" d="M2 0 L92 -4 L84 20 L34 22 L32 40 L70 38 L64 60 L30 62 L28 78 L84 76 L76 100 L-6 102 Z"/><path transform="translate(184 0)" d="M8 0 L92 -4 L84 22 L36 24 L28 76 L76 74 L68 100 L-4 102 Z"/><path transform="translate(276 0)" d="M-6 -2 L102 -16 L90 14 L62 16 L52 102 L42 136 L30 104 L36 18 L6 20 Z"/><g transform="translate(368 0) skewX(10)"><circle cx="36" cy="51" r="53"/></g><path transform="translate(460 0)" d="M0 0 L80 -8 L98 10 L90 46 L72 56 L106 128 L68 104 L46 62 L32 63 L26 106 L-8 118 Z M36 20 L72 16 L68 40 L34 43 Z"/></g></svg>`;
 export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   const name = c.name || "Unnamed";
   const threshold = hpThreshold(c);
@@ -102,9 +104,8 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .page:last-of-type { break-after: auto; }
   .head { display: grid; grid-template-columns: auto 1fr auto; gap: .14in; align-items: stretch; border: 2px solid #15121a; }
   .brand { background: #15121a; color: #fff; padding: .08in .16in; display: grid; align-content: center; }
-  .brand b { font-size: 22pt; letter-spacing: .16em; font-weight: 900; line-height: 1; }
-  .brand b i { color: #ff3fa4; font-style: normal; }
-  .brand span { font-size: 6.5pt; letter-spacing: .3em; margin-top: 4px; color: #ffb3dc; }
+  .brand .mark { display: block; width: 1.75in; height: auto; }
+  .brand span { font-size: 6.5pt; letter-spacing: .3em; margin-top: 2px; color: #fff; text-align: center; }
   .who { padding: .06in 0; display: grid; align-content: center; min-width: 0; }
   .who small { font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase; color: #6b6670; font-weight: 800; }
   .who h1 { margin: 0; font-size: 22pt; line-height: 1.05; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -195,7 +196,6 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .page { background: linear-gradient(180deg, #f3f3f1 0%, #e9e9e6 100%); color: #26262a; }
   .head { border: 1.5px solid #7a7a7e; border-radius: 6px; overflow: hidden; background: linear-gradient(180deg, #ededeb, #dcdcd9); }
   .brand { background: linear-gradient(135deg, #5c5c62 0%, #3f3f45 100%); }
-  .brand span { color: #f5c6de; }
   .portrait { border-left-color: #a8a8aa; }
   .field b { background: linear-gradient(180deg, #f4f4f2, #e3e3e0); border: 1px solid #b9b9b9; border-radius: 3px; padding: 1px 6px; margin-top: 1px; }
   .field { border-bottom: 0; }
@@ -235,7 +235,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
 
   <main class="page">
     <header class="head">
-      <div class="brand"><b>VE<i>C</i>TOR</b><span>DYSUTOPIAN OUTLIERS</span></div>
+      <div class="brand">${logo("cut1")}<span>DYSUTOPIAN OUTLIERS</span></div>
       <div class="who"><small>Character</small><h1>${escapeHtml(name)}</h1>${c.race || c.className ? `<div class="line">${[c.race, c.className].filter(Boolean).map(escapeHtml).join(" · ")}</div>` : ""}</div>
       <div class="portrait" style="--atb:${escapeHtml(c.color || "#14b8a6")}"><div class="sprite" style="background-image:url('${spriteUrl}')"></div></div>
     </header>
@@ -281,7 +281,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
 
   <main class="page">
     <header class="head">
-      <div class="brand"><b>VE<i>C</i>TOR</b><span>DYSUTOPIAN OUTLIERS</span></div>
+      <div class="brand">${logo("cut2")}<span>DYSUTOPIAN OUTLIERS</span></div>
       <div class="who"><small>Network Profile</small><h1>${escapeHtml(name)}</h1><div class="line">What the Network has on file</div></div>
       <div class="portrait" style="--atb:${escapeHtml(c.color || "#14b8a6")}"><div class="sprite" style="background-image:url('${spriteUrl}')"></div></div>
     </header>
