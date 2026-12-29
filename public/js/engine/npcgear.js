@@ -25,6 +25,9 @@ export const NPC_SPARE_MAGS = 2;
 
 export const NPC_CM_WEAPONS = CATALOG.filter((c) => c.category === "Weapons" && !c.blackMarket);
 export const NPC_BM_WEAPONS = BM_SHOP_ITEMS.filter((i) => i.kind === "weapon" && BM_WEAPONS[i.weapon] && BM_WEAPONS[i.weapon].kind !== "mine");
+// Quick NPC's two menus (Jason, 2026-12-28): only basic gear, by Cart Mart catalog id.
+export const QUICK_WEAPONS = ["officer-9", "m2911", "ultraheavy-pistol", "combat-rifle", "varmint-rifle", "combat-shotgun", "shortstop-bullpup", "standard-knife", "katana"];
+export const QUICK_CHEST = ["trench-coat", "security-vest", "kevlar-vest"];
 // Cart Mart pieces, then the Black Market's (bm: true).
 export const npcWearChoices = (slot) => (ARMOR_SLOTS.includes(slot) ? [...CATALOG.filter((c) => c.slot === slot), ...BM_WEAR.filter((i) => i.slot === slot).map((i) => ({ ...i, bm: true }))] : []);
 const wearChoice = (slot, id) => npcWearChoices(slot).find((c) => c.id === id) || null;

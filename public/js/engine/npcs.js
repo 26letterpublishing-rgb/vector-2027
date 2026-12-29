@@ -176,6 +176,6 @@ export function randomNpcColor(used = [], rng = Math.random) {
   return pickOne(free.length ? free : NPC_SWATCHES, rng);
 }
 // A one-off NPC template (not in the library unless the GM saves it).
-export function quickNpcTemplate({ name, sprite, color, level, skill, ally }, now = Date.now(), rng = Math.random) {
-  return { id: `q${now.toString(36)}${Math.floor(rng() * 1296).toString(36)}`, name: String(name || "").trim().slice(0, 32) || "NPC", sprite, color, rating: level, skill, ...(ally ? { ally: true } : {}) };
+export function quickNpcTemplate({ name, sprite, color, level, skill, ally, gun, chest }, now = Date.now(), rng = Math.random) {
+  return { id: `q${now.toString(36)}${Math.floor(rng() * 1296).toString(36)}`, name: String(name || "").trim().slice(0, 32) || "NPC", sprite, color, rating: level, skill, ...(ally ? { ally: true } : {}), ...(gun ? { weapon: { from: "cm", id: gun } } : {}), ...(chest ? { wear: { chest } } : {}) };
 }

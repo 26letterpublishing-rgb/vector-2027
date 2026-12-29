@@ -8553,3 +8553,8 @@ Jason: "We might have to update the NPCs so their attribute ratings can get to 2
 - 17 = 1d12 + 3d10, 18 = 2d12 + 2d10, 19 = 3d12 + 1d10, 20 = 4d12 (`dicePoolForRating`, `TOP_RATING` in engine/dice.js). Players still need Mastery! for d12s.
 - Quick NPC's suggested Level keeps rising 1 every 5 Milestones: 17 at Milestone 80, 20 at Milestone 95.*
 - OP Johnson is maxed out, so he is Rating 20 now.* Explore Features' own Rating menus go to 20 too.*
+
+## Quick NPC gear (2026-12-28)
+Jason: "Use that space for a dropdown menu for basic weapons and armor." After the preview: "I like the 8 weapons you mentioned. Let's use those, plus a Katana. For the Armor, let's use the Trench Coat, The Security Vest, and Kevlar Vest."
+- `QUICK_WEAPONS` and `QUICK_CHEST` in engine/npcgear.js; menus in ui/quicknpc.js (Encounter tab and + New NPC in a fight). Both start on None.* Every copy in a group gets the same gear.*
+- The card in a fight is wider on a computer (740 px) so the menus fit beside the settings.*

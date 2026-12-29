@@ -10,6 +10,9 @@ import { spriteHTML } from "./sheetview.js";
 import { escapeHtml } from "./history.js";
 import { NPC_SWATCHES, npcLevelFor, npcSkillFor, randomNpcName, randomNpcColor, buildNpc, quickNpcTemplate, NPC_SKILL_SUGGESTED } from "../engine/npcs.js";
 import { actionTiming, decisionFillSeconds, hpThreshold } from "../engine/rules.js";
+import { QUICK_WEAPONS, QUICK_CHEST } from "../engine/npcgear.js";
+import { catalogItem } from "../engine/shop.js";
+import { WEAPONS } from "../engine/config.js";
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -17,7 +20,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 export function newQuickCard(ctx) {
   return {
     name: randomNpcName(ctx.usedNames), color: randomNpcColor(ctx.usedColors), sprite: pick(SPRITES),
-    level: npcLevelFor(ctx.milestones), skill: npcSkillFor(ctx.milestones), levelSet: false, count: 1, save: false, icons: false,
+    level: npcLevelFor(ctx.milestones), skill: npcSkillFor(ctx.milestones), levelSet: false, count: 1, save: false, icons: false, gun: "", chest: "",
   };
 }
 
@@ -28,6 +31,20 @@ function statsLine(k) {
   const dice = Object.entries(counts).sort((a, b) => b[0] - a[0]).map(([d, n]) => `${n}d${d}`).join(" + ");
   return `Every Attribute ${dice} · Decides in ${decisionFillSeconds(c).toFixed(1)} s · Punch ${actionTiming(c, "punch").total.toFixed(1)} s · Threshold ${hpThreshold(c) ?? "—"}`;
 }
+
+// Weapon and Chest armor (Jason, 2026-12-28; approved preview: ../03 Other Resources/Quick NPC Gear Preview.html).
+const GUN_NOTE = { "combat-rifle": "3-round burst", "shortstop-bullpup": "sniper rifle", "combat-shotgun": "weaker farther away" };
+const diceText = (dice) => [...new Set(dice)].map((d) => `${dice.filter((x) => x === d).length}d${d}`).join(" + ");
+function gunNote(id) {
+  const w = WEAPONS[catalogItem(id)?.weapon];
+  if (!w) return "";
+  return [`${diceText(w.damageDice)} damage`, `${w.toHit < 0 ? "−" : "+"}${Math.abs(w.toHit)} To-Hit`, w.kind === "melee" ? "melee" : id === "combat-shotgun" ? null : `range ${w.range}`, GUN_NOTE[id]].filter(Boolean).join(" · ");
+}
+const chestNote = (id) => (catalogItem(id)?.armor || []).map((p) => `<i class="${p.shape}">${p.shape === "shell" ? "□" : "△"}${p.threshold}</i>`).join(" ");
+const gearHTML = (k) => {
+  const menu = (key, label, none, ids) => `<label><span>${label}</span><select data-qc="${key}"><option value="">${none}</option>${ids.map((id) => `<option value="${id}" ${k[key] === id ? "selected" : ""}>${escapeHtml(catalogItem(id).name)}</option>`).join("")}</select></label>`;
+  return `<div class="qn-gear">${menu("gun", "Weapon", "None", QUICK_WEAPONS)}<small>${gunNote(k.gun)}</small>${menu("chest", "Chest armor", "None", QUICK_CHEST)}<small>${chestNote(k.chest)}</small></div>`;
+};
 
 export function quickCardHTML(k, ctx) {
   const taken = new Set(ctx.usedColors.map((c) => String(c || "").toLowerCase()));
@@ -40,7 +57,7 @@ export function quickCardHTML(k, ctx) {
       <div class="qn-name"><input data-qc="name" maxlength="32" value="${escapeHtml(k.name)}" aria-label="NPC name"><button type="button" class="qn-dice" data-qc="roll-name" title="New random name">🎲</button></div>
       <button type="button" class="qn-dice" data-qc="roll-all" title="Reroll name, color and icon">🔀</button>
     </div>
-    <div class="qn-grid">
+    <div class="qn-two"><div class="qn-grid">
       <span>Level</span>
       <div><span class="qn-step"><button type="button" data-qc="level" data-d="-1" aria-label="Lower Level">−</button><b>${k.level}</b><button type="button" data-qc="level" data-d="1" aria-label="Higher Level">+</button></span> <span class="qn-hint">${levelNote}</span></div>
       <span>Skills</span>
@@ -51,7 +68,7 @@ export function quickCardHTML(k, ctx) {
       <div><button type="button" class="qn-btn" data-qc="icons">${k.icons ? "Hide icons" : "Pick an icon"}</button> <button type="button" class="qn-dice" data-qc="roll-icon" title="New random icon">🎲</button></div>
       <span>How many</span>
       <div><span class="qn-step"><button type="button" data-qc="count" data-d="-1" aria-label="One fewer">−</button><b>${k.count}</b><button type="button" data-qc="count" data-d="1" aria-label="One more">+</button></span> <span class="qn-hint">${k.count > 1 ? `${escapeHtml(k.name)} 1 … ${k.count}` : ""}</span></div>
-    </div>
+    </div>${gearHTML(k)}</div>
     ${k.icons ? `<div class="qn-icons">${SPRITES.map((s) => `<button type="button" class="${s === k.sprite ? "on" : ""}" data-qc="sprite" data-v="${s}" title="${s.replaceAll("-", " ")}">${spriteHTML(s, 38)}</button>`).join("")}</div>` : ""}
     <div class="qn-stats">${escapeHtml(statsLine(k))}</div>
     <div class="qn-actions">
@@ -74,11 +91,12 @@ export function mountQuickCard(host, k, ctx, { onAdd, onCancel }) {
   host.onchange = (ev) => {
     if (ev.target.dataset.qc === "save") k.save = ev.target.checked;
     if (ev.target.dataset.qc === "ally") k.ally = ev.target.checked; // fights on the players' side
+    if (["gun", "chest"].includes(ev.target.dataset.qc)) { k[ev.target.dataset.qc] = ev.target.value; draw(); }
     if (ev.target.dataset.qc === "name") draw(); // the stats line and "Name 1 … n"
   };
   host.onclick = (ev) => {
     const el = ev.target.closest("[data-qc]");
-    if (!el || el.tagName === "INPUT") return;
+    if (!el || el.tagName === "INPUT" || el.tagName === "SELECT") return;
     ev.preventDefault();
     const c = el.dataset.qc;
     if (c === "roll-name") k.name = randomNpcName(ctx.usedNames);
