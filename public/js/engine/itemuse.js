@@ -49,13 +49,13 @@ const roleplay = (text, extra = {}) => ({ kind: "roleplay", single: true, effect
 
 // Keyed by Cart Mart catalog id, or "bm:" + Black Market id.
 export const ITEM_USES = {
-  "cm-first-aid": { kind: "auto", single: true, target: "ally", timing: "1.5 / 4 / 1.5", fight: { phases: medPhases(1.5, 4, 1.5) },
+  "cm-first-aid": { kind: "auto", single: true, target: "ally", anyone: true, /* in a fight: enemies and rivals too (Jason, 2026-12-28) */ timing: "1.5 / 4 / 1.5", fight: { phases: medPhases(1.5, 4, 1.5) },
     apply: ({ target }) => {
       if (isDown(target)) { target.hp = { stability: Math.max(0, target.hp.stability), core: FIRST_AID_DOWN_CORE }; return `${target.name} is back up with ${FIRST_AID_DOWN_CORE} Core.`; }
       fullHp(target);
       return `${target.name}: Stability and Core back to full.`;
     } },
-  "cm-defib": { kind: "auto", charges: DEFIB_CHARGES, target: "downed", timing: "2 / 3 / 2", fight: { phases: medPhases(2, 3, 2) },
+  "cm-defib": { kind: "auto", charges: DEFIB_CHARGES, target: "downed", anyone: true, timing: "2 / 3 / 2", fight: { phases: medPhases(2, 3, 2) },
     apply: ({ target }) => { target.hp = { stability: Math.max(0, target.hp.stability), core: 1 }; return `${target.name} is back up with 1 Core.`; } },
   "bm:vector-inhibitor": { kind: "auto", single: true, target: "updown",
     apply: ({ user, choice }) => {

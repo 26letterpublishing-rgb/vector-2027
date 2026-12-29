@@ -8585,5 +8585,5 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - The First Aid button is always there, in every mode; it's gray ("no one down here") until someone is down on your hex. Rivals, enemies, NPCs, and people who were knocked out all count; the dead don't.*
 - Someone waiting for a death save: the same roll and rules as before (2026-12-12). Anyone else: a plain INT + Medical roll with no Difficulty. The clock waits while the GM sees the total and picks "Back up, 1 Core" or "Stays down".* One try each until they're back up.*
 - With several people down on the hex: the ones waiting for a death save first, then your own side, then enemies.*
-- The First Aid Kit, Defibrillator, and Back-Alley Stim still only work on yourself and allies, so on nobody else in a Free For All. Not asked for; asked Jason.
+- The First Aid Kit and Defibrillator work on anyone on your hex too, enemies and rivals included (asked Jason, who said yes). The GM is not asked: the item does what it says. Your own side is listed first.* The Back-Alley Stim is still for allies only; it was not part of the question.
 - Jason: "Update the Grab your balls hallucination game with the new balls look." The claw machine shows every ball as the Jidōhanbaiki does, with the rare ones moving.

@@ -5655,17 +5655,20 @@ export class Combat {
 
   // ---- Using items in a fight (Jason, 2026-12-06) ----
   // The items this fighter can use now: [{ index, name, target, targets, enabled }].
-  // Targets: yourself or an ally on your hex, standing or down (First Aid Kit),
-  // or only someone down on your hex (Defibrillator, Back-Alley Stim).
+  // Targets: yourself or anyone on your hex, standing or down (First Aid Kit), or only someone down on your hex
+  // (Defibrillator). Anyone = enemies and rivals too (Jason, 2026-12-28); the Back-Alley Stim is still for allies only.
   fightItems(unit) {
     const c = unit.character;
     const here = unit.pos ? this.hexOf(unit) : null;
-    const near = here ? this.state.units.filter((u) => u.pos && !u.left && !u.character.deceased && sameHex(here, this.hexOf(u)) && (u === unit || !this.isEnemy(unit, u))) : [unit];
+    const near = here ? this.state.units.filter((u) => u.pos && !u.left && !u.character.deceased && !u.bm?.erased && sameHex(here, this.hexOf(u))) : [unit];
+    const foe = (u) => u !== unit && this.isEnemy(unit, u);
+    near.sort((a, b) => foe(a) - foe(b)); // your own side first
     return (c.items || []).map((item, index) => ({ item, index })).filter(({ item }) => usable(item, { fight: true })).map(({ item, index }) => {
       const rule = useRule(item);
       const target = rule.target === "ally" || rule.target === "downed" ? rule.target : null;
-      const targets = target === "ally" ? near.filter((u) => !u.defeated || (u.character.hp?.core ?? 1) <= 0).map((u) => u.id)
-        : target === "downed" ? near.filter((u) => u.defeated && (u.character.hp?.core ?? 1) <= 0).map((u) => u.id) : [];
+      const reach = rule.anyone ? near : near.filter((u) => !foe(u));
+      const targets = target === "ally" ? reach.filter((u) => !u.defeated || (u.character.hp?.core ?? 1) <= 0).map((u) => u.id)
+        : target === "downed" ? reach.filter((u) => u.defeated && (u.character.hp?.core ?? 1) <= 0).map((u) => u.id) : [];
       const blocked = rule.check?.({ user: c, session: this.session ?? null }) || ""; // Lazarus: one at a time
       return { index, name: item.name, target, targets, enabled: !blocked && (!target || targets.length > 0), blocked, kind: rule.kind, charges: item.charges ?? null };
     });

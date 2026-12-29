@@ -53,7 +53,7 @@ test("Use Item: a First Aid Kit on an ally on your hex, 1.5 / 4 / 1.5 shortened 
   jane.hp = { stability: 1, core: 2 };
   const opt = combat.availableActions("john").find((a) => a.id === "use-item");
   assert.ok(opt?.enabled);
-  assert.deepEqual(opt.items[0].targets.sort(), ["jane", "john"], "yourself or an ally on your hex (not the enemy)");
+  assert.deepEqual(opt.items[0].targets.sort(), ["jane", "john"], "yourself or anyone on your hex (the enemy is far away)");
   const t = combat.previewTiming("john", "use-item", null, { index: 0 });
   assert.ok(t.preparation.base === 1.5 && t.execution.base === 4 && t.recovery.base === 1.5);
   assert.ok(t.total < 7, "the 235-point rule shortens it");
@@ -309,4 +309,39 @@ test("DNRoid with STR Mastery: the new STR die is rolled at its own size, like t
   assert.equal(r.ok, true);
   assert.ok(c.attributes.STR.dice.includes(10), "stored at its own size");
   assert.deepEqual(rollingDice(c, "STR"), c.attributes.STR.dice);
+});
+
+test("First Aid Kit and Defibrillator work on anyone on your hex, enemies too; the Back-Alley Stim only on allies (Jason, 2026-12-28)", () => {
+  const { combat, john, jane, op } = fight([FAK(), DEFIB(), bm("back-alley-stim", "Back-Alley Stim")], { janeHex: { col: 4, row: 2 } });
+  untilJohn(combat);
+  const john0 = combat.unit("john"), foe = combat.unit("op");
+  foe.pos = { ...john0.pos };
+  const items = () => combat.fightItems(john0).map((i) => i.targets);
+  assert.deepEqual(items(), [["john", "op"], [], []], "a standing enemy: the Kit; yourself comes first");
+  op.hp = { stability: 0, core: 0 };
+  foe.defeated = true;
+  assert.deepEqual(items(), [["john", "op"], ["op"], []], "a downed enemy: the Kit and the Defibrillator, not the Stim");
+  assert.equal(use(combat, 1, "Defibrillator", "op").ok, true);
+  finish(combat);
+  assert.equal(foe.defeated, false);
+  assert.equal(op.hp.core, 1);
+  assert.equal(john.items[1].charges, 2);
+  op.hp = { stability: 0, core: 0 };
+  foe.defeated = true;
+  foe.bm = { erased: true };
+  assert.deepEqual(items()[1], [], "nothing left to revive");
+  assert.equal(combat.firstAidTargets(john0).length, 0);
+  assert.ok(jane);
+});
+
+test("Free For All: a rival who is down can be revived", () => {
+  const { combat, jane } = fight([DEFIB()]);
+  combat.state.freeForAll = true;
+  untilJohn(combat);
+  jane.hp = { stability: 0, core: 0 };
+  combat.unit("jane").defeated = true;
+  assert.deepEqual(combat.fightItems(combat.unit("john"))[0].targets, ["jane"]);
+  assert.equal(use(combat, 0, "Defibrillator", "jane").ok, true);
+  finish(combat);
+  assert.equal(combat.unit("jane").defeated, false);
 });

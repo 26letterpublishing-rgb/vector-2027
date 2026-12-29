@@ -112,7 +112,7 @@ export const deathSaveMethods = {
     if (!unit?.pos || unit.defeated) return [];
     const here = this.hexOf(unit);
     const rank = (u) => (u.deathSave ? u.deathSave.at : this.isEnemy(unit, u) ? Number.MAX_VALUE : Number.MAX_SAFE_INTEGER);
-    return this.state.units.filter((u) => u !== unit && u.pos && !u.left && u.defeated && !u.deathSave?.due && !u.character.deceased
+    return this.state.units.filter((u) => u !== unit && u.pos && !u.left && u.defeated && !u.deathSave?.due && !u.character.deceased && !u.bm?.erased
       && !((u.deathSave ? u.deathSave.tried : u.aidTried) || []).includes(unit.id) && sameHex(here, this.hexOf(u))).sort((a, b) => rank(a) - rank(b));
   },
   firstAidTiming(unit) {
