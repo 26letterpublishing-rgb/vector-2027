@@ -8594,5 +8594,5 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - The old cover lettering of the word VECTOR is not used anywhere anymore.
 - Changed in the app: the end credits (the name line and the line under the logo), the printed character sheet, and one of the random lines on the Join screen. In the app every letter is the same size: the tall D and U are only for the book cover (Jason: "too distracting" in the app).
 - The Escape the Network mini-game (#87) keeps its name.*
-- The printed character sheet uses the real Vector logo in white (Jason), on both sides; the tagline under it is white too, no longer pink.*
+- The printed character sheet uses the real Vector logo in white (Jason), on both sides; the tagline under it is white, with DYS in the bright pink the old C had (Jason; the printed sheet only).
 - The title screen says only "Vector", with no tagline (Jason, 2026-12-29).

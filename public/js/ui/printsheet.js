@@ -106,6 +106,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .brand { background: #15121a; color: #fff; padding: .08in .16in; display: grid; align-content: center; }
   .brand .mark { display: block; width: 1.75in; height: auto; }
   .brand span { font-size: 6.5pt; letter-spacing: .3em; margin-top: 2px; color: #fff; text-align: center; }
+  .brand span i { color: #ff3fa4; font-style: normal; }
   .who { padding: .06in 0; display: grid; align-content: center; min-width: 0; }
   .who small { font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase; color: #6b6670; font-weight: 800; }
   .who h1 { margin: 0; font-size: 22pt; line-height: 1.05; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -235,7 +236,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
 
   <main class="page">
     <header class="head">
-      <div class="brand">${logo("cut1")}<span>DYSUTOPIAN OUTLIERS</span></div>
+      <div class="brand">${logo("cut1")}<span><i>DYS</i>UTOPIAN OUTLIERS</span></div>
       <div class="who"><small>Character</small><h1>${escapeHtml(name)}</h1>${c.race || c.className ? `<div class="line">${[c.race, c.className].filter(Boolean).map(escapeHtml).join(" · ")}</div>` : ""}</div>
       <div class="portrait" style="--atb:${escapeHtml(c.color || "#14b8a6")}"><div class="sprite" style="background-image:url('${spriteUrl}')"></div></div>
     </header>
@@ -281,7 +282,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
 
   <main class="page">
     <header class="head">
-      <div class="brand">${logo("cut2")}<span>DYSUTOPIAN OUTLIERS</span></div>
+      <div class="brand">${logo("cut2")}<span><i>DYS</i>UTOPIAN OUTLIERS</span></div>
       <div class="who"><small>Network Profile</small><h1>${escapeHtml(name)}</h1><div class="line">What the Network has on file</div></div>
       <div class="portrait" style="--atb:${escapeHtml(c.color || "#14b8a6")}"><div class="sprite" style="background-image:url('${spriteUrl}')"></div></div>
     </header>
