@@ -53,11 +53,11 @@ test("Melee shows only when a target is in the same or an adjacent hex", () => {
   const near = duel();
   assert.ok(near.availableActions("john").some((a) => a.id === "punch"));
   const far = duel({ opHex: { col: 5, row: 3 } });
-  assert.deepEqual(far.availableActions("john").map((a) => a.id), ["move"]);
+  assert.deepEqual(far.availableActions("john").filter((a) => a.enabled).map((a) => a.id), ["move"]);
   const same = duel({ opHex: { col: 1, row: 1 } });
   const labels = same.availableActions("john").map((a) => `${a.label}:${a.enabled}`);
   // Tackle, Detain and Disarm (the Wrestle moves) appear only once unlocked.
-  assert.deepEqual(labels, ["Move:true", "Melee:true"]);
+  assert.deepEqual(labels, ["Move:true", "Melee:true", "First Aid:false"]); // always there (Jason, 2026-12-28)
 });
 
 test("a Punch resolves after Preparation + Execution and applies damage", () => {

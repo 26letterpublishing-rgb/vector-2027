@@ -61,6 +61,7 @@ export function noteTPK(combat) {
   const owner = pcs.find((u) => ownsBall(u.character, BALL_7));
   if (!owner) return false;
   s.sevenBall = owner.id;
+  s.aidChoices = [];
   s.deathChoices = []; // nobody has to choose what happens to them
   return true;
 }

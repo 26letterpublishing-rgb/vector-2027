@@ -1705,7 +1705,8 @@ function decisionHTML(unit) {
   }
   if (app.sel.actionId === "first-aid") {
     const who = combat.unit(actions.find((a) => a.id === "first-aid")?.targets?.[0]);
-    if (who) hint = `<b>Tap Confirm</b> to help <b>${escapeHtml(who.character.name)}</b>: roll INT + Medical against ${combat.deathDifficulty(who)}. Success makes their death save 1 easier (a critical success, 2). A critical failure makes it 1 harder. One try each.`;
+    if (who && !who.deathSave) hint = `<b>Tap Confirm</b> to help <b>${escapeHtml(who.character.name)}</b>: roll INT + Medical, and the GM decides what it does. One try each.`;
+    else if (who) hint = `<b>Tap Confirm</b> to help <b>${escapeHtml(who.character.name)}</b>: roll INT + Medical against ${combat.deathDifficulty(who)}. Success makes their death save 1 easier (a critical success, 2). A critical failure makes it 1 harder. One try each.`;
   }
   if (app.sel.actionId === "double-or-nothing") hint = `<b>Tap Confirm</b> to start it. When its Execution ends, every hit by anyone, allies, enemies and you, deals ×2 for the rest of the fight. Once per fight.`;
   if (app.sel.actionId === "critical-mass") hint = `<b>Tap Confirm</b> to start it. For its 4 s Execution, every hit by anyone gets Amp ×1 +0.1 per point of a fresh d20, and you can't take damage. Interrupted, it ends.`;
@@ -2712,7 +2713,7 @@ export function playAttackFx(event) {
   if (event.type === "cant-fail" && pos(event.unitId)) map.callout(pos(event.unitId), event.purpose === "dodge" ? "CAN'T FAIL DODGE" : "CAN'T FAIL", 1600);
   if (event.type === "nanites" && pos(event.unitId)) map.callout(pos(event.unitId), event.on ? "NANITES!" : "PURGED!", 1100);
   if (event.type === "mine" && event.triggered) { const m = event.by && pos(event.by); if (m) map.callout(m, "CLICK!", 900); }
-  if (event.type === "first-aid" && pos(event.targetId)) map.callout(pos(event.targetId), event.change ? `DEATH SAVE ${event.change > 0 ? "+" : "−"}${Math.abs(event.change)}` : "NO CHANGE", 1500);
+  if (event.type === "first-aid" && pos(event.targetId)) map.callout(pos(event.targetId), event.open ? "FIRST AID" : event.change ? `DEATH SAVE ${event.change > 0 ? "+" : "−"}${Math.abs(event.change)}` : "NO CHANGE", 1500);
   if (event.type === "revive" && pos(event.unitId)) map.callout(pos(event.unitId), "BACK UP!", 1200);
   if (event.type === "lazarus" && pos(event.unitId)) map.callout(pos(event.unitId), "LAZARUS!", 1400);
   if ((event.type === "item-used" || event.type === "lazarus") && !guest) {

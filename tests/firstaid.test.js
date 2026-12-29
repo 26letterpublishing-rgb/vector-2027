@@ -52,10 +52,11 @@ function dice(combat, t) {
   return out;
 }
 
-test("offered only for a dying ally on your hex", () => {
+test("always there, grayed out until someone is down on your hex", () => {
   const f = fight();
   run(f.combat);
-  assert.equal(option(f.combat), undefined);
+  assert.equal(option(f.combat).enabled, false);
+  assert.ok(option(f.combat).note);
   down(f.combat);
   assert.deepEqual(option(f.combat).targets, ["jane"]);
   const t = f.combat.previewTiming("john", "first-aid");
@@ -63,7 +64,7 @@ test("offered only for a dying ally on your hex", () => {
   const far = fight({ janeHex: { col: 5, row: 2 } });
   run(far.combat);
   down(far.combat);
-  assert.equal(option(far.combat), undefined);
+  assert.equal(option(far.combat).enabled, false);
   assert.equal(far.combat.choose("john", { id: "first-aid" }).ok, false);
 });
 
@@ -104,7 +105,7 @@ test("one try per ally per countdown; the difficulty counts past death saves", (
   assert.equal(combat.firstAidSpec("john").difficulty, 13);
   combat.rollFirstAid("john", dice(combat, 9));
   run(combat);
-  assert.equal(option(combat), undefined);
+  assert.equal(option(combat).enabled, false);
   const jane = combat.unit("jane");
   combat.clearDeathSave(jane);
   jane.character.hp.core = 0;
@@ -124,4 +125,56 @@ test("healed while the medic is working: nothing to roll", () => {
   run(f.combat);
   assert.equal(f.combat.unit("john").firstAid, undefined);
   assert.equal(f.combat.deathWaiting(), false);
+});
+
+// Jason, 2026-12-28: "In a Free For All I couldn't use First Aid on someone. That should be an option at all times. Players
+// should be able to use First Aid on an enemy NPC. The GM will decide what happens after."
+function enemyDown() {
+  const f = fight();
+  run(f.combat);
+  const op = f.combat.unit("op");
+  op.pos = { ...f.combat.unit("john").pos };
+  op.character.hp = { stability: 0, core: 0 };
+  f.combat.defeat(op);
+  assert.equal(op.defeated, true);
+  return { ...f, op };
+}
+test("an enemy NPC who is down: a plain roll, the clock waits, and the GM decides", () => {
+  for (const choice of ["up", "stay"]) {
+    const { combat, op } = enemyDown();
+    assert.deepEqual(option(combat).targets, ["op"]);
+    assert.equal(combat.choose("john", { id: "first-aid" }).ok, true);
+    assert.ok(run(combat, () => combat.firstAidSpec("john")));
+    assert.equal(combat.firstAidSpec("john").difficulty, null);
+    const r = combat.rollFirstAid("john", dice(combat, 7));
+    assert.deepEqual([r.ok, r.open, r.total], [true, true, 7]);
+    assert.deepEqual(combat.state.aidChoices, [{ unitId: "john", targetId: "op", total: 7 }]);
+    const t = combat.state.time;
+    combat.advance(3);
+    assert.equal(combat.state.time, t, "the clock waits for the GM");
+    assert.equal(combat.aidChoice("op", "nonsense"), false);
+    assert.equal(combat.aidChoice("op", choice), true);
+    assert.equal(combat.deathWaiting(), false);
+    assert.deepEqual([op.defeated, op.character.hp.core], choice === "up" ? [false, 1] : [true, 0]);
+    if (choice === "stay") { run(combat); assert.equal(option(combat).enabled, false, "one try each"); }
+    else assert.equal(op.aidTried, undefined, "down again later: a new try");
+  }
+});
+test("Free For All: a rival waiting for a death save can be helped", () => {
+  const f = fight();
+  f.combat.state.freeForAll = true;
+  run(f.combat);
+  down(f.combat);
+  assert.equal(f.combat.isEnemy(f.combat.unit("john"), f.combat.unit("jane")), true);
+  assert.deepEqual(option(f.combat).targets, ["jane"]);
+  f.combat.choose("john", { id: "first-aid" });
+  assert.ok(run(f.combat, () => f.combat.firstAidSpec("john")));
+  assert.equal(f.combat.firstAidSpec("john").difficulty, 10);
+});
+test("a dying one comes before an enemy, and the dead can't be helped", () => {
+  const { combat, op } = enemyDown();
+  down(combat);
+  assert.deepEqual(option(combat).targets, ["jane", "op"]);
+  op.character.deceased = true;
+  assert.deepEqual(option(combat).targets, ["jane"]);
 });

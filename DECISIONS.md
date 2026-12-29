@@ -8579,3 +8579,11 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - Jason: "Please add "No Ammo"." An empty gun with nothing to reload it says "no ammo"; with spare rounds it still says "empty". Rocket launchers too*; a dead battery stays "empty"*.
 - Jason saw "just a box with an X" twice in Examine Balls. All 263 pictures exist and draw; one lost download used to leave a broken picture until the page was reloaded. Now it stays blank and is asked for again (5 more tries over about 23 seconds, then whenever it's shown next), and a ball's card reuses the picture its ball already has.
 - The Explore Features screen opens with Jason's DEBUG MODE warning, "You have been warned." in bold red (his wording and color), then one line each for the Playtest Sandbox and the Newbie Room.
+
+## First Aid on anyone, and the claw machine's balls (2026-12-28)
+- Jason: "In a Free For All I couldn't use First Aid on someone. That should be an option at all times. Players should be able to use First Aid on an enemy NPC. The GM will decide what happens after."
+- The First Aid button is always there, in every mode; it's gray ("no one down here") until someone is down on your hex. Rivals, enemies, NPCs, and people who were knocked out all count; the dead don't.*
+- Someone waiting for a death save: the same roll and rules as before (2026-12-12). Anyone else: a plain INT + Medical roll with no Difficulty. The clock waits while the GM sees the total and picks "Back up, 1 Core" or "Stays down".* One try each until they're back up.*
+- With several people down on the hex: the ones waiting for a death save first, then your own side, then enemies.*
+- The First Aid Kit, Defibrillator, and Back-Alley Stim still only work on yourself and allies, so on nobody else in a Free For All. Not asked for; asked Jason.
+- Jason: "Update the Grab your balls hallucination game with the new balls look." The claw machine shows every ball as the Jidōhanbaiki does, with the rare ones moving.

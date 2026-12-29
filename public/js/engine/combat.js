@@ -1187,7 +1187,8 @@ export class Combat {
     s.victory = null;
     delete s.sevenBall; delete s.flings; // the 7 and 9 Balls
     s.deathChoices = [];
-    for (const unit of s.units) { delete unit.deathSave; delete unit.firstAid; }
+    s.aidChoices = [];
+    for (const unit of s.units) { delete unit.deathSave; delete unit.firstAid; delete unit.aidTried; }
     for (const unit of s.units) {
       const c = unit.character;
       // Jason, 2026-11-28: HP and Exertion carry over between fights (resting
@@ -1313,6 +1314,7 @@ export class Combat {
     if (involves(s.pending) && !s.pending.blast) s.pending = null;
     if (s.pending?.blast && (s.pending.attackerId === unitId || s.pending.targetId === unitId)) { cut.push(s.pending); s.pending = null; }
     s.deathChoices = (s.deathChoices || []).filter((id) => id !== unitId);
+    s.aidChoices = (s.aidChoices || []).filter((x) => x.targetId !== unitId);
     delete unit.deathSave;
     // Whoever was attacking them goes on to their Recovery (or the next target of a volley).
     for (const id of new Set(cut.map((r) => r.attackerId))) {
@@ -1382,9 +1384,10 @@ export class Combat {
     this.state.pending = null;
     // Nobody's clock runs any more: whoever was dying is knocked out*, and nobody is left to choose or roll.
     this.state.deathChoices = [];
+    this.state.aidChoices = [];
     for (const unit of this.state.units) {
       if (unit.deathSave) this.log(`${unit.character.name} is knocked out: the fight ended before the death save.`, { kind: "defeat", unitId: unit.id });
-      delete unit.deathSave; delete unit.firstAid;
+      delete unit.deathSave; delete unit.firstAid; delete unit.aidTried;
     }
     // The fight is over: the pilot's sheet goes back to their own armor.
     for (const unit of this.state.units) { delete unit.character.mechArmor; delete unit.character.stimThreshold; delete unit.character.sixBall; delete unit.character.marsDowns; }
@@ -1436,7 +1439,8 @@ export class Combat {
     s.victory = null;
     delete s.sevenBall; delete s.flings; // the 7 and 9 Balls
     s.deathChoices = [];
-    for (const unit of s.units) { delete unit.deathSave; delete unit.firstAid; }
+    s.aidChoices = [];
+    for (const unit of s.units) { delete unit.deathSave; delete unit.firstAid; delete unit.aidTried; }
     // Jason (2026-12-21): a reset undoes deaths too ("oops, that wasn't supposed to happen"). A death only sticks
     // once the GM goes Back to Lobby. The death saves rolled in this fight don't count either.
     for (const unit of s.units) {
@@ -2118,11 +2122,11 @@ export class Combat {
     // Use Item (Jason, 2026-12-06): Medical items, the Back-Alley Stim and Stims.
     const usableNow = this.fightItems(unit);
     if (usableNow.length) list.push({ id: "use-item", label: "Use Item", enabled: usableNow.some((i) => i.enabled), note: usableNow.some((i) => i.enabled) ? undefined : usableNow.every((i) => i.blocked) ? "Lazarus still waiting" : "no one to use it on", items: usableNow });
-    // First Aid (engine/deathsave.js): an ally on your hex waiting for a death save.
+    // First Aid (engine/deathsave.js): anyone down on your hex. Always offered (Jason, 2026-12-28), grayed out with no one to help.
     const dying = this.firstAidTargets(unit);
     const asleep = this.wakeTargets(unit);
     if (asleep.length) list.push({ id: "wake", label: "Wake", enabled: true, targets: asleep.map((u) => u.id) });
-    if (dying.length) list.push({ id: "first-aid", label: "First Aid", enabled: true, targets: dying.map((u) => u.id) });
+    list.push({ id: "first-aid", label: "First Aid", enabled: dying.length > 0, note: dying.length ? undefined : "no one down here", targets: dying.map((u) => u.id) });
     // Tripod: while prone, set it up on a gun that has one.
     const tripods = unit.prone ? this.guns(unit).filter((g) => g.weapon.tripod && unit.tripodUid !== g.uid) : [];
     if (tripods.length) list.push({ id: "tripod", label: "Set Up Tripod", enabled: true, guns: tripods.map((g) => ({ uid: g.uid, name: g.weapon.name })) });

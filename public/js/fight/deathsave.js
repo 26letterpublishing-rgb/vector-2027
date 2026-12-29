@@ -29,6 +29,7 @@ const keepKey = (unit) => `fight:${roomCodeNow()}:death:${unit.id}:${unit.charac
 
 // The open cards: { id, layer }. A card closed without an answer (Escape) comes back next frame.
 let choiceOpen = null;
+let aidChoiceOpen = null; // the GM's card after First Aid on someone with no death save
 let rollOpen = null;
 let throwing = null; // the unit whose death save dice are rolling
 let aidOpen = null;
@@ -56,6 +57,18 @@ function openChoice(unit) {
     ],
   });
   choiceOpen = { id: unit.id, layer };
+}
+
+// First Aid on someone with no death save, an enemy NPC for example (Jason, 2026-12-28: "The GM will decide what happens after").
+function openAidChoice({ unitId, targetId, total }) {
+  const who = combat.unit(targetId).character.name, medic = combat.unit(unitId)?.character.name || "Someone";
+  const pick = (choice) => () => { aidChoiceOpen = null; combat.aidChoice(targetId, choice); };
+  const { layer } = card({
+    kicker: "FIRST AID", title: `${medic} helped ${who}`,
+    text: `INT + Medical: ${total}. What happens to ${who}? (The clock waits for you.)`,
+    buttons: [{ label: "Stays down", onClick: pick("stay") }, { label: "Back up, 1 Core", primary: true, onClick: pick("up") }],
+  });
+  aidChoiceOpen = { id: targetId, layer };
 }
 
 // "best two" only once a roll has 3 or more dice (DECISIONS.md).
@@ -191,7 +204,7 @@ function openAid(unit) {
   const throwDice = () => { aidThrowing = unit.id; roller.rollPool({
     sides: run.dice(), ...run.options(),
     title: "First Aid",
-    subtitle: run.note() || `INT ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Medical ${spec.medical}${extra} · need ${spec.difficulty}`,
+    subtitle: run.note() || `INT ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Medical ${spec.medical}${extra}${spec.difficulty == null ? "" : ` · need ${spec.difficulty}`}`,
     onSettled: (results) => {
       run.take(results);
       if (run.dice()) { throwDice(); return; } // Dice Explosions!
@@ -199,7 +212,7 @@ function openAid(unit) {
   }); };
   const { layer } = card({
     kicker: "FIRST AID", title: `${unit.character.name} helps ${who}`,
-    text: `Roll INT (${diceLabel(spec.sides)}${best(spec.sides)}) + Medical ${spec.medical}${extra}. ${spec.difficulty} or more makes ${who}'s death save 1 easier; ${spec.difficulty * 2} or more, 2 easier. ${Math.floor(spec.difficulty / 2)} or less makes it 1 harder.`,
+    text: `Roll INT (${diceLabel(spec.sides)}${best(spec.sides)}) + Medical ${spec.medical}${extra}. ${spec.difficulty == null ? "The GM decides what it does." : `${spec.difficulty} or more makes ${who}'s death save 1 easier; ${spec.difficulty * 2} or more, 2 easier. ${Math.floor(spec.difficulty / 2)} or less makes it 1 harder.`}`,
     buttons: [{ label: "Roll", primary: true, onClick: throwDice }],
   });
   aidOpen = { id: unit.id, layer };
@@ -225,6 +238,9 @@ export function syncDeathSaves() {
   const next = s.deathChoices?.[0];
   if (choiceOpen && (!choiceOpen.layer.isConnected || choiceOpen.id !== next)) { if (choiceOpen.layer.isConnected) choiceOpen.layer.remove(); choiceOpen = null; }
   if (!guest && next && !choiceOpen && !document.querySelector(".modal-layer")) openChoice(combat.unit(next));
+  const aided = s.aidChoices?.[0];
+  if (aidChoiceOpen && (!aidChoiceOpen.layer.isConnected || aidChoiceOpen.id !== aided?.targetId)) { if (aidChoiceOpen.layer.isConnected) aidChoiceOpen.layer.remove(); aidChoiceOpen = null; }
+  if (!guest && aided && !aidChoiceOpen && !document.querySelector(".modal-layer")) openAidChoice(aided);
   // First Aid: the medic rolls on their own screen.
   const medic = s.units.find((u) => u.firstAid && dyingHere(u.id) && combat.firstAidSpec(u.id));
   if (aidOpen && (!aidOpen.layer.isConnected || aidOpen.id !== medic?.id)) { if (aidOpen.layer.isConnected) aidOpen.layer.remove(); aidOpen = null; }
@@ -241,6 +257,7 @@ export function syncDeathSaves() {
   // The countdown, for everyone.
   const lines = [];
   for (const id of s.deathChoices || []) lines.push(`💀 ${combat.unit(id)?.character.name}: down, the GM is deciding`);
+  for (const x of s.aidChoices || []) lines.push(`🩹 ${combat.unit(x.targetId)?.character.name}: First Aid ${x.total}, the GM is deciding`);
   for (const u of s.units) {
     if (u.firstAid && combat.firstAidSpec(u.id)) lines.push(`🩹 ${u.character.name}: rolling First Aid on ${combat.unit(u.firstAid.targetId).character.name}`);
     if (combat.sleeping(u) && u.sleepUntil != null && s.status === "running") lines.push(`💤 ${u.character.name}: asleep, ${Math.ceil(Math.max(0, u.sleepUntil - s.time - 1e-6))} s`);
@@ -255,7 +272,7 @@ export function syncDeathSaves() {
 
 // The Game Over plays only on the dying player's own screen.
 export function deathEvent(event) {
-  if (event.type === "first-aid" && dyingHere(event.unitId)) showResultText(event.critical === "success" ? "crit-win" : event.critical === "fail" ? "crit-lose" : event.success ? "win" : "lose");
+  if (event.type === "first-aid" && !event.open && dyingHere(event.unitId)) showResultText(event.critical === "success" ? "crit-win" : event.critical === "fail" ? "crit-lose" : event.success ? "win" : "lose");
   if (event.type !== "death" || !dyingHere(event.unitId)) return;
   if (playing?.id === event.unitId && playing.sent) return; // the scene shows it
   gameOverSeen();

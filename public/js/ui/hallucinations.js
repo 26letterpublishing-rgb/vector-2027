@@ -40,6 +40,7 @@ import { jellyScreen, canJelly, jellyShowing } from "./jelly.js";
 import { questionMark, misfortune } from "./misfortune.js";
 import { applyWheelPrize } from "../engine/misfortune.js";
 import { clawMachine } from "./clawmachine.js";
+import { ballColor, ballSkin, bigSkin, kindOf as ballKind } from "./vending.js";
 import { cosmos, COSMOS_CARD } from "./cosmos.js";
 import { rollUp, findPieces } from "./rollup.js";
 import { blackCat, findThings } from "./blackcat.js";
@@ -400,7 +401,7 @@ async function offerClaw() {
     const pool = lottery(me()).map((e) => { const i = abilityInfo(e.id); return { ...e, name: i.name, tag: i.tag, text: i.text, color: abilityColor(i), icon: abilityIconURL(i.kind) || "assets/icons/_default.png" }; });
     if (!pool.length) break;
     const out = bus();
-    const got = await clawMachine({ pool, tint: tintPicture, audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: mustGo, onPrize: (id) => { if (ROOM) lobbyClient.clawPrize(id); else applyClawPrize(me(), id); app.sig = ""; } });
+    const got = await clawMachine({ pool, looks: { skin: ballSkin, big: bigSkin, kind: ballKind, color: ballColor }, tint: tintPicture, audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: mustGo, onPrize: (id) => { if (ROOM) lobbyClient.clawPrize(id); else applyClawPrize(me(), id); app.sig = ""; } });
     if (got) break; // dropped by a fight before a ball was won or the tries ran out: the question mark again after it
   }
   clawUp = false;

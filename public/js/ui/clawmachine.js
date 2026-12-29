@@ -3,6 +3,7 @@
 // machine (ui/vending.js). It opens from the wheel's question mark (questionMark in ui/misfortune.js).
 import * as THREE from "../vendor/three.module.min.js";
 import * as CANNON from "../vendor/cannon-es.js";
+import { ballAuras, ballMaterial, ballOrder, ballSize, paintedBall, RARE } from "./ballfx.js";
 import { CLAW, clawGrip, clawHolds, clawBalls } from "../engine/clawmachine.js";
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -162,7 +163,7 @@ const frontArt = () => painted(1024, 460, (g, w, h) => {
 });
 const glowArt = () => painted(128, 128, (g) => { const k = g.createRadialGradient(64, 64, 0, 64, 64, 64); k.addColorStop(0, "rgba(255,255,255,1)"); k.addColorStop(0.25, "rgba(255,255,255,.4)"); k.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = k; g.fillRect(0, 0, 128, 128); });
 
-// A ball's skin: the vending machine's, colour all round with the Ability's icon on two sides.
+// A plain ball, for a pool that comes without the vending machine's looks (`balls` below).
 function ballSkin(e, tint) {
   const t = painted(512, 256, (g, w, h) => { g.fillStyle = e.color; g.fillRect(0, 0, w, h); });
   Promise.resolve(tint ? tint(e.icon, e.color) : e.icon).catch(() => e.icon).then((url) => {
@@ -230,9 +231,10 @@ function titleScreen(layer, snd, colors, calm) {
 
 // ------------------------------------------------------------ the show ---
 // pool: [{ id, balls, name, tag, text, color, icon }]. tint(src, color): the icon in its colour. audio: { ctx, out }.
+// looks: { skin(id), big(id), kind(id), color(id) } from ui/vending.js: every ball as the Jidōhanbaiki shows it, the rare ones moving (Jason, 2026-12-28).
 // force(): "win" / "lose" (previews). onPrize(id) fires when a ball falls down the chute. drop(): leave at once (a fight).
 // Resolves once it's gone: the Ability's id, "none" after three misses, or null if it was dropped before the end.
-export function clawMachine({ pool, tint = null, audio = null, calm = false, force = () => null, rng = Math.random, onPrize = () => {}, drop = () => false } = {}) {
+export function clawMachine({ pool, looks = null, tint = null, audio = null, calm = false, force = () => null, rng = Math.random, onPrize = () => {}, drop = () => false } = {}) {
   const snd = sounds(audio?.ctx, audio?.out), byId = new Map(pool.map((e) => [e.id, { ...e }]));
   const layer = document.createElement("div"); layer.className = "claw-layer ds-own";
   layer.innerHTML = `<style>${CSS}</style><div class="claw-stage"></div><div class="claw-say" role="status"></div>
@@ -315,9 +317,11 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
   const plane = (x, y, z, rx, ry) => { const b = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() }); b.position.set(x, y, z); b.quaternion.setFromEuler(rx, ry, 0); world.addBody(b); };
   plane(0, 0, 0, -Math.PI / 2, 0); plane(0, 0, -Z, 0, 0); plane(0, 0, Z, 0, Math.PI); plane(-X, 0, 0, 0, Math.PI / 2); plane(X, 0, 0, 0, -Math.PI / 2);
   const ids = clawBalls(pool).sort(() => Math.random() - 0.5), r = clamp(Math.cbrt((2.5 * 0.36) / Math.max(1, ids.length) / 4.19), 0.12, 0.2);
-  const ballGeo = new THREE.SphereGeometry(r, 28, 18), skins = new Map([...byId.values()].map((e) => [e.id, std({ map: ballSkin(e, tint), roughness: 0.14, metalness: 0.05 })]));
+  const ballGeo = new THREE.SphereGeometry(r, 28, 18), skins = new Map([...byId.values()].map((e) => [e.id, looks ? ballMaterial(looks.kind(e.id), looks.color(e.id), looks.skin(e.id)) : std({ map: ballSkin(e, tint), roughness: 0.14, metalness: 0.05 })]));
+  const auras = looks ? ballAuras(cab, { calm, max: 1600 }) : null, rareOf = (id) => (looks && RARE[looks.kind(id)] ? looks.kind(id) : null);
+  if (looks && tint) for (const e of byId.values()) Promise.resolve(tint(e.icon, e.color)).then((url) => { e.art = url; }).catch(() => {}); // the icon on the prize card
   const balls = ids.map((id, i) => {
-    const mesh = new THREE.Mesh(ballGeo, skins.get(id)); mesh.castShadow = mesh.receiveShadow = true; cab.add(mesh);
+    const mesh = new THREE.Mesh(ballGeo, skins.get(id)); mesh.castShadow = mesh.receiveShadow = true; if (looks) mesh.renderOrder = ballOrder(looks.kind(id)); cab.add(mesh);
     const body = new CANNON.Body({ mass: 0.05, shape: new CANNON.Sphere(r), linearDamping: 0.08, angularDamping: 0.25, sleepSpeedLimit: 0.12, sleepTimeLimit: 0.4 });
     const left = i % 4 === 0; // a quarter of them behind the chute, the rest to its right
     body.position.set(left ? mix(-X + r, CHUTE.x, Math.random()) : mix(CHUTE.x + r, X - r, Math.random()), r + 0.1 + i * r * 0.55, mix(-Z + r, (left ? CHUTE.z : Z) - r, Math.random()));
@@ -403,7 +407,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
   }
   function finish(out) {
     if (done) return; done = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); clearTimeout(sayT); ro.disconnect(); removeEventListener("keydown", onKey, true); removeEventListener("keyup", onUp, true); snd.stop();
-    for (const s of [scene, room]) s.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } });
+    for (const s of [scene, room]) s.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { if (!looks || ![...skins.values()].includes(m)) m.map?.dispose(); m.dispose(); } });
     pmrem.dispose(); envMap.dispose(); renderer.dispose(); renderer.forceContextLoss(); layer.remove(); over(out);
   }
   function leave() { if (mode === "off") return; go("off"); snd.music(false); snd.die(); card?.remove(); layer.classList.add("off"); later(560, () => finish(result || "none")); }
@@ -468,12 +472,13 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
   }
   const spinQ = new THREE.Quaternion(), UP = V(0, 1, 0);
   function prizeShow(t) { // the won ball rolls out of the prize door, comes up close and bursts
-    if (t < 0.35 || card) return; const m = reveal.mesh, c = byId.get(result), y0 = -0.84 + r, zOut = FZ + r * 1.1; m.visible = true;
+    if (t < 0.35 || card) return; const m = reveal.mesh, c = byId.get(result), y0 = -0.84 + r, zOut = FZ + r * 1.1;
+    if (!m.visible) { m.visible = true; const kind = looks?.kind(result); if (looks?.big && paintedBall(kind)) m.material = ballMaterial(kind, looks.color(result), looks.big(result)); } // it fills the screen: a sharper picture
     if (t < 1.35) { const k = span(t, 0.35, 0.95); m.position.set(DX, y0 + Math.abs(Math.sin(k * 6.3)) * 0.09 * (1 - k), mix(FZ - 0.1, zOut, smooth(k))); m.rotation.set(k * 5, 0, 0); reveal.q.copy(m.quaternion); return; }
     const k = smooth(span(t, 1.35, 2.5)), to = camera.position.clone().lerp(look, 0.5), size = mix(1, 0.44 / r, k); m.position.set(mix(DX, to.x, k), mix(y0, to.y, k), mix(zOut, to.z, k));
     m.quaternion.copy(reveal.q).slerp(camera.quaternion, k).multiply(spinQ.setFromAxisAngle(UP, (1 - smooth(span(t, 1.35, 2.8))) * 12.566));
-    if (t > 3.1 && !reveal.shine) { reveal.shine = true; m.material = m.material.clone(); m.material.emissive = new THREE.Color(c.color); }
-    const p = span(t, 3.1, 3.5); if (reveal.shine) m.material.emissiveIntensity = p * 1.5; m.scale.setScalar(size * (1 + p * 0.25));
+    if (t > 3.1 && !reveal.shine) { reveal.shine = new THREE.Mesh(ballGeo, new THREE.MeshBasicMaterial({ color: c.color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); reveal.shine.scale.setScalar(1.02); reveal.shine.renderOrder = 6; m.add(reveal.shine); }
+    const p = span(t, 3.1, 3.5); if (reveal.shine) reveal.shine.material.opacity = p; m.scale.setScalar(size * (1 + p * 0.25));
     if (p >= 1) { m.visible = false; snd.pop(); confetti(c.color); showCard(); }
   }
 
@@ -485,6 +490,15 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     beam.position.x = cx; car.position.set(cx, RAIL, cz); swing.position.set(cx, RAIL, cz); swing.rotation.set(-ax, 0, az); cable.scale.y = Math.max(0.01, L - hy - r * 0.6); cable.position.y = -cable.scale.y / 2; head.position.y = -L;
     const jit = sag > 0.4 ? Math.sin(now * 60) * 0.02 * sag : 0; for (const p of prongs) p.rotation.z = open + jit + sag * 0.08;
     if (held) { cab.updateWorldMatrix(true, true); const o = held.off.clone().lerp(held.keep, held.pull); o.y -= Math.sin(Math.min(1, sag) * Math.PI) * r * 0.22; held.mesh.position.copy(cab.worldToLocal(head.localToWorld(o))); }
+    if (auras) { // what flies off the rare ones, and their size
+      const near = [];
+      for (const b of [...balls, ...(held ? [held] : []), ...(reveal && !reveal.mesh.parent ? [] : reveal ? [{ id: result, mesh: reveal.mesh, big: true }] : [])]) {
+        const kind = rareOf(b.id); if (!kind || !b.mesh.visible) continue;
+        if (!b.big) b.mesh.scale.setScalar(ballSize(kind, calm));
+        near.push({ kind, own: looks.color(b.id), at: b.mesh.position, r: b.big ? r * b.mesh.scale.x : r });
+      }
+      auras.update(near, camera, renderer, now * 1000);
+    }
     const h = headAt(); aim.visible = dot.visible = mode === "aim";
     if (aim.visible) { const y = under(h.x, h.z), y1 = h.y - r; aim.position.set(h.x, (y + y1) / 2, h.z); aim.scale.y = Math.max(0.01, y1 - y); dot.position.set(h.x, y + 0.01, h.z); }
     const beat = calm ? 0 : Math.floor(now * (mode === "prize" ? 14 : 6)); bulbs.forEach((b, i) => { b.material.emissiveIntensity = power * (calm ? 1.4 : (i + beat) % 3 ? 0.35 : 2.6); });
