@@ -342,3 +342,32 @@ test("character files keep guns, magazines, holsters and ammo", async () => {
   assert.equal(back.worn["hip-left"], gun.uid);
   assert.equal(back.items.find((i) => i.ammo === "PST").amount, 20);
 });
+
+test("Put Away (Jason, 2026-12-28): an empty two-handed gun goes back in the time it takes to draw, and Melee works again", () => {
+  const { combat, john, guns } = fight({ opHex: { col: 1, row: 2 } });
+  untilPending(combat);
+  john.items.push({ uid: "long", weapon: "combat-rifle", name: "Long gun", mag: 0 });
+  john.worn.back = "long";
+  const unit = combat.unit("john"), option = (id) => combat.availableActions("john").find((a) => a.id === id);
+  assert.ok(!option("put-away"), "nothing in hand");
+  unit.hands = ["long"];
+  assert.equal(option("punch").note, "hands full");
+  assert.equal(option("put-away").guns[0].uid, "long");
+  assert.equal(combat.previewTiming("john", "put-away").total, 1, "a standard draw");
+  const events = [];
+  combat.on((e) => events.push(e.type));
+  assert.equal(combat.choose("john", { id: "put-away" }).ok, true);
+  assert.equal(unit.phase, "recovery");
+  assert.deepEqual(unit.hands, ["long"], "not until it's done");
+  untilPending(combat);
+  assert.deepEqual(unit.hands, []);
+  assert.ok(events.includes("put-away"));
+  assert.equal(option("punch").enabled, true);
+  assert.ok(john.items.some((i) => i.uid === "long") && john.worn.back === "long", "still carried");
+  // With a pistol and a long gun it could free, the one that fills more hands goes first; a gun that's set up is left alone.
+  unit.hands = [guns[0].uid, "long"];
+  assert.deepEqual(option("put-away").guns.map((g) => g.uid), ["long", guns[0].uid]);
+  unit.deployedUid = "long";
+  assert.deepEqual(option("put-away").guns.map((g) => g.uid), [guns[0].uid]);
+  assert.equal(combat.choose("john", { id: "put-away", gunUid: "nope" }).ok, false);
+});

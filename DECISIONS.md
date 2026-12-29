@@ -8567,3 +8567,10 @@ Jason: "I think that button should be renamed to "test all hallucinations" and i
 - On a computer, holding the right mouse button is the two-finger lens, for this character only.* Unlock cards don't show for them, except Milestones.*
 - The hint also shows while one is on screen for 2 seconds and needs a tap to go on.*
 - Also fixed for real games: #64 (the broken jingle) was forgotten when a fight ended before it played.
+
+## Why a button is gray, and Put Away (2026-12-28)
+Jason: "In a test game, I couldn't figure out why this gun was grayed out, or why I couldn't melee attack. If you click the grayed out button, have the text that explains why you can't press it (in the box) glow rainbow or flash white (randomly) for 3 seconds." Then: "There was no option to holster a gun to get my hands free, or change if I wanted it in one hand or two, so I couldn't Melee attack at all and was defenseless."
+- The reason under a grayed-out action glows or flashes for 3 seconds (`ui/whynot.js`). No Flashing Effects always gets the rainbow; reduced effects lights it without moving.* Long reasons wrap instead of being cut off.*
+- **Put Away** is an action. Asked how long it takes, Jason picked "Same as Draw": 1 s for most weapons, counted as Recovery, with the same fast-draw and slow-draw changes.
+- Two-handed guns always need both hands. Jason picked "Put Away only" over a one-hand switch.
+- With more than one weapon in hand, the one that fills the most hands goes first, then an empty one.* A gun that's set up needs Pack Up first.*

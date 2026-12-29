@@ -332,6 +332,21 @@ export class Combat {
     this.emit({ type: "draw", unitId: unit.id, uid });
   }
 
+  // Put Away (Jason, 2026-12-28: "There was no option to holster a gun to get my hands free"): back where it is carried, in the
+  // time it takes to draw. Which one goes first: whatever fills the most hands, then an empty one.
+  inHand(unit) {
+    return this.guns(unit).filter((g) => g.drawn && !g.launcher && g.uid !== unit.deployedUid)
+      .sort((a, b) => this.handsFor(b) - this.handsFor(a) || (a.weapon.kind === "gun" ? Math.min(a.mag, 1) : 1) - (b.weapon.kind === "gun" ? Math.min(b.mag, 1) : 1));
+  }
+  putAwayGun(unit, uid) {
+    if (!unit.hands?.includes(uid)) return; // disarmed meanwhile
+    const g = this.gun(unit, uid);
+    unit.hands = unit.hands.filter((x) => x !== uid);
+    if (unit.heldAim?.uid === uid) unit.heldAim = null;
+    this.log(`${unit.character.name} puts the ${g?.weapon.name || "weapon"} away.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "put-away", unitId: unit.id, uid });
+  }
+
   // Putting armor on / taking it off mid-fight: done when its 10 s end.
   finishArmor(unit, a) {
     const c = unit.character;
@@ -1852,10 +1867,11 @@ export class Combat {
           this.state.resolutions.push({ attackerId: unit.id, targetId: unit.action.targetId, batchId });
         }
       } else if (unit.phase === "recovery") {
-        // Draw and Reload finish at the end of Recovery (Recovery can't be
+        // Draw, Put Away, and Reload finish at the end of Recovery (Recovery can't be
         // interrupted, so they always complete).
         const a = unit.action;
         if (a?.id === "draw") this.drawGun(unit, a.gunUid);
+        if (a?.id === "put-away") this.putAwayGun(unit, a.gunUid);
         // Deploy: set up (and in hand); Pack Up: free to move again.
         if (a?.id === "deploy" && !this.gun(unit, a.gunUid)) this.log(`${unit.character.name} no longer has the gun to set up.`, { kind: "warn", unitId: unit.id }); // disarmed meanwhile
         else if (a?.id === "deploy") { unit.deployedUid = a.gunUid; this.drawGun(unit, a.gunUid); this.log(`${unit.character.name}'s ${this.gun(unit, a.gunUid)?.weapon.name} is set up.`, { kind: "action", unitId: unit.id }); }
@@ -2075,6 +2091,8 @@ export class Combat {
       const all = weapons.map(info);
       if (all.some((g) => g.reloadable)) list.push({ id: "reload", label: "Reload", enabled: true, guns: all.filter((g) => g.reloadable) });
       if (all.some((g) => g.drawable)) list.push({ id: "draw", label: "Draw", enabled: true, guns: all.filter((g) => g.drawable) });
+      const out = this.inHand(unit);
+      if (out.length) list.push({ id: "put-away", label: "Put Away", enabled: true, guns: out.map(info) });
     }
     // Grenades (Jason, 2026-11-29): throw any you carry, at a hex; a live
     // one on or next to your hex can be thrown back.
@@ -2243,7 +2261,7 @@ export class Combat {
     if (actionId === "detain" || actionId === "disarm") return actionTiming(unit.character, "tackle");
     if (actionId === "break-free") return recoveryOnlyTiming(DETAIN_RULES.breakFreeSeconds, "Break Free");
     if (actionId === "keep-hold" || actionId === "release") return recoveryOnlyTiming(0, actionId === "release" ? "Release" : "Keep Holding");
-    if (actionId === "reload" || actionId === "draw") {
+    if (actionId === "reload" || actionId === "draw" || actionId === "put-away") {
       const option = this.availableActions(unitId).find((a) => a.id === actionId);
       const g = option && (opts.gunUid ? option.guns.find((x) => x.uid === opts.gunUid) : option.guns[0]);
       const real = g && this.gun(unit, g.uid);
@@ -3003,16 +3021,16 @@ export class Combat {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
-    } else if (choice.id === "reload" || choice.id === "draw") {
+    } else if (choice.id === "reload" || choice.id === "draw" || choice.id === "put-away") {
       const option = this.availableActions(unitId).find((a) => a.id === choice.id);
       const g = option && (choice.gunUid ? option.guns.find((x) => x.uid === choice.gunUid) : option.guns[0]);
-      if (!g) return { ok: false, error: choice.id === "reload" ? "Nothing to reload (or no ammo)." : "No gun to draw (or your hands are full)." };
+      if (!g) return { ok: false, error: choice.id === "reload" ? "Nothing to reload (or no ammo)." : choice.id === "put-away" ? "Nothing in your hands to put away." : "No gun to draw (or your hands are full)." };
       const timing = soloGunTiming(choice.id, this.gun(unit, g.uid).weapon, this.reloadRounds(unit, this.gun(unit, g.uid)), unit.character);
       unit.action = { id: choice.id, gunUid: g.uid, weapon: this.gun(unit, g.uid).weapon.id, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
       // All Recovery: a hit meanwhile counts ×2, and it can't be interrupted.
       startPhase = "recovery";
-      this.log(`${unit.character.name} → ${choice.id === "reload" ? "Reload" : "Draw"} ${g.name}`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
+      this.log(`${unit.character.name} → ${{ reload: "Reload", draw: "Draw", "put-away": "Put Away" }[choice.id]} ${g.name}`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
     } else if (choice.id === "armor") {
       // Put on (uid) or take off (no uid) one piece of armor: 10 s, all Recovery.
       const c = unit.character;

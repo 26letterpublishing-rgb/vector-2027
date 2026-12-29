@@ -94,6 +94,7 @@ import { renderSheet, sheetUnit } from "./fight/sheet.js";
 import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment, itemUsed, killAgentAlarm } from "./fight/equipment.js";
 import { syncAnimTab } from "./fight/animtab.js";
 import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useitem.js";
+import { glowWhy, whyLook } from "./ui/whynot.js"; // tapping a grayed-out action (2026-12-28)
 import { copyVitals, fightHp, partyEvent, rosterFor, sameCharacter, syncRecord, syncVitals } from "./fight/partysync.js"; // the party roster during a fight
 import { packFight, readFight, restoreFight } from "./engine/fightsave.js"; // a refresh of the GM's page keeps the fight
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
@@ -653,7 +654,7 @@ function handleIntent(seat, { action, args = {} }) {
     const choice = args.choice || {};
     if (args.unitId !== me) error = "That is not your fighter.";
     else if (isDroneAction(choice.id)) error = answer(combat.choose(me, cleanDroneChoice(choice))); // Drone Shepherd (fight/drones.js)
-    else if (!["hit-object", "throw-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "first-aid", "wake", "purge-nanites", "double-or-nothing", "critical-mass"].includes(choice.id)) error = "Unknown action.";
+    else if (!["hit-object", "throw-object", "punch", "move", "sprint", "fire", "draw", "put-away", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "first-aid", "wake", "purge-nanites", "double-or-nothing", "critical-mass"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -1611,7 +1612,7 @@ document.addEventListener("toggle", (e) => {
   if (key) (app.abOpen ||= {})[key] = e.target.open;
 }, true);
 
-const ACTION_NAMES = { "hit-object": "Hit Object", "throw-object": "Throw", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "first-aid": "First Aid", wake: "Wake", "purge-nanites": "Purge Nanites", "double-or-nothing": "Double or Nothing", "critical-mass": "Critical Mass" };
+const ACTION_NAMES = { "put-away": "Put Away", "hit-object": "Hit Object", "throw-object": "Throw", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "first-aid": "First Aid", wake: "Wake", "purge-nanites": "Purge Nanites", "double-or-nothing": "Double or Nothing", "critical-mass": "Critical Mass" };
 const actionName = (id) => ACTION_NAMES[id] || DRONE_ACTION_NAMES[id] /* Drone Shepherd */ || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1675,7 +1676,8 @@ function decisionHTML(unit) {
     : "";
   const backButton = wrestleOpen ? actButton({ attrs: `data-act="wrestle-back"`, name: "Back", time: "all actions", dial: "background:#2a3a30" }) : "";
   const buttons = shown.map((a) => {
-    if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled", art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "" });
+    const why = a.enabled ? null : whyLook(a.id); // tapped: its reason glows (ui/whynot.js)
+    if (!a.enabled) return actButton({ cls: `off ${why.cls}`, name: a.label, time: a.note, dial: "background:#2a3a30", attrs: `data-why="${escapeHtml(a.id)}" style="${why.style}" aria-disabled="true"`, art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "" });
     const t = combat.previewTiming(unit.id, a.id, isMoveId(a.id) ? app.sel.dest : null);
     const total = isMoveId(a.id) && (!app.sel.dest || app.sel.actionId !== a.id) ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s${a.id === "draw" ? " · early" : ""}`;
     return actButton({
@@ -1730,6 +1732,7 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "mech-enter") hint = `<b>Tap Confirm</b> to climb in (${fmt(combat.previewTiming(unit.id, "mech-enter").total, 1)}s).`;
   if (app.sel.actionId === "mech-exit") hint = `<b>Tap Confirm</b> to climb out onto a free hex next to it (${fmt(combat.previewTiming(unit.id, "mech-exit").total, 1)}s).`;
   if (app.sel.actionId === "reload") hint = `<b>Tap Confirm</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
+  if (app.sel.actionId === "put-away") hint = `<b>Tap Confirm</b> to put the <b>${escapeHtml(actions.find((a) => a.id === "put-away")?.guns[0]?.name || "weapon")}</b> away and free your hands (${fmt(combat.previewTiming(unit.id, "put-away").total, 2)}s, counts as Recovery).`;
   if (app.sel.actionId === "draw") hint = `<b>Tap Confirm</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
   if (isMoveId(app.sel.actionId)) {
     const plan = app.sel.plan;
@@ -1888,6 +1891,7 @@ function bindActionBox(box) {
     setArena({ cols: box.querySelector("[data-arena-cols]").value, rows: box.querySelector("[data-arena-rows]").value });
   }));
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => onActionTap(n.dataset.act)));
+  box.querySelectorAll("[data-why]").forEach((n) => n.addEventListener("click", () => glowWhy(n, { noFlash: document.body.classList.contains("reduced") || localStorage.getItem("vector.noFlash") === "1" })));
   // Hovering an option shows its timing at the top; leaving puts it back.
   const row = box.querySelector("[data-preview-row]");
   const showPreview = () => {
@@ -2750,7 +2754,7 @@ export function playAttackFx(event) {
   // On Fire: a callout when it catches or grows, and when it goes out.
   if (event.type === "fire" && pos(event.unitId)) map.callout(pos(event.unitId), event.intensity ? `🔥 ON FIRE ${event.intensity}` : "FIRE OUT", 1000);
   if (event.type === "jam") { if (pos(event.unitId)) map.callout(pos(event.unitId), "JAMMED!", 1100); sound.jamClick(); }
-  if (event.type === "draw") sound.drawGun();
+  if (event.type === "draw" || event.type === "put-away") sound.drawGun();
   // Disarm and Detain (Jason, 2026-11-29).
   if (event.type === "carry" && pos(event.unitId)) map.callout(pos(event.unitId), event.carrying ? "PICKED UP!" : "PUT DOWN", 900);
   if (event.type === "loot" && pos(event.unitId) && event.items?.length) map.callout(pos(event.unitId), "LOOTED!", 1000);

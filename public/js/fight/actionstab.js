@@ -227,6 +227,7 @@ export function otherActionsHTML(c) {
   const hasArmor = (c.items || []).some((i) => i.uid && Array.isArray(i.points) && i.points.length && !i.weapon && !i.mech);
   const rows = [
     hasGun ? `<div>Draw <b>${GUN_RULES.drawSeconds}s (UltraLight 0.25s) · counts as Recovery</b><small class="calc">Get a holstered gun into your hand early, so Fire Gun skips the draw time.</small></div>` : "",
+    hasGun ? `<div>Put Away <b>same time as Draw · counts as Recovery</b><small class="calc">Puts what you're holding back where it's carried, so your hands are free.</small></div>` : "",
     hasGun ? `<div>Reload <b>${GUN_RULES.reloadSeconds}s · counts as Recovery</b><small class="calc">Or tick "Reload after" when you fire to add it to that shot's Recovery.</small></div>` : "",
     c.holdLocked ? "" : `<div>Hold <b>wait at ${CONFIG.holdDecisionPercent}%</b><small class="calc">Let others act first; End Hold to choose.</small></div>`,
     hasArmor ? `<div>Armor <b>${armorSeconds(c)}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>` : "",
