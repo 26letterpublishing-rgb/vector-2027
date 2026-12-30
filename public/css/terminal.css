@@ -41,7 +41,7 @@ body.term .menu { padding: 12svh max(16px, env(safe-area-inset-left, 0px)) 40px;
 body.term .term-screen { display: grid; justify-items: center; gap: 14px; width: min(100%, 560px); margin: 0 auto; text-align: center; }
 .term-logo { width: min(84vw, 500px); height: auto; display: block; margin-bottom: 18px; }
 .term-statuses { display: grid; justify-items: start; gap: 2px; max-width: 100%; text-align: left; }
-.term-status { font-size: .6rem; letter-spacing: .02em; color: var(--t-muted); line-height: 1.35em; white-space: pre-wrap; word-break: break-all; }
+.term-status { font-size: .6rem; letter-spacing: .02em; color: var(--t-muted); line-height: 1.35em; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: balance; }
 .term-head { font-size: 1.1rem; letter-spacing: .06em; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .5); margin: 0; line-height: 1.5; }
 .term-line { font-size: .72rem; line-height: 1.6; margin: 0; text-align: left; max-width: 40ch; } /* a short line still sits centered (its box shrinks to it); a long one wraps left-aligned, so its hidden, not-yet-typed words don't push the typed ones sideways */
 .term-opts { display: grid; justify-items: start; gap: 6px; margin-top: 10px; text-align: left; }
@@ -107,6 +107,7 @@ body.term .bs-note { display: block; font-size: .5rem; line-height: 1.8; color: 
    dimmer than everything else; under the menu (z-index 0) and never in the way of a tap. */
 .term-sig { --sig-w: 170px; position: fixed; z-index: 0; pointer-events: none; display: grid; justify-items: center; gap: 6px; width: var(--sig-w);
   left: 50%; translate: -50% 0; bottom: max(9vh, env(safe-area-inset-bottom, 0px)); opacity: .85; } /* bigger, centred and raised (Jason, 2026-12-02) */
+@media (orientation: landscape) and (max-height: 520px) { .term-sig { display: none; } } /* a phone on its side: no room for it under the menu */
 .term-sig[hidden], body:not(.term) .term-sig { display: none; }
 .term-sig-mark { width: 100%; height: auto; aspect-ratio: 1; display: block; }
 .term-sig-name { font-family: "Press Start 2P", monospace; font-size: calc(var(--sig-w) / 17.5); line-height: 1; letter-spacing: 0; white-space: pre; color: #2a9152; }

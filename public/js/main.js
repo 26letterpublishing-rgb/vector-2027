@@ -1,6 +1,7 @@
 // Vector - naked combat playtest. Wires the engine to the screen.
 // One tester runs both sides: GM view controls Jimmy Doe (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
+import { fitName } from "./ui/fitname.js";
 import { firstArrival, cleanHeldId } from "./net/held.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import "./ui/magnifier.js";
@@ -1765,7 +1766,7 @@ function decisionHTML(unit) {
 // glowing green outline. The options wrap onto new rows as more are added.
 // art: a tiny picture inside the ring (Fire Gun shows its gun, in its colour).
 function actButton({ cls = "", attrs = "", name, time, dial, art = "" }) {
-  return `<button class="act-btn ${cls} ${art ? "has-art" : ""}" type="button" ${attrs}><span class="mini" style="${dial}">${art ? `<span class="act-art">${art}</span>` : ""}<span class="name">${escapeHtml(name)}</span></span><span class="time">${escapeHtml(String(time ?? ""))}</span></button>`;
+  return `<button class="act-btn ${cls} ${art ? "has-art" : ""}" type="button" ${attrs}><span class="mini" style="${dial}">${art ? `<span class="act-art">${art}</span>` : ""}<span class="name" style="${fitName(name)}">${escapeHtml(name)}</span></span><span class="time">${escapeHtml(String(time ?? ""))}</span></button>`;
 }
 // The gun Fire Gun will use: the one in hand, else the first that can fire.
 function fireGunArt(action) {

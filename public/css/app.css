@@ -25,7 +25,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* turning an iPhone sideways must not enlarge some of the text */
 html { overflow-x: hidden; }
 body {
   background: var(--bg);

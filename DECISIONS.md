@@ -8596,3 +8596,9 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - The Escape the Network mini-game (#87) keeps its name.*
 - The printed character sheet uses the real Vector logo in white (Jason), on both sides; the tagline under it is white, with DYS in the bright pink the old C had (Jason; the printed sheet only).
 - The title screen says only "Vector", with no tagline (Jason, 2026-12-29).
+
+## No split words; phones turned sideways (2026-12-30)
+- The Network's status lines never break in the middle of a word, and a line that needs two rows splits evenly (Jason).
+- Long names on the round fight buttons (Nullification, Overwrite) shrink a little instead of splitting.*
+- Phone on its side: text keeps its normal size, and the 26 Letter Publishing mark is hidden so it isn't behind the menu.*
+- Jason asked to stop the app from turning with the phone. A website can't lock that on an iPhone; a "turn your phone upright" screen was offered.
