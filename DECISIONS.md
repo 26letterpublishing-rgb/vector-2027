@@ -8601,4 +8601,4 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - The Network's status lines never break in the middle of a word, and a line that needs two rows splits evenly (Jason).
 - Long names on the round fight buttons (Nullification, Overwrite) shrink a little instead of splitting.*
 - Phone on its side: text keeps its normal size, and the 26 Letter Publishing mark is hidden so it isn't behind the menu.*
-- Jason asked to stop the app from turning with the phone. A website can't lock that on an iPhone; a "turn your phone upright" screen was offered.
+- A website cannot stop an iPhone from turning the screen. Phones held sideways show a small phone turning upright in the bottom left corner, with red arrows during the turn and "TURN YOUR PHONE UPRIGHT" (Jason; approved on preview 4). The app still works behind it.

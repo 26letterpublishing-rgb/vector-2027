@@ -1,5 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
+import { mountTurnPhone } from "./ui/turnphone.js";
 import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner, spriteOwner } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups, holdMessage, confirmBox } from "./ui/playerui.js";
 import { showEndCredits } from "./ui/endcredits.js";
@@ -1364,3 +1365,5 @@ function newbieClass() {
   const className = "Ghostwalker";
   return className === NINJA_CLASS ? { className, cybernetics: randomNinjaPicks() } : { className };
 }
+
+mountTurnPhone();

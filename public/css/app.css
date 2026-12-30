@@ -1578,3 +1578,18 @@ html, body { overscroll-behavior: none; }
 body.reduced .signal-wave { animation: none; opacity: .5; }
 body.reduced .signal-wave.late { display: none; }
 body.reduced .signal.ending { animation: none; opacity: .6; }
+
+/* A phone held sideways: the little "turn your phone upright" graphic (ui/turnphone.js). Phones only: a short, wide touch
+   screen (min-width keeps it away when an upright phone's keyboard is open). */
+.turn-phone { display: none; }
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) and (pointer: coarse) {
+  .turn-phone { position: fixed; z-index: 30; left: max(6px, env(safe-area-inset-left, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 5px; pointer-events: none; opacity: .9;
+    color: #4ade80; font: 6px/1.8 "Press Start 2P", ui-monospace, monospace; }
+}
+.turn-phone svg { flex: none; display: block; width: 50px; height: auto; overflow: visible; filter: drop-shadow(0 0 3px rgba(74, 222, 128, .5)); }
+.tp-ph { transform-box: fill-box; transform-origin: center; animation: tpTurn 3.2s steps(9) infinite; }
+.tp-ar { opacity: 0; animation: tpArrows 3.2s linear infinite; }
+@keyframes tpTurn { 0%, 22% { transform: rotate(90deg); opacity: 1; } 52%, 90% { transform: rotate(0); opacity: 1; } 95% { transform: rotate(0); opacity: 0; } 95.1% { transform: rotate(90deg); opacity: 0; } 100% { transform: rotate(90deg); opacity: 1; } }
+@keyframes tpArrows { 0%, 20% { opacity: 0; } 25%, 46% { opacity: 1; } 66%, 100% { opacity: 0; } }
+body.reduced .tp-ph, body.reduced .tp-ar { animation: none !important; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tp-ph, .tp-ar { animation: none; opacity: 1; } }

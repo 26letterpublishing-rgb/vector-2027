@@ -1,6 +1,7 @@
 // Vector - naked combat playtest. Wires the engine to the screen.
 // One tester runs both sides: GM view controls Jimmy Doe (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
+import { mountTurnPhone } from "./ui/turnphone.js";
 import { fitName } from "./ui/fitname.js";
 import { firstArrival, cleanHeldId } from "./net/held.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
@@ -3635,3 +3636,5 @@ requestAnimationFrame(frame);
 
 // Exposed for debugging in the browser console.
 window.vector = { combat, app, map, roller, CONFIG, ATTRIBUTES, host, get guest() { return guest; } };
+
+mountTurnPhone();
