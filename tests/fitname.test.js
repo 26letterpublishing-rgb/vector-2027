@@ -11,5 +11,5 @@ test("a word that fits keeps the usual size; a long one shrinks until it fits on
 });
 test("the Network's status lines never split a word that would fit on a line", () => {
   const rule = /^\.term-status \{.*$/m.exec(readFileSync(new URL("../public/css/terminal.css", import.meta.url), "utf8"))[0];
-  assert.doesNotMatch(rule, /break-all/);
+  assert.doesNotMatch(rule, /break-all|anywhere/);
 });

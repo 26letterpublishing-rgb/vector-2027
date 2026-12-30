@@ -8602,3 +8602,4 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - Long names on the round fight buttons (Nullification, Overwrite) shrink a little instead of splitting.*
 - Phone on its side: text keeps its normal size, and the 26 Letter Publishing mark is hidden so it isn't behind the menu.*
 - A website cannot stop an iPhone from turning the screen. Phones held sideways show a small phone turning upright in the bottom left corner, with red arrows during the turn and "TURN YOUR PHONE UPRIGHT" (Jason; approved on preview 4). The app still works behind it. If it is on screen for over 30 seconds in one go, it goes away for good on that device, in case an odd tablet sets it off (Jason).
+- The title logo keeps its shape when a phone is turned sideways and back (its height follows its width). Fixed 2026-12-30.

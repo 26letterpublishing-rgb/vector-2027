@@ -328,7 +328,7 @@ export function logoCanvas(onDone = null, { late, pixel = false } = {}) {
   const cv = document.createElement("canvas"); cv.className = "term-logo"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Vector");
   const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.min(window.innerWidth * 0.84, 500);
   cv.width = Math.round(px * dpr); cv.height = Math.round((px * H) / W * dpr);
-  cv.style.height = `${(px * H) / W}px`;
+  cv.style.aspectRatio = `${W} / ${H}`; // a shape, not a fixed height: turning the phone and back must not stretch it (Jason, 2026-12-30)
   buildLogo(cv, onDone, late);
   return cv;
 }
@@ -375,11 +375,11 @@ export function vectorLogo() {
   const p = (d, extra = "") => `<path fill="${fill}" fill-rule="evenodd" d="${d}"${extra}/>`;
   const at = (i, inner) => `<g data-l transform="translate(${i * 92} 0)">${inner}</g>`;
   // Same width and height as the pixel logo, so nothing below it moves; the V, T and R reach past the box.
-  const px = Math.min(window.innerWidth * 0.84, 500), h = 112, w = (h * W) / H;
+  const h = 112, w = (h * W) / H;
   const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
   svg.setAttribute("class", "term-logo term-logo-vec"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Vector");
   svg.setAttribute("viewBox", `${272 - w / 2} -4 ${w} ${h}`);
-  svg.style.height = `${(px * H) / W}px`; svg.style.overflow = "visible";
+  svg.style.aspectRatio = `${W} / ${H}`; svg.style.overflow = "visible";
   svg.innerHTML = `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-40" y="-40" width="200" height="200">
     <rect x="-40" y="-40" width="200" height="200" fill="#fff"/><path d="${VEC.VCUT}" fill="#000"/></mask></defs>
     <g transform="skewX(-10)">
