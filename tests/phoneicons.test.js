@@ -31,6 +31,8 @@ test("anything not known, and every private roll, is a plain phone", () => {
   assert.equal(roll(null), "phone", "dice outside a fight that no check asked for");
   assert.equal(cleanScreen("black market"), "phone");
   for (const s of PHONE_SCREENS) assert.match(phoneIcon(s), /^<svg/);
+  assert.notEqual(phoneIcon("skull"), phoneIcon("phone"));
+  assert.equal(cleanScreen("skull"), "phone", "a phone can't say its player is dead");
 });
 
 test("the server tells stream overlays, and never the GM or another player", async () => {

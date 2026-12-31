@@ -9,6 +9,7 @@ const ART = {
   net: [NONE, NONE, "...ggg...", ".gg...gg.", "g..ggg..g", "g..gkg..g", "g..ggg..g", ".gg...gg.", "...ggg...", NONE, NONE],
   dice: ["....w....", "...www...", "..wwwww..", ".wwwkwww.", "wwwwwwwww", "wwwwwwwww", "wwkwwwkww", ".wwwwwww.", "..wwwww..", "...www...", "....w...."],
   phone: [NONE, NONE, NONE, NONE, "ww..ww..ww", "ww..ww..ww", NONE, NONE, NONE, NONE, NONE],
+  skull: [NONE, "..wwwww..", ".wwwwwww.", "wwwwwwwww", "wkkwwwkkw", "wkkwwwkkw", "wwwwkwwww", ".wwwwwww.", "..wkwkw..", "..wkwkw..", NONE], // a dead character: the overlay decides, not the phone
   off: [NONE, NONE, "..ddddd..", ".....d...", "....d....", "...d.....", "..ddddd..", NONE, NONE, NONE, NONE],
 };
 export function phoneIcon(screen) {

@@ -8624,4 +8624,4 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - GM Settings › Stream overlay › Phone icons. A small phone in the bottom left corner of each player's camera, in their color.
 - Seven icons*: map (a fight), character sheet (Stats, Vitals, Abilities), equipment (and Cart Mart), the Network, dice, a plain phone, and asleep (the phone is off, or Vector isn't open).
 - Everything else is the plain phone*: the Black Market, messages, hallucinations that cover the screen, cards, settings, the home page between fights, and private rolls (self-checks, Insight, Null). The player's own phone decides this before it sends anything.
-- Phones send one word, only when the screen changes. Only stream overlays get it, never the GM or other players*. Dead characters have no phone icon*.
+- Phones send one word, only when the screen changes. Only stream overlays get it, never the GM or other players*. A dead character's phone shows a skull (Jason), from when their window says DECEASED; with the Death saves switch off, neither shows*.

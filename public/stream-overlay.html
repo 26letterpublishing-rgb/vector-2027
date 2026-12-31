@@ -505,12 +505,13 @@ function setPeople(people) {
     const p = people[i], c = p?.c, s = seats[i];
     setPlate(i, p ? { name: c.name, player: p.player, cls: c.className || "", sprite: c.sprite, color: c.color, picture: p.picture || null } : null);
     setSheet(i, c || null);
-    setPhone(i, c && !c.deceased ? p.screen || "phone" : "");
     // a newly revealed Attribute gets its card
     const now = c ? revealed(c) : [];
     if (c && s.seen?.id === p.id && show.cards) for (const a of now) if (!s.seen.list.includes(a)) onSeat(i, (seat) => showCard(seat, ...cardFor({ what: "attribute", attr: a, rating: attributeRating(c, a) })));
     s.seen = c ? { id: p.id, list: now } : null;
     if (!s.scene && !s.waiting) setDead(s, Boolean(show.deaths && c?.deceased));
+    // A dead character's phone has a skull (Jason, 2026-12-30), once their window says DECEASED: never before the death save has played.
+    setPhone(i, !c ? "" : s.cam.querySelector(".doom").classList.contains("dead") ? "skull" : p.screen || "phone");
   }
 }
 // The countdown to a death save, and the glow.
@@ -643,7 +644,7 @@ if (ROOM) {
     milestone: () => everyone((i) => card(i, { what: "milestone", n: 11 })()), award: card(1, { what: "gift", kind: "Award", text: "Hero of Pier 9" }), attribute: card(1, { what: "attribute", attr: "WIL", rating: 6 }), personal: card(1, { what: "gift", kind: "Milestone" }),
     hit: () => onSeat(1, (s) => showHit(s, { critical: true, record: true, amount: 1280 })),
     dying: async () => { const u = people[1].unit; u.deathSave = { at: performance.now() / 1000 + 6 }; await wait(6000); u.deathSave.due = true; await wait(1500); u.deathSave = null; await onSeat(1, () => playDeathSave(1, { throws: [{ sides: [6, 6], values: [5, 4] }], total: 13, difficulty: 11, ok: true })); },
-    death: () => onSeat(1, () => playDeathSave(1, { throws: [{ sides: [6, 6], values: [1, 4] }], total: 5, difficulty: 11, ok: false })),
+    death: async () => { await onSeat(1, async () => { await playDeathSave(1, { throws: [{ sides: [6, 6], values: [1, 4] }], total: 5, difficulty: 11, ok: false }); people[1].c.deceased = true; }); await wait(5000); people[1].c.deceased = false; },
     party: async () => { setParty(Object.values(people).map((p) => p.c)); await wait(9000); setParty(null); },
   };
   window.overlayDemo = DEMO;
