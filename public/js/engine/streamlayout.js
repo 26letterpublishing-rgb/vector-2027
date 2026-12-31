@@ -54,6 +54,7 @@ export const STREAM_FEATURES = [
   { id: "hits", label: "Critical hits and new records", on: true },
   { id: "deaths", label: "Death saves", on: true },
   { id: "party", label: "The party between fights", on: true },
+  { id: "phones", label: "Phone icons", on: false }, // what each player has open (Jason, 2026-12-30: "off by default")
 ];
 export function cleanStreamShow(raw) {
   return Object.fromEntries(STREAM_FEATURES.map((f) => [f.id, typeof raw?.[f.id] === "boolean" ? raw[f.id] : f.on]));

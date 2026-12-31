@@ -187,6 +187,7 @@ function streamHTML(h, party = []) {
       ${shown}
       <div class="field">What else the stream shows</div>
       <div class="roster-actions" role="group" aria-label="What else the stream shows">${STREAM_FEATURES.map((f) => `<button type="button" class="mini-btn ${show[f.id] ? "go" : ""}" data-stream-show="${f.id}" aria-pressed="${show[f.id]}">${escapeHtml(f.label)}: ${show[f.id] ? "on" : "off"}</button>`).join("")}</div>
+      <p class="fine">Phone icons: a small phone in the corner of each player's camera shows whether they have the map, their sheet, equipment, the Network, or dice open. The Black Market, messages, hallucinations, and private rolls only show as a plain phone.</p>
       <p class="fine">Messages, notes, items, Network task words and secret Difficulties never go on the stream.</p>
       <label class="field">Overlay address<input type="text" readonly value="${escapeHtml(url)}" data-overlay-url onfocus="this.select()"></label>
       <div class="roster-actions"><button type="button" class="mini-btn go" data-overlay-copy>Copy address</button><a class="mini-btn" href="${escapeHtml(url.replace("&obs=1", ""))}" target="_blank" rel="noopener">Open it to look</a></div>

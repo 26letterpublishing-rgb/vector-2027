@@ -87,7 +87,7 @@ import { courierEvent } from "./fight/courier.js";
 import { shapeshiftEvent } from "./fight/shapeshift.js";
 import * as DT from "./engine/dicetricks.js"; // Dice tricks: Weighted Dice, Probability Bend, Lucky Glitch, Second Guess, Inverted Outcome
 import { cleanTrick, trickIntent, ownTricks, ownTrick } from "./fight/dicetricks.js";
-import { checkRolling, createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
+import { checkNow, checkRolling, createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
 import { openWrestlePrompt, openAttackPrompt, openFirePrompt, openLaserPrompt, openMinigunPrompt, openRocketPrompt, openSlashPrompt, openTacklePrompt, openThrowPrompt, setCustomStrikes } from "./fight/actionwindows.js";
@@ -113,6 +113,7 @@ import { topDamageKey, withHit } from "./engine/topdamage.js";
 import { hasStatsView } from "./engine/statsview.js";
 import { drawStats, clearStats, chartLies } from "./ui/statsview.js";
 import { syncDeathSaves, deathEvent, scenePlaying } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
+import { reportPhoneScreen } from "./ui/phonescreen.js";
 import { syncGraveyard } from "./fight/graveyard.js"; // A dead character's screen
 import { checkAttributeAwards, checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 keepAwake(); // the screen stays on, everywhere in Vector
@@ -3309,6 +3310,7 @@ async function startGuest(name) {
   combat.useLucky = (unitId) => { const u = combat.unit(unitId); if (u) u.luckyUsed = true; return send("useLucky", { unitId }); };
   combat.place = () => false;
   guest.connect();
+  reportPhoneScreen({ code: roomCode, playerId, about: () => ({ fight: Boolean(app.fightLive), check: checkNow(), live: guest?.status === "live" }) });
   // The GM's computer can't be reached yet: the room as this phone last saw it (a character just made
   // here, held until the GM's computer confirms it, included). The real lobby replaces it (2026-12-11).
   if (lobbyClient) setTimeout(() => { if (!lobbyClient.gotLobby) lobbyClient.restoreCache(); }, 1500);
@@ -3511,6 +3513,7 @@ function startWatch() {
     onError: () => {},
     onOther: (msg) => {
       if (msg.type === "stream") app.stream = msg.stream;
+      else if (msg.type === "stream-screens") app.streamScreens = { ...app.streamScreens, ...msg.screens }; // the phone icons
       else if (msg.type === "stream-event") (app.streamEvents ||= []).push(msg); // checks and cards: the overlay plays them
       else if (msg.type === "lobby" && msg.fight === false && app.fightLive) { app.fightLive = false; app.streamParty = { players: msg.players || [], characters: msg.characters || {} }; }
       else if (msg.type === "lobby") app.streamParty = { players: msg.players || [], characters: msg.characters || {} };

@@ -787,6 +787,7 @@ const ask = ({ kicker, title, text = "", color = "#4ade80", buttons }) => new Pr
 });
 // A GM check's dice are on the screen: a fight roll waits for them (each new throw stops the one before it).
 let checkTurn = null;
+export const checkNow = () => (checkTurn && !checkTurn.done ? checkTurn.check : null); // the GM's check being answered
 export const checkRolling = () => Boolean(checkTurn && !checkTurn.done && checkTurn.step === "rolling");
 const extraUsed = new Set(); // extra dice (#76) already spent here: an older copy of the sheet can still show one
 export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = () => false }) {

@@ -8618,3 +8618,10 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - The longer explanations are behind small "?" buttons*. Check results show in the Rolls box above the tabs only; the second copy on Prompt & Give is gone*.
 - Begin Session has the Milestone button's rainbow glow while no session is going: before the first one and after End Session (Jason). On a pause, Resume glows instead*, because Begin Session there would start the next session and raise every Vector Score. Nothing glows while the clock runs or a fight holds it.
 - After End Session the clock bar says "session ended"*. Resume and End Session stay there, for a session ended by mistake*.
+
+## Phone icons on the stream overlay (2026-12-30)
+- Jason: "a tiny phone icon next to each player that shows what they are looking at", in the camera corner, off by default with a GM switch, "No word on change, just the icon."
+- GM Settings › Stream overlay › Phone icons. A small phone in the bottom left corner of each player's camera, in their color.
+- Seven icons*: map (a fight), character sheet (Stats, Vitals, Abilities), equipment (and Cart Mart), the Network, dice, a plain phone, and asleep (the phone is off, or Vector isn't open).
+- Everything else is the plain phone*: the Black Market, messages, hallucinations that cover the screen, cards, settings, the home page between fights, and private rolls (self-checks, Insight, Null). The player's own phone decides this before it sends anything.
+- Phones send one word, only when the screen changes. Only stream overlays get it, never the GM or other players*. Dead characters have no phone icon*.

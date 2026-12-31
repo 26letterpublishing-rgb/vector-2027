@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { exec } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createGzip, constants as zlibConstants } from "node:zlib";
+import { cleanScreen } from "./public/js/engine/phonescreen.js";
 
 const ROOT = resolve(fileURLToPath(new URL("./public", import.meta.url)));
 const FIRST_PORT = Number(process.env.PORT) || 3000;
@@ -138,6 +139,12 @@ function tellGm(room, message) {
 // show up as players. id -> Set of streams.
 function watchersOf(room) { return (room.watchers ||= new Map()); }
 function watcherCount(room) { return [...watchersOf(room).values()].reduce((n, set) => n + set.size, 0); }
+
+function setScreen(room, player, screen) {
+  if (player.screen === screen) return;
+  player.screen = screen;
+  for (const set of watchersOf(room).values()) for (const s of set) send(s, { type: "stream-screens", screens: { [player.id]: screen } });
+}
 
 // Returns what to write messages to. When the browser accepts gzip (they all do), the stream is
 // compressed and flushed after every message, so nothing waits in a buffer. A fight update is about
@@ -278,6 +285,7 @@ async function handleApi(request, response, url) {
       watchersOf(room).set(wid, set);
       set.add(out);
       send(out, { type: "gm", online: Boolean(room.gm) });
+      send(out, { type: "stream-screens", screens: Object.fromEntries([...room.players.values()].filter((p) => p.screen).map((p) => [p.id, p.screen])) });
       tellGm(room, { type: "watchers", count: watcherCount(room) });
       tellGm(room, { type: "hello", from: wid, watch: true });
       request.on("close", () => {
@@ -303,6 +311,7 @@ async function handleApi(request, response, url) {
     tellGm(room, { type: "hello", from: id, name });
     request.on("close", () => {
       player.streams.delete(out);
+      if (!player.streams.size) setScreen(room, player, "off");
       tellGm(room, { type: "players", players: playerList(room) });
     });
     return;
@@ -383,6 +392,15 @@ async function handleApi(request, response, url) {
       room.players.delete(body.player);
     }
     tellGm(room, { type: "players", players: playerList(room) });
+    return json(response, 200, { ok: true });
+  }
+
+  // What kind of screen a player has open: the phone icon on stream overlays (engine/phonescreen.js). Only overlays get it.
+  // body: { player, screen }
+  if (action === "screen") {
+    const player = room.players.get(body.player);
+    if (!player) return json(response, 403, { error: "Join the room first." });
+    setScreen(room, player, cleanScreen(body.screen));
     return json(response, 200, { ok: true });
   }
 

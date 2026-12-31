@@ -315,7 +315,7 @@ export class GuestRoom {
     this.dog?.heard(msg);
     if (msg.type === "beat") return;
     // Anything else the GM's computer sends proves it's there, whatever the last "gm" notice said.
-    if (!this.gmOnline && msg.type !== "gm" && msg.type !== "kicked") { this.gmOnline = true; this.handlers.onStatus?.(); }
+    if (!this.gmOnline && msg.type !== "gm" && msg.type !== "kicked" && msg.type !== "stream-screens" /* (from the server) */) { this.gmOnline = true; this.handlers.onStatus?.(); }
     if (msg.seats) {
       this.seats = msg.seats;
       // Our seat as the GM sees it (survives reconnects and GM reloads).

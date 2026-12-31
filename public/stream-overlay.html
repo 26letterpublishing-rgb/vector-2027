@@ -8,6 +8,7 @@
        room=CODE  follow that room's fight (a watch-only connection: no seat, never listed as a player)
        players=N  1-6 player cameras to start with (the G.M.'s choice in Settings › Stream overlay replaces it)
        ids=2,4    samples only: those players show their Network ID picture instead of a camera
+       phones=1   samples only: the phone icons (off unless the G.M. turns them on)
        obs=1      the camera boxes turn see-through, so the cameras (placed under this layer in OBS) show through them
      Without room= it plays sample players and shows every feature in turn (demo=0: stays still; overlayDemo in the console).
      G.M. camera on the left under the VECTOR logo, 1-6 players' cameras on the right (engine/streamlayout.js), and in the middle the game's own phone fight screen
@@ -87,6 +88,12 @@
   .attrs span.lit { animation: litattr .5s steps(2) infinite; scale: 1.12; }
   @keyframes litattr { 50% { box-shadow: 0 0 0 2px #fff, 0 0 14px 3px var(--a); } }
   .seat.big .hp svg { width: 15px; height: 13px; }
+
+  /* what they have open (Jason, 2026-12-30; the G.M.'s "Phone icons" switch, off at first): ui/phoneicons.js */
+  .phone { --p: min(1.35, var(--k)); position: absolute; z-index: 6; left: calc(9px * var(--p)); bottom: calc(9px * var(--p)); width: calc(36px * var(--p)); color: var(--c); pointer-events: none; }
+  .phone svg { display: block; width: 100%; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 60%, transparent)) drop-shadow(0 1px 2px #000); }
+  .phone.new { animation: phonenew .5s; } @keyframes phonenew { 35% { transform: scale(1.35); } }
+  .cam:has(.phone:not([hidden])) .fake span { left: 64px !important; }
 
   /* whoever the fight is waiting on */
   .seat.turn .cam, .seat.turn .plate { animation: turn 1s ease-in-out infinite; }
@@ -181,6 +188,7 @@ import { abilityInfo } from "./js/engine/abilities.js";
 import { attributeRating } from "./js/engine/rules.js";
 import { ATTRIBUTES, ATTRIBUTE_NAMES, CONFIG } from "./js/engine/config.js";
 import { GM_SLOT, GM_PLATE_H, PLATE_H, STREAM_MAX, clampPlayers, cleanStreamShow, playerSlots } from "./js/engine/streamlayout.js";
+import { phoneIcon } from "./js/ui/phoneicons.js";
 import { silhouetteFor } from "./js/engine/network.js";
 import { STATUS, gib, vectorLogo } from "./js/ui/terminal.js";
 
@@ -211,7 +219,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const seats = []; // index 0 = the G.M., 1-6 = players
 for (let i = 0; i <= STREAM_MAX; i++) {
   const el = document.createElement("div"); el.className = "seat" + (i ? " empty" : " gm"); el.style.setProperty("--c", i ? "#4ad8ff" : "#4ade80");
-  el.innerHTML = `<div class="cam"><div class="fake"><span></span></div><div class="idpic" hidden><img alt=""></div>${i ? `<div class="dying" hidden><small>DYING</small><b></b></div><div class="doom" hidden><canvas width="160" height="120"></canvas><img src="assets/hallucinations/death-skull.png" alt=""><p></p></div><div class="attrs"></div>` : ""}
+  el.innerHTML = `<div class="cam"><div class="fake"><span></span></div><div class="idpic" hidden><img alt=""></div>${i ? `<div class="dying" hidden><small>DYING</small><b></b></div><div class="doom" hidden><canvas width="160" height="120"></canvas><img src="assets/hallucinations/death-skull.png" alt=""><p></p></div><div class="attrs"></div><div class="phone" hidden></div>` : ""}
       <section class="dice-roll-shell" hidden><div class="dice-roll-stage"><div class="dice-roll-copy"><strong>Rolling</strong><span></span></div>
         <div class="dice-roll-canvas"></div><strong class="dice-roll-result" hidden></strong><div class="dice-roll-actions"></div></div></section></div>
     <div class="plate">${i ? `<div class="tok"></div>` : ""}<div class="name"></div><div class="who"></div>${i ? `<div class="hp"></div>` : ""}</div>`;
@@ -341,6 +349,17 @@ function setSheet(i, c) {
   s.sheet = key;
   s.el.querySelector(".hp").innerHTML = c?.hp && show.health ? marksHTML(c) : "";
   s.el.querySelector(".attrs").innerHTML = list.map(([a, v]) => `<span data-a="${a}" style="--a:${ATTRIBUTE_COLORS[a]}">${a}${String(v).padStart(2, "0")}</span>`).join("");
+}
+
+// The little phone: which screen that player has open (engine/phonescreen.js). Not known yet: a plain phone.
+function setPhone(i, screen) {
+  const s = seats[i], el = s.el.querySelector(".phone"), on = show.phones && screen ? screen : "";
+  if (s.phone === on) return;
+  el.hidden = !on;
+  el.innerHTML = on ? phoneIcon(on) : "";
+  el.classList.remove("new");
+  if (on && s.phone) { void el.offsetWidth; el.classList.add("new"); }
+  s.phone = on;
 }
 
 // Each window plays one thing at a time (rolls, cards, hits, death saves); different windows can play at once, so a check
@@ -486,6 +505,7 @@ function setPeople(people) {
     const p = people[i], c = p?.c, s = seats[i];
     setPlate(i, p ? { name: c.name, player: p.player, cls: c.className || "", sprite: c.sprite, color: c.color, picture: p.picture || null } : null);
     setSheet(i, c || null);
+    setPhone(i, c && !c.deceased ? p.screen || "phone" : "");
     // a newly revealed Attribute gets its card
     const now = c ? revealed(c) : [];
     if (c && s.seen?.id === p.id && show.cards) for (const a of now) if (!s.seen.list.includes(a)) onSeat(i, (seat) => showCard(seat, ...cardFor({ what: "attribute", attr: a, rating: attributeRating(c, a) })));
@@ -560,7 +580,7 @@ if (ROOM) {
       slotOf[w.id] = free;
     }
     people = {};
-    for (const w of who) if (slotOf[w.id]) people[slotOf[w.id]] = { ...w, picture: stream?.ids?.includes(w.id) ? idPicture(w.c) : null };
+    for (const w of who) if (slotOf[w.id]) people[slotOf[w.id]] = { ...w, screen: v.app.streamScreens?.[w.id] || "phone", picture: stream?.ids?.includes(w.id) ? idPicture(w.c) : null };
     setPeople(people);
     setParty(fight ? null : Object.keys(people).sort().map((i) => people[i].c));
     // Checks and cards from the G.M.'s computer
@@ -609,6 +629,7 @@ if (ROOM) {
     });
   for (const i of Object.keys(people)) if (i > count) delete people[i];
   let turn = null;
+  if (params.get("phones") === "1") { show.phones = true; for (const [i, p] of Object.entries(people)) p.screen = ["map", "phone", "gear", "sheet", "dice", "off"][i - 1]; }
   const refresh = () => { setPeople(people); setMoment(people, turn, performance.now() / 1000); };
   refresh(); setInterval(refresh, 200);
   const sample = (i, title, sides, name, value, difficulty, attr) => async () => { turn = i; await wait(1800); turn = null; await onSeat(i, () => rollOn(i, { title, sides, attr, sample: { skill: { name, value }, difficulty }, subtitle: `${name} +${value}` })); };
