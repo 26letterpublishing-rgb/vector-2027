@@ -4,6 +4,7 @@
 // what this player draws. Then it writes "this isn't Sam", the words turn this player's own color, "it's you", and every line
 // crawls together into this player's Network portrait. Only on this screen: nothing goes to the server. The real one drawing
 // ends the pretending (`hurry`). Points are shares of the picture (0 to 1), like the board's own.
+import { edgeColor } from "./inkedge.js";
 // One-line handwriting: each letter's width, then its lines (x, y, x, y ...); 0 = the line they stand on.
 const LETTERS = {
   a: [.95, [.8,.85,.45,1,.1,.75,.05,.35,.3,.02,.65,.15,.8,.6], [.82,1,.8,.3,.95,.02]], b: [.9, [.1,1.7,.1,0], [.1,.6,.4,1,.8,.75,.8,.25,.45,0,.1,.25]],
@@ -120,6 +121,14 @@ export function impostor({ board, name, theirs, mine, face, calm = false }) {
   }
   const how = run().then(() => "over", (e) => { if (e.message !== "gone") throw e; return "gone"; }).finally(() => { dotsNow = null; });
   return { how, drew: (s) => { if (last === "copying") todo.push(s); }, hurry: () => { rush = true; }, stop: () => { gone = true; }, dots: () => dotsNow, now: () => last };
+}
+// The dots on the board, with the same thin edge as its lines. All the edges go first, so close dots don't cover each other.
+export function drawDots(ctx, w, h, dots) {
+  const r = w * 0.0062, e = Math.max(1, r * 0.3), ink = (p) => (p.eye ? "#ffffff" : p.c);
+  ctx.globalAlpha = 0.55 * (dots.dim || 0); ctx.fillStyle = "#020604"; ctx.fillRect(0, 0, w, h);
+  for (const p of dots) { ctx.globalAlpha = p.a * p.a; ctx.fillStyle = edgeColor(ink(p)); ctx.fillRect(p.x * w - r / 1.4 - e, p.y * h - r / 1.4 - e, r * 1.5 + 2 * e, r * 1.5 + 2 * e); }
+  for (const p of dots) { ctx.globalAlpha = p.a; ctx.fillStyle = ink(p); ctx.fillRect(p.x * w - r / 1.4, p.y * h - r / 1.4, r * 1.5, r * 1.5); }
+  ctx.globalAlpha = 1;
 }
 export const blend = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("")}`;
 // A Network portrait as dots: its edges. The version with Ghost Eyes differs only at the eyes: that's where they are.

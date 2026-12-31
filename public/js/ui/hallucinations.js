@@ -70,7 +70,7 @@ import { helloTalk } from "./hello.js";
 import { hexbert } from "./hexbert.js";
 import { mimicPuck, mimicOn } from "./mimic.js";
 import { onBoardShown, openBoard } from "./whiteboard.js";
-import { impostor, faceDots } from "./impostor.js";
+import { impostor, faceDots, drawDots } from "./impostor.js";
 import { overlap, MENUS } from "./overlap.js";
 import { applyHello, endFor as helloEnd } from "../engine/hello.js";
 import { holdChart, chartLies } from "./statsview.js";
@@ -607,11 +607,7 @@ async function playImpostor(board) {
       board.onDrew(g.drew); board.onOther((c) => { if (c.toLowerCase() === mate.color.toLowerCase()) g.hurry(); });
       board.draws((ctx, w, h) => {
         if (g.now() !== "copying") told = true;
-        const dots = g.dots(); if (!dots) return;
-        const r = w * 0.0062;
-        ctx.globalAlpha = 0.55 * (dots.dim || 0); ctx.fillStyle = "#020604"; ctx.fillRect(0, 0, w, h);
-        for (const p of dots) { ctx.globalAlpha = p.a; ctx.fillStyle = p.eye ? "#ffffff" : p.c; ctx.fillRect(p.x * w - r / 1.4, p.y * h - r / 1.4, r * 1.5, r * 1.5); }
-        ctx.globalAlpha = 1;
+        const dots = g.dots(); if (dots) drawDots(ctx, w, h, dots);
       });
       return g.how;
     }, { fight: true });

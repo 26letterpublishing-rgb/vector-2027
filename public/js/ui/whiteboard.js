@@ -1,10 +1,11 @@
 // The shared whiteboard (Jason's call notes, 2026-12-03): the GM sends a picture through the inbox;
 // tapping it opens this board. Everyone looking at it sees the same picture and can draw on it freehand,
-// live, in their own ATB color (the GM in white). One pen size, small but not tiny. Drawings fade after
+// live, in their own ATB color (the GM in white), with a thin edge so a line shows on any picture (ui/inkedge.js). One pen size, small but not tiny. Drawings fade after
 // about 25 s unless the GM turns fading off; only the GM can clear them. Very basic pinch-zoom.
 // Strokes go through the server (server.js /api/room/CODE/board), which keeps them while it runs, so
 // reopening the board shows what hasn't faded yet. Styles: css/whiteboard.css.
 import { escapeHtml } from "./history.js";
+import { edgeColor, edgeWidth } from "./inkedge.js";
 
 const FLUSH_MS = 50;         // how often new points go out while drawing
 const FADE_OUT_MS = 5000;    // the last part of the 25 s: strokes fade out instead of vanishing
@@ -69,16 +70,22 @@ export function openBoard({ code, file, color = "#ffffff", auth = {}, isGm = fal
     const w = canvas.width, h = canvas.height;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(PEN * w, PEN_MIN_PX * Math.min(2, window.devicePixelRatio || 1));
+    const pen = Math.max(PEN * w, PEN_MIN_PX * Math.min(2, window.devicePixelRatio || 1)), edge = pen + 2 * edgeWidth(pen);
     for (const [sid, s] of strokes) {
       const age = now - s.at;
       if (fade && age > fadeMs && !s.keep) { strokes.delete(sid); continue; }
       if (hidden || !s.pts.length) continue;
-      ctx.globalAlpha = fade && !s.keep ? Math.min(1, (fadeMs - age) / FADE_OUT_MS) : 1;
-      ctx.strokeStyle = s.color;
+      const alpha = fade && !s.keep ? Math.max(0, Math.min(1, (fadeMs - age) / FADE_OUT_MS)) : 1;
       ctx.beginPath();
       s.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * w, y * h) : ctx.moveTo(x * w, y * h)));
       if (s.pts.length === 1) ctx.lineTo(s.pts[0][0] * w + 0.01, s.pts[0][1] * h);
+      ctx.globalAlpha = alpha * alpha; // the edge fades a little sooner, so it doesn't darken the line on top of it
+      ctx.strokeStyle = edgeColor(s.color);
+      ctx.lineWidth = edge;
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = pen;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;

@@ -8603,3 +8603,8 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - Phone on its side: text keeps its normal size, and the 26 Letter Publishing mark is hidden so it isn't behind the menu.*
 - A website cannot stop an iPhone from turning the screen. Phones held sideways show a small phone turning upright in the bottom left corner, with red arrows during the turn and "TURN YOUR PHONE UPRIGHT" (Jason; approved on preview 4). The app still works behind it. If it is on screen for over 30 seconds in one go, it goes away for good on that device, in case an odd tablet sets it off (Jason).
 - The title logo keeps its shape when a phone is turned sideways and back (its height follows its width). Fixed 2026-12-30.
+
+## A thin edge on whiteboard lines (2026-12-30)
+- Jason: the GM draws in white, so nobody sees it on a mostly white picture; a red marker is hard to see in a red room. Jason picked the thin edge on the preview ("Map Marker Colors Preview.html", version 3) over shifting the colors.
+- Every line keeps its exact color and gets a thin dark edge, for the GM and players. Very dark colors get a light edge.
+- Hallucination #95 (the whiteboard impostor) has the same edge on its lines and on the dots at the end, so it can't be told apart (Jason).
