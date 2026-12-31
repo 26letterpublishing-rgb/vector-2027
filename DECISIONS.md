@@ -8625,3 +8625,6 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - Seven icons*: map (a fight), character sheet (Stats, Vitals, Abilities), equipment (and Cart Mart), the Network, dice, a plain phone, and asleep (the phone is off, or Vector isn't open).
 - Everything else is the plain phone*: the Black Market, messages, hallucinations that cover the screen, cards, settings, the home page between fights, and private rolls (self-checks, Insight, Null). The player's own phone decides this before it sends anything.
 - Phones send one word, only when the screen changes. Only stream overlays get it, never the GM or other players*. A dead character's phone shows a skull (Jason), from when their window says DECEASED; with the Death saves switch off, neither shows*.
+
+## Perfect Ten's description (2026-12-30)
+- Jason approved: "You can be offered pool balls more often. Normally, after you take one, you can't be offered another for 10 Milestones." The rule didn't change. The Handbook's entry stays (the Pool Balls section explains the wait).
