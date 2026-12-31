@@ -55,7 +55,7 @@ export const CHAOS_ENGINEER = [
   // Jason (2026-12-07): "chaos breaks, hunter gathers intel. please swap around abilities to match this logic." Snow Screen
   // (cameras record static: breaking) is back; Weak Point and Outcome Foresight (intel) moved to the Signal Hunter.
   { id: "ce:snow-screen", title: "Snow Screen", kind: "roleplay", attr: "INT", from: sk("Technology"), text: "Once per session, every camera in one building records static for 10 minutes." },
-  { id: "ce:signal-jam", title: "Signal Jam", kind: "combat", attr: "INT", from: sk("Technology", 3), skills: { Technology: 3 }, text: "Once per fight, enemy Lock-On, scopes and Aim bonuses stop working for 15 s." },
+  { id: "ce:signal-jam", title: "Signal Jam", kind: "combat", attr: "INT", from: sk("Technology", 3), skills: { Technology: 3 }, text: "Once per fight, enemy weapons can't lock on, and their scopes and Aim bonuses stop working for 15 s." },
   { id: "ce:too-weird-to-doubt", title: "Too Weird to Doubt", kind: "roleplay", attr: "CHA", from: sk("Deceive"), text: "When your lie is absurd instead of believable, roll Deceive at +2 instead of taking a penalty. People are too thrown to argue." },
   { id: "ce:lucky-sevens", title: "Lucky 7's", kind: "both", attr: "CHA", from: sk("Gambling"), needs: ["ce:coin-flip"], text: "Each time a die rolls a 7 on a check, add +2 to the final result." },
   { id: "ce:false-trail", title: "False Trail", kind: "roleplay", attr: "INT", from: sk("Computers"), ownClass: 4, text: "Once per session, the Network logs you somewhere you aren't for 1 hour. Anyone who checks where you are sees the fake place." },
@@ -109,7 +109,7 @@ export const BLACK_COURIER = [
   { id: "bc:aftermarket", title: "Aftermarket", kind: "between", attr: "INT", from: sk("Mechanics"), ownClass: 5, text: "Weapons your party buys sometimes arrive with a permanent buff." },
   { id: "bc:exchange-rate", title: "Exchange Rate", kind: "roleplay", attr: "CHA", from: sk("Gambling", 6), needs: ["bc:fence", "bc:vouched-for"], rating: { CHA: 8 }, ownClass: 7, text: "Swap Karma and Yomi on your phone, any time, either way (250 Karma = 1 Yomi)." },
   // Jason (2026-12-24): the endgame one (engine/whitephos.js).
-  { id: "bc:white-phosphorus", title: "White Phosphorus", kind: "combat", attr: "INT", from: sk("Ordnance", 5), needs: ["bc:aftermarket", "bc:black-market-arsenal"], skills: { Ordnance: 5 }, ownClass: 10, text: "Fire weapons you buy from now on have no Fire Intensity cap. Not grenades." },
+  { id: "bc:white-phosphorus", title: "White Phosphorus", kind: "combat", attr: "INT", from: sk("Ordnance", 5), needs: ["bc:aftermarket", "bc:black-market-arsenal"], skills: { Ordnance: 5 }, ownClass: 10, text: "Fires normally stop growing at Intensity 5. Fire weapons you buy from now on have no limit. Not grenades." },
 ];
 
 // Signal Hunter (Jason, 2026-12-06/07; the Sheet's "Signal Hunter" tab): the intel Class. Watching, investigating,

@@ -130,7 +130,7 @@ Object.assign(SKILL_ABILITIES, {
     title: "Shrapnel", skill: "Ordnance", attr: "PER", requires: {},
     needs: (c) => ownsAbility(c, "explode:DEX"), needsText: "DEX Dice Explosions!",
     balls: { 2: 1, 3: 2, 4: 4, 5: 8, 6: 16, 7: 32 },
-    text: "Exploding dice on To-Hit rolls increase your damage dice by +1.",
+    text: "Each die that explodes on your To-Hit roll adds 1 more damage die.",
   },
   shatterpoint: {
     title: "Shatterpoint", skill: "Mathematics", attr: "INT", requires: {},
@@ -494,7 +494,7 @@ export function earlyDecisionPhases(character) {
 SKILL_ABILITIES.jidohanbaiki = {
   title: "Jidōhanbaiki", attr: "INT", requires: {},
   sources: [{ rating: "INT", balls: { 6: 1, 8: 2, 10: 4, 12: 8 } }, { skill: "Gambling", balls: { 3: 1, 4: 2, 5: 4 } }],
-  text: "Tap this on your Abilities tab to see every ball in your draw.",
+  text: "See your Ability lottery as a vending machine. Tap this on your Abilities tab to see every ball in it. Each Milestone card also shows how many balls that Ability had.",
 };
 // Lock-On (Jason, 2026-11-29): lock offered Abilities at a Milestone; each
 // stays in its slot at every Milestone until it's taken or unlocked (up to
@@ -529,7 +529,7 @@ SKILL_ABILITIES[THE_ONE] = {
 SKILL_ABILITIES[GOLDEN_TOKEN] = { // (engine/goldentoken.js, engine/tokenpool.js)
   title: "The Golden Token", attr: "CHA", requires: {}, tagText: "One time",
   needs: (c) => attributeRating(c, "CHA") >= TOKEN_RULES.cha && vectorScoreOf(c) >= TOKEN_RULES.score, ballsFor: () => 1,
-  text: "Use it once: at your next Milestone, you choose only from Abilities that have never been in your pool, even ones from other Classes.",
+  text: "Use it once, on your Abilities tab. At your next Milestone, you choose only from Abilities you've never had a chance of being offered.",
 };
 SKILL_ABILITIES[FULL_MOON] = {
   title: "Full Moon", attr: "CHA", requires: {}, tagText: "Amp",
@@ -595,7 +595,7 @@ SKILL_ABILITIES[MAGIC_8] = {
 SKILL_ABILITIES[SIX_BALL] = {
   title: "The Existential 6 Ball", attr: null, requires: {}, tagText: "After a hit",
   needs: (c) => nulRating(c) >= SIX.rating && attributeRating(c, "PER") >= SIX.rating && vectorScoreOf(c) > SIX.score, ballsFor: () => 1,
-  text: "After you hit a character, even for no damage, the next HP icon they would lose becomes a 6 Ball: Square armor with a Threshold of 6.",
+  text: "After you hit a character, even for no damage, their next HP icon becomes a 6 Ball. It breaks from just 6 damage.",
 };
 
 // The rest of the pool balls (Jason, 2026-12-24; engine/poolballs.js, engine/poolfight.js), 1 ball each. over: the Vector Score
@@ -605,8 +605,8 @@ const rated = (c, key, r) => attributeRating(c, key) >= r;
 poolBall(CUE, "Scratch", "Always on", null, (c) => vectorScoreOf(c) > 190 || (["Signal Hunter", "Chaos Engineer"].includes(c.className) && vectorScoreOf(c) >= 90),
   "The Network can't detect you anymore. All of your Network settings stay at 0.");
 poolBall(BALL_2, "Double Tap", "Every hit", 122, (c) => rated(c, "STR", 16) || rated(c, "PER", 16), "Your attacks deal their damage twice.");
-poolBall(BALL_3, "Triple Threat", "3-Round Bursts", 129, () => true, "Your 3-Round Bursts keep your full damage multipliers.");
-poolBall(BALL_4, "The Fourth Wall", "Every fight", 139, (c) => rated(c, "CHA", 16), "You always get the maximum bonus from Showstopper. You choose what every NPC does on their first turn of each fight.");
+poolBall(BALL_3, "Triple Threat", "3-Round Bursts", 129, () => true, "Normally, a 3-Round Burst gets only half the bonus from each damage multiplier. Yours get all of it.");
+poolBall(BALL_4, "The Fourth Wall", "Every fight", 139, (c) => rated(c, "CHA", 16), "If you have Showstopper, you always get its maximum bonus. You choose what every NPC does on their first turn of each fight.");
 poolBall(BALL_5, "High Five", "Attribute rolls", 104, (c) => attributeKeys(c).filter((k) => rated(c, k, 6)).length >= 8, "Whenever you roll an Attribute, add 1d12 to the dice. Damage rolls don't count.");
 poolBall(BALL_7, "Seventh Heaven", "One time", 106, (c) => Boolean(c.poolSeen?.sessions) && !c.sevenSpent, "The next time your whole party goes down, the fight starts over. Then this ball is destroyed.");
 poolBall(BALL_9, "Nine Pins", "When you defeat an enemy", 190, (c) => nulRating(c) >= 10, "When you defeat an enemy, their body flies into another random enemy.");
@@ -673,7 +673,7 @@ export const ratingTotal = (c) => ATTRIBUTES.reduce((sum, a) => sum + attributeR
 SKILL_ABILITIES["well-rounded"] = {
   title: "Well Rounded Master", attr: null, requires: {}, tagText: "All Attributes",
   ballsFor: (c) => (WELL_ROUNDED.balls.find(([total]) => ratingTotal(c) >= total) || [0, 0])[1],
-  text: "At every 5th Milestone (5, 10, 15 …) the XP is greyed out, but the Ability you choose comes with the XP too.",
+  text: "At every 5th Milestone, you get both the XP and an Ability, instead of choosing one.",
 };
 // A Milestone's XP reward (Jason, 2026-12-14: "Milestone 1 should start off awarding 4 XP instead of 1").
 // *Still 1 more each Milestone: 4, 5, 6 …
@@ -890,11 +890,11 @@ const CARD_RULES = {
   "revered-advancement": ["Spend 8 Reverence to gain 1 Milestone"],
   "lock-on": ["Lock an offered Ability (🔒) to keep it for your next Milestone", "It stays until you take it or unlock it"],
   [THE_ONE]: ["Your exploding dice also explode when they roll a 1"],
-  [SIX_BALL]: ["After you hit a character, even for no damage, their next HP icon becomes a 6 Ball", "It's Square armor with a Threshold of 6"],
+  [SIX_BALL]: ["After you hit a character, even for no damage, their next HP icon becomes a 6 Ball", "It breaks from just 6 damage"],
   [CUE]: ["The Network can't detect you", "All of your Network settings stay at 0"],
   [BALL_2]: ["Your attacks deal their damage twice"],
-  [BALL_3]: ["Your 3-Round Bursts keep your full damage multipliers"],
-  [BALL_4]: ["You always get the maximum bonus from Showstopper", "You choose every NPC's first action in each fight"],
+  [BALL_3]: ["Normally, a 3-Round Burst gets only half the bonus from each damage multiplier", "Yours get all of it"],
+  [BALL_4]: ["If you have Showstopper, you always get its maximum bonus", "You choose every NPC's first action in each fight"],
   [BALL_5]: ["Add 1d12 whenever you roll an Attribute", "Checks, To-Hit, and Dodge, but not damage"],
   [BALL_7]: ["The next time your whole party goes down, the fight starts over", "Then this ball is destroyed"],
   [BALL_9]: ["When you defeat an enemy, their body flies into another random enemy"],
@@ -907,9 +907,9 @@ const CARD_RULES = {
   [BALL_16]: ["Everyone in your party gets Mastery! for every Attribute"],
   [MAGIC_8]: ["Once per session, shake it for 1 of 8 awards", "Everyone in the party shares the award"],
   "rarity-detector": ["Milestone cards show how rare each Ability is for you"],
-  "one-free-reroll": ["Once per Milestone, reroll the Abilities you're offered", "Locked cards stay"],
-  "well-rounded": ["At every 5th Milestone, you get the XP and an Ability"],
-  jidohanbaiki: ["Tap this on your Abilities tab to see every ball in your draw"],
+  "one-free-reroll": ["Once per Milestone, reroll the Abilities you're offered", "Cards you locked stay (see Lock-On)"],
+  "well-rounded": ["At every 5th Milestone, you get both the XP and an Ability, instead of choosing one"],
+  jidohanbaiki: ["See your Ability lottery as a vending machine", "Tap this on your Abilities tab to see every ball in it", "Each Milestone card also shows how many balls that Ability had"],
   "custom-strikes": ["Design your own Punch and Katana attacks", "A slower wind-up hits more often, a slower swing hits harder", "Save up to 3 moves"],
   "killing-edge-1": ["Your Punches and melee weapon hits get a ×1.25 damage multiplier"],
   "killing-edge-2": ["Another ×1.25 damage multiplier on your melee hits"],
@@ -952,7 +952,7 @@ const CARD_RULES = {
   "clear-eyes": ["Flashbangs no longer interrupt your actions"],
   "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
   ...Object.fromEntries(Object.entries(PLANETS).map(([id, p]) => [id, p.rules])),
-  [GOLDEN_TOKEN]: ["Use it once, on your Abilities tab", "At your next Milestone, you choose only from Abilities that have never been in your pool"],
+  [GOLDEN_TOKEN]: ["Use it once, on your Abilities tab", "At your next Milestone, you choose only from Abilities you've never had a chance of being offered"],
   [TELEPATHY]: ["???"],
   [LOGO_BALL]: ["???"],
   [FULL_MOON]: ["Your Amp follows the moon: ×1 at the new moon, up to ×2 at the full moon", "A full moon every 2 in-game days"],
@@ -967,7 +967,7 @@ const CARD_RULES = {
   "guard-up": ["Guard for 5 seconds: add (Dodge × 2) + 3 to every defense roll", "After 1 second, the bonus drops by 1 every half second", "You can't do anything else while guarding"],
   counterattack: ["When a melee attack critically fails against your Guard Up, time freezes for 3 seconds", "Attack as much as you can, but you can't move"],
   carnage: ["+1 damage die for every 5 points your To-Hit beats the Dodge"],
-  shrapnel: ["Exploding dice on To-Hit rolls increase your damage dice by +1"],
+  shrapnel: ["Each die that explodes on your To-Hit roll adds 1 more damage die"],
   shatterpoint: ["Fused dice on To-Hit rolls add +1d20 to your damage"],
   "wm-melee": ["Your Melee damage dice are one size bigger, up to d12"],
   "wm-firearms": ["Your gun damage dice are one size bigger, up to d12", "Doesn't work with rocket launchers"],

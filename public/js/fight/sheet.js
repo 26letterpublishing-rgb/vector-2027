@@ -364,7 +364,7 @@ export function renderSheet() {
   });
   $("sheetBody").querySelectorAll("[data-token]").forEach((b) => { // the Golden Token: once, so ask first
     if (!lobbyClient) { b.disabled = true; return; }
-    b.addEventListener("click", () => confirmBox({ kicker: "one time only", title: "Use the Golden Token?", text: "At your next Milestone, you choose only from Abilities that have never been in your pool.",
+    b.addEventListener("click", () => confirmBox({ kicker: "one time only", title: "Use the Golden Token?", text: "At your next Milestone, you choose only from Abilities you've never had a chance of being offered.",
       yes: "Use it", no: "Cancel", color: "#ffc93c", safe: true, onYes: () => { b.disabled = true; lobbyClient.useToken(); } }));
   });
   $("sheetBody").querySelectorAll("[data-revered]").forEach((b) => { // Revered Advancement: the same way

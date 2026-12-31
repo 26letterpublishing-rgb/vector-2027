@@ -26,7 +26,7 @@ export const TRICKS = [
   { id: "bc:return-to-sender", label: "Return to Sender", text: "the first grenade or rocket an enemy aims at you lands on the thrower", passive: true },
   { id: "ge:unobserved", label: "Unobserved", text: "while no enemy can see you, your next Dodge gets +Null", passive: true },
   { id: "ge:static-touch", label: "Static Touch", text: "touch an enemy next to you: their guns can't fire (a Mech stops) for Null × 3 s", target: true },
-  { id: "ce:signal-jam", label: "Signal Jam", text: "enemy Lock-On, scopes and Aim stop working for 15 s" },
+  { id: "ce:signal-jam", label: "Signal Jam", text: "enemy weapons can't lock on, and their scopes and Aim stop working for 15 s" },
   { id: "ds:wireless-takeover", label: "Wireless Takeover", text: "INT + Technology vs the pilot's: their Mech stops for 10 s", target: true },
 ];
 export const TRICK_IDS = TRICKS.map((t) => t.id);
@@ -103,7 +103,7 @@ export function useTrick(combat, unit, option, targetId) {
     }
   } else if (option.id === "ce:signal-jam") {
     unit.signalJamUntil = combat.state.time + FT_RULES.signalJamSeconds;
-    combat.log(`${name}: Signal Jam! For ${FT_RULES.signalJamSeconds}s enemy Lock-On, scopes and Aim stop working.`, { kind: "action", unitId });
+    combat.log(`${name}: Signal Jam! For ${FT_RULES.signalJamSeconds}s enemy weapons can't lock on, and their scopes and Aim stop working.`, { kind: "action", unitId });
   } else if (option.id === "ds:wireless-takeover") {
     const r = quickOpposed(combat.rng, unit.character, ["INT", "Technology"], picked.character, ["INT", "Technology"], combat);
     combat.snowball(unit, r.critical); combat.snowball(picked, r.criticalDefense);

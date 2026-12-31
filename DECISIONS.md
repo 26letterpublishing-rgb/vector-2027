@@ -8628,3 +8628,7 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 
 ## Perfect Ten's description (2026-12-30)
 - Jason approved: "You can be offered pool balls more often. Normally, after you take one, you can't be offered another for 10 Milestones." The rule didn't change. The Handbook's entry stays (the Pool Balls section explains the wait).
+
+## Ten Ability descriptions made clearer (2026-12-30)
+- Jason: "Change all ten." Wording only, no rules: The Golden Token, The Existential 6 Ball, Triple Threat, White Phosphorus, Jidōhanbaiki, The Fourth Wall, One Free Reroll, Signal Jam, Shrapnel, Well Rounded Master.
+- The Golden Token's window and example, and Signal Jam's button and history line, now use the same words.
