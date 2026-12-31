@@ -7,6 +7,7 @@
 //
 // State is plain data, saved on the GM's computer per room:
 //   { totalMs, runningSince (wall-clock ms) | null, session, heldByFight }
+//   over: End Session was pressed and the clock hasn't run since (clockNudge below)
 //   ended: the last session the GM ended (End Session); the Lore Videos follow it (engine/lorevideos.js).
 // The clock's reading = totalMs + time since runningSince.
 
@@ -56,6 +57,14 @@ export function clockMs(clock, now = Date.now()) {
 
 export const isRunning = (clock) => clock?.runningSince != null;
 
+// Which button the clock bar lights up (Jason, 2026-12-30: "it's very easy for the GM to forget to press the Begin Session
+// button"): "begin" before the first session and after End Session, "resume" on a pause* (Begin Session would start the next
+// session there), "" while it runs or while a fight holds it. clock.over: End Session was pressed, and not Resume since.
+export function clockNudge(clock) {
+  if (!clock || isRunning(clock) || clock.heldByFight) return "";
+  return !clock.session || (clock.over ?? (clock.ended || 0) >= clock.session) ? "begin" : "resume";
+}
+
 export function pauseClock(clock, now = Date.now()) {
   if (!isRunning(clock)) return clock;
   clock.totalMs = clockMs(clock, now);
@@ -67,6 +76,7 @@ export function resumeClock(clock, now = Date.now()) {
   if (isRunning(clock) || !clock.session) return clock; // nothing runs before session 1 begins
   clock.runningSince = now;
   clock.heldByFight = false;
+  clock.over = false;
   delete clock.stoppedAt;
   return clock;
 }
@@ -75,6 +85,7 @@ export function resumeClock(clock, now = Date.now()) {
 export function beginSession(clock, now = Date.now()) {
   clock.session = (clock.session || 0) + 1;
   clock.heldByFight = false;
+  delete clock.over;
   delete clock.stoppedAt;
   if (!isRunning(clock)) clock.runningSince = now;
   return clock.session;

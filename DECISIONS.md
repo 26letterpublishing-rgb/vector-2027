@@ -8608,3 +8608,13 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - Jason: the GM draws in white, so nobody sees it on a mostly white picture; a red marker is hard to see in a red room. Jason picked the thin edge on the preview ("Map Marker Colors Preview.html", version 3) over shifting the colors.
 - Every line keeps its exact color and gets a thin dark edge, for the GM and players. Very dark colors get a light edge.
 - Hallucination #95 (the whiteboard impostor) has the same edge on its lines and on the dots at the end, so it can't be told apart (Jason).
+
+## GM tabs: Encounter in two columns, Prompt & Give with "Who" once, and a glow on Begin Session (2026-12-30)
+- Jason picked "Two columns" for Encounter and "Pick who once" for Prompt & Give from "GM Tab Layouts Preview.html".
+- Encounter: the party and NPCs on the left; the rules, arena, floor, encounter file, and Start Combat on the right, where they stay in sight. On a phone the right side goes underneath.
+- Prompt & Give: tap the characters at the top, once. Check, Give, and Message all go to the ones picked, so one check, gift, or message can go to two or three people. Pass time, Milestone Complete!, and the Black Market total are under "For the whole table".
+- "Everyone" is the start*. It skips the dead (as before), and a message to Everyone also reaches players who have no character yet (as before). Tapping Everyone while it's on picks nobody*, and the buttons turn off until someone is picked.
+- A message to several players is one line in the GM's Inbox, with their names*.
+- The longer explanations are behind small "?" buttons*. Check results show in the Rolls box above the tabs only; the second copy on Prompt & Give is gone*.
+- Begin Session has the Milestone button's rainbow glow while no session is going: before the first one and after End Session (Jason). On a pause, Resume glows instead*, because Begin Session there would start the next session and raise every Vector Score. Nothing glows while the clock runs or a fight holds it.
+- After End Session the clock bar says "session ended"*. Resume and End Session stay there, for a session ended by mistake*.

@@ -49,6 +49,7 @@ import { TRUE_VALUES_AT, NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_M
 import { clearDrafts } from "./ui/drafts.js";
 import { CUE, ownsBall } from "./engine/poolballs.js";
 import { doubleTap } from "./ui/doubletap.js";
+import { pickedWho, tapWho } from "./engine/who.js";
 
 const creditChangeText = (d) => (d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "no change");
 // Latest change as a small green up / red down arrow (Jason, 2026-11-28).
@@ -85,6 +86,8 @@ export function gmState(ui) {
     npcs: loadNpcs(),
     edit: null,                       // NPC template being edited (a copy) or null
     enc: { pcs: null, npcs: {}, quick: [], mode: "teams", arena: { cols: 8, rows: 4 }, floor: savedFloor() }, // pcs: { playerId: bool } (null = everyone); quick: one-off NPCs [{ template, count }]
+    who: null,                        // Prompt & Give: [playerId] picked at the top (null = everyone)
+    help: {},                         // which "?" lines are open
     qcard: null,                      // the Quick NPC card being filled in, or null
     notice: "",
   };
@@ -345,6 +348,10 @@ function networkHTML(ui) {
 }
 
 // ------------------------------------------------------------ encounter ----
+// A "?" that opens a line of help, so the tabs stay short (Jason, 2026-12-30).
+const helpButton = (g, id) => `<button type="button" class="help-btn" data-gm-help="${id}" aria-label="Help" aria-expanded="${Boolean(g.help[id])}">?</button>`;
+const helpText = (g, id, html) => (g.help[id] ? `<p class="fine">${html}</p>` : "");
+
 function partyEntries(ui) {
   const h = ui.host;
   return Object.entries(h.characters).map(([pid, c]) => ({ pid, c, online: h.players.some((p) => p.id === pid && p.online) }));
@@ -376,49 +383,52 @@ function encounterHTML(ui) {
   const npcCount = Object.values(g.enc.npcs).reduce((a, b) => a + b, 0) + g.enc.quick.reduce((a, q) => a + q.count, 0) + (loaded ? loaded.npcs.length : 0);
   const total = pcCount + npcCount;
   const ready = canStartEncounter(pcCount, npcCount);
+  // Two columns (Jason, 2026-12-30, on "GM Tab Layouts Preview.html"): who fights on the left; the settings and Start Combat
+  // on the right, where they stay in sight. On a phone the right side goes underneath.
   // An encounter file (Jason, 2026-12-11): load the NPCs and map saved with Export Encounter on the fight's setup screen.
   const saved = loaded
     ? `<div class="enc-loaded"><span><b>${escapeHtml(loaded.name)}</b><small>${escapeHtml(encounterSummary(loaded))}</small></span>
         <button class="mini-btn" type="button" data-enc-load>Load another</button><button class="mini-btn warn" type="button" data-enc-unload>Remove</button></div>`
-    : `<button type="button" class="qn-btn ghost" data-enc-load>⇧ Load encounter file</button>
-      <small class="fine">Pick a file saved with Export Encounter on a fight's setup screen. Its NPCs, arena and map join the PCs you picked above.</small>`;
+    : `<button type="button" class="mini-btn" data-enc-load>⇧ Load encounter file</button>`;
   const pcs = party.length
-    ? party.map(({ pid, c, online }) => `<label class="enc-pick ${chosenPc(pid) ? "on" : ""}" style="--c:${escapeHtml(c.color || "#14b8a6")}">
-        <input type="checkbox" data-enc-pc="${pid}" ${chosenPc(pid) ? "checked" : ""} ${c.touring ? "disabled" : ""}>
-        ${spriteHTML(c.sprite, 36)}<span><b>${escapeHtml(c.name)}</b><small><span class="dot ${online ? "on" : ""}"></span>${c.deceased ? "DECEASED" : c.touring ? "still in the tutorial: can join when it's finished" : online ? "player online" : "player offline: the GM can play them"}</small></span></label>`).join("")
+    ? party.map(({ pid, c, online }) => `<label class="gm-chip ${chosenPc(pid) ? "on" : ""}" style="--c:${escapeHtml(c.color || "#14b8a6")}">
+        ${spriteHTML(c.sprite, 36)}<span class="t"><b>${escapeHtml(c.name)}</b><small><span class="dot ${online ? "on" : ""}"></span>${c.deceased ? "DECEASED" : c.touring ? "still in the tutorial: can join when it's finished" : online ? "online" : "offline"}</small></span>
+        <input type="checkbox" data-enc-pc="${pid}" ${chosenPc(pid) ? "checked" : ""} ${c.touring ? "disabled" : ""}></label>`).join("")
     : `<div class="empty">No characters yet. Players make one after joining. You can still run a fight with NPCs only.</div>`;
-  const npcs = g.npcs.map((t) => {
-    const n = g.enc.npcs[t.id] || 0;
-    return `<div class="enc-npc ${n ? "on" : ""}" style="--c:${escapeHtml(t.color)}">${spriteHTML(t.sprite, 36)}
-      <span><b>${escapeHtml(t.name)}</b>${t.ally ? '<span class="ally-tag">Ally</span>' : ""}<small>Rating ${t.rating} · Skills ${t.skill}</small></span>
-      <span class="stepper"><button type="button" data-enc-npc="${t.id}" data-d="-1" aria-label="One fewer" ${n ? "" : "disabled"}>−</button><b>${n}</b><button type="button" data-enc-npc="${t.id}" data-d="1" aria-label="One more">+</button></span></div>`;
-  }).join("");
-  const quick = g.enc.quick.map((q, i) => `<div class="enc-npc on" style="--c:${escapeHtml(q.template.color)}">${spriteHTML(q.template.sprite, 36)}
-      <span><b>${escapeHtml(q.template.name)}</b><span class="qn-tag">one-off</span>${q.template.ally ? '<span class="ally-tag">Ally</span>' : ""}<small>Rating ${q.template.rating} · Skills ${q.template.skill}</small></span>
-      <span class="stepper"><button type="button" data-enc-quick="${i}" data-d="-1" aria-label="One fewer">−</button><b>${q.count}</b><button type="button" data-enc-quick="${i}" data-d="1" aria-label="One more">+</button></span></div>`).join("");
+  const npcRow = (t, n, tags, at) => `<div class="gm-chip ${n ? "on" : ""}" style="--c:${escapeHtml(t.color)}">${spriteHTML(t.sprite, 36)}
+      <span class="t"><b>${escapeHtml(t.name)}</b>${tags}<small>Rating ${t.rating} · Skills ${t.skill}</small></span>
+      <span class="stepper"><button type="button" ${at} data-d="-1" aria-label="One fewer" ${n ? "" : "disabled"}>−</button><b>${n}</b><button type="button" ${at} data-d="1" aria-label="One more">+</button></span></div>`;
+  const ally = (t) => (t.ally ? '<span class="ally-tag">Ally</span>' : "");
+  const npcs = g.npcs.map((t) => npcRow(t, g.enc.npcs[t.id] || 0, ally(t), `data-enc-npc="${t.id}"`)).join("");
+  const quick = g.enc.quick.map((q, i) => npcRow(q.template, q.count, `<span class="qn-tag">one-off</span>${ally(q.template)}`, `data-enc-quick="${i}"`)).join("");
   const why = ready ? "" : "Pick at least two fighters (or just NPCs, to set up an encounter to export).";
-  return `<div class="gm-panel">
-    <h2>Party <span class="count">${pcCount} of ${party.length} in this fight</span></h2>
-    <div class="enc-list">${pcs}</div>
-    <h2>Saved encounter <span class="count">${loaded ? "loaded" : "none"}</span></h2>
-    ${saved}
-    <h2>${loaded ? "More NPCs" : "NPCs"} <span class="count">${loaded ? `${npcCount - loaded.npcs.length} added · ${npcCount} NPC${npcCount === 1 ? "" : "s"} in this fight` : `${npcCount} in this fight`} · build more in the NPCs tab</span></h2>
-    <div class="enc-list">${npcs || `<div class="empty">No NPCs saved yet. Add a Quick NPC, or make some in the NPCs tab.</div>`}${quick}</div>
-    ${g.qcard ? `<div data-qn-host></div>` : `<button type="button" class="qn-btn ghost" data-enc-quick-new>＋ Quick NPC</button>`}
-    <h2>Rules</h2>
-    <div class="seg-row">
-      <button type="button" class="seg-opt ${g.enc.mode === "teams" ? "on" : ""}" data-enc-mode="teams"><b>Party vs NPCs</b><small>PCs fight NPCs together</small></button>
-      <button type="button" class="seg-opt ${g.enc.mode === "ffa" ? "on" : ""}" data-enc-mode="ffa"><b>Free-for-all</b><small>Everyone fights everyone</small></button>
+  const customArena = !arenaPreset(g.enc.arena);
+  const arena = loaded ? `<span class="side-label">Arena <b>${escapeHtml(arenaLabel(loaded.arena))}</b> · from the encounter file</span>`
+    : `<span class="side-label">Arena <b>${escapeHtml(arenaLabel(g.enc.arena))}</b></span>
+      <div class="arena-sizes">${ARENA_PRESETS.map((p, i) => `<button type="button" class="${g.enc.arena.cols === p.cols && g.enc.arena.rows === p.rows ? "on" : ""}" data-enc-arena="${p.cols}x${p.rows}" title="${p.cols} × ${p.rows} hexes"><i style="width:${10 + i * 7}px;height:${6 + i * 4}px"></i>${p.label}</button>`).join("")}</div>
+      <label class="arena-custom ${customArena ? "on" : ""}">Custom <span><input type="number" data-enc-arena-cols min="${ARENA_LIMITS.cols[0]}" max="${ARENA_LIMITS.cols[1]}" value="${g.enc.arena.cols}" aria-label="Arena width"> × <input type="number" data-enc-arena-rows min="${ARENA_LIMITS.rows[0]}" max="${ARENA_LIMITS.rows[1]}" value="${g.enc.arena.rows}" aria-label="Arena height"></span></label>`;
+  return `<div class="gm-panel enc-cols">
+    <div class="enc-who">
+      <h2>Party <span class="count">${pcCount} of ${party.length} in this fight</span></h2>
+      <div class="gm-chips">${pcs}</div>
+      <div class="gm-head"><h2>${loaded ? "More NPCs" : "NPCs"} <span class="count">${loaded ? `${npcCount - loaded.npcs.length} added · ${npcCount} in this fight` : `${npcCount} in this fight`}</span></h2>
+        ${g.qcard ? "" : `<button type="button" class="mini-btn go" data-enc-quick-new>＋ Quick NPC</button>`}</div>
+      ${g.qcard ? `<div data-qn-host></div>` : ""}
+      <div class="gm-rows">${npcs || `<div class="empty">No NPCs saved yet. Add a Quick NPC, or make some in the NPCs tab.</div>`}${quick}</div>
     </div>
-    ${loaded ? `<h2>Arena <span class="count">${escapeHtml(arenaLabel(loaded.arena))} · from the encounter file</span></h2>` : `<h2>Arena <span class="count">${escapeHtml(arenaLabel(g.enc.arena))}</span></h2>
-    <div class="seg-row arena-row">
-      ${ARENA_PRESETS.map((p) => `<button type="button" class="seg-opt ${g.enc.arena.cols === p.cols && g.enc.arena.rows === p.rows ? "on" : ""}" data-enc-arena="${p.cols}x${p.rows}"><b>${p.label}</b><small>${p.cols} × ${p.rows} hexes</small></button>`).join("")}
-      <label class="seg-opt ${arenaPreset(g.enc.arena) ? "" : "on"}"><b>Custom</b><small><input type="number" data-enc-arena-cols min="${ARENA_LIMITS.cols[0]}" max="${ARENA_LIMITS.cols[1]}" value="${g.enc.arena.cols}" aria-label="Arena width"> × <input type="number" data-enc-arena-rows min="${ARENA_LIMITS.rows[0]}" max="${ARENA_LIMITS.rows[1]}" value="${g.enc.arena.rows}" aria-label="Arena height"></small></label>
+    <div class="enc-side">
+      <div class="gm-head"><h2>The fight</h2>${helpButton(g, "enc")}</div>
+      ${helpText(g, "enc", "Load an encounter file saved with Export Encounter on a fight's setup screen: its NPCs, arena and map join the PCs you picked. Bigger arenas zoom the map out; it zooms back in automatically as fighters close in. You can still change the arena on the fight's setup screen. You can play the characters of players who are offline.")}
+      <div class="gm-seg">
+        <button type="button" class="${g.enc.mode === "teams" ? "on" : ""}" data-enc-mode="teams" title="PCs fight NPCs together" aria-pressed="${g.enc.mode === "teams"}">Party vs NPCs</button>
+        <button type="button" class="${g.enc.mode === "ffa" ? "on" : ""}" data-enc-mode="ffa" title="Everyone fights everyone" aria-pressed="${g.enc.mode === "ffa"}">Free-for-all</button>
+      </div>
+      ${arena}
+      ${floorPickHTML(g)}
+      ${saved}
+      <button class="menu-btn primary start-combat" type="button" data-enc-start ${ready ? "" : "disabled"}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"}</small></button>
+      ${why ? `<div class="menu-msg">${why}</div>` : ""}
     </div>
-    <small class="fine">Bigger arenas zoom the map out; it zooms back in automatically as fighters close in. You can still change it on the fight's setup screen.</small>`}
-    ${floorPickHTML(g)}
-    <button class="menu-btn primary start-combat" type="button" data-enc-start ${ready ? "" : "disabled"}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"} · every player's screen moves to the fight</small></button>
-    ${why ? `<div class="menu-msg">${why}</div>` : ""}
   </div>`;
 }
 
@@ -659,69 +669,60 @@ function recipientOptions(ui, { everyone = true } = {}) {
   return `${everyone ? `<option value="all">Everyone</option>` : ""}${party.map(({ pid, c, online }) => `<option value="${pid}">${escapeHtml(c.name)}${online ? "" : " (offline)"}</option>`).join("")}`;
 }
 
+// "Pick who once" (Jason, 2026-12-30, on "GM Tab Layouts Preview.html"): the characters at the top, and every line under them
+// goes to the ones picked. Results show in the Rolls box above the tabs, so they aren't repeated here*.
 function promptHTML(ui) {
-  const h = ui.host;
-  const checks = (h.checks || []).map((k) => {
-    const res = k.status === "waiting" ? `<span class="waiting">waiting for the roll…</span>`
-      : `<b class="${k.success === false ? "fail" : k.success ? "pass" : ""}">${k.total}</b>${k.success == null ? "" : k.success ? (k.critical === "success" ? " ✓ critical success" : " ✓ success") : (k.critical === "fail" ? " ✗ critical failure" : " ✗ failed")}`;
-    return `<div class="check-row"><span><b>${escapeHtml(k.name)}</b> · ${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}${k.text ? `<small>${escapeHtml(k.text)}</small>` : ""}</span><span>${res}</span></div>`;
-  }).join("");
+  const h = ui.host, g = gmState(ui);
   const noParty = !Object.keys(h.characters).length;
   // Milestone: who still has a reward to choose.
   const waiting = partyEntries(ui).filter(({ c }) => c.pendingMilestones?.length);
   const nextN = h.milestones + 1;
+  const who = pickedWho(g, h.characters), all = who === "all", party = partyEntries(ui);
+  const on = (pid, c) => (all ? !c.deceased : who.includes(pid));
+  const names = all ? "Everyone" : who.length ? who.map((pid) => h.characters[pid].name).join(", ") : "nobody: tap a character";
+  const off = noParty || !(all || who.length) ? "disabled" : "";
+  const pool = h.bmPool, dc = defaultDifficulty(h.milestones);
   return `<div class="gm-panel">
-    ${noParty ? `<div class="empty">Prompts and rewards go to characters. None in the party yet.</div>` : ""}
-    <section class="tool-card milestone-card"><h2>Milestone <span class="count">${h.milestones ? `${h.milestones} completed` : "none yet"}</span></h2>
-      <p class="fine">At the end of a session: every player chooses one of up to three Abilities drawn at random from their own lottery (weighted by their Attributes) or <b>${milestoneXp(nextN)} XP</b> (4 XP at Milestone 1, then 1 more each Milestone).</p>
-      <button class="menu-btn primary milestone-btn" type="button" data-milestone ${noParty ? "disabled" : ""}>🏆 Milestone Complete!<small>milestone ${nextN} · every player chooses a reward</small></button>
-      ${waiting.length ? `<div class="check-list">${waiting.map(({ c }) => `<div class="check-row"><span><b>${escapeHtml(c.name)}</b></span><span class="waiting">choosing a reward (${c.pendingMilestones.map((m) => `milestone ${m.xp ?? m.n}`).join(", ")})…</span></div>`).join("")}</div>` : ""}
+    ${noParty ? `<div class="empty">Prompts and rewards go to characters. None in the party yet.</div>` : `<div class="gm-head"><h2>Who <span class="count" aria-live="polite">${escapeHtml(names)}</span></h2><button type="button" class="mini-btn ${all ? "go" : ""}" data-who-all aria-pressed="${all}">Everyone</button></div>
+    <div class="gm-chips">${party.map(({ pid, c, online }) => `<button type="button" class="gm-chip ${on(pid, c) ? "on" : ""}" style="--c:${escapeHtml(c.color || "#14b8a6")}" data-who="${pid}" aria-pressed="${on(pid, c)}">${spriteHTML(c.sprite, 36)}<span class="t"><b>${escapeHtml(c.name)}</b>${c.deceased ? "<small>DECEASED</small>" : online ? "" : "<small>offline</small>"}</span><span class="tick" aria-hidden="true">${on(pid, c) ? "✓" : ""}</span></button>`).join("")}</div>`}
+    <section class="tool-card pg-lines">
+      <div class="pg-line"><h2>Check ${helpButton(g, "check")}</h2><div class="in">
+          <select data-p="attr" aria-label="Attribute">${[...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}">${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("")}</select>
+          <select data-p="skill" aria-label="Skill"><option value="">No Skill</option>${pickableSkills(EVERY_SKILL, Object.values(SECRET_SKILLS), Object.values(h.characters || {})).map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("")}</select>
+          <label class="pg-num">Difficulty<input data-p="dc" type="number" min="0" max="9999" value="${dc}"></label>
+          <button type="button" class="mini-btn ${h.secretDc ? "go" : ""}" data-secret-dc aria-pressed="${h.secretDc}" title="Players and the stream see the roll and SUCCESS! or FAILURE, never the number">Secret: ${h.secretDc ? "on" : "off"}</button>
+          <input class="wide" data-p="text" maxlength="200" placeholder="What are they trying?" aria-label="What are they trying?"></div>
+        <button class="menu-btn primary small" type="button" data-send-check ${off}>Send</button>
+        ${helpText(g, "check", `Difficulty 0 is an open roll; the default is ${dc} now. Secret: players and the stream see the roll and SUCCESS! or FAILURE, never the number. A hidden Attribute is revealed (Rating 1) when you ask for it, and the player sees it unlock.`)}</div>
+      <div class="pg-line"><h2>Give</h2><div class="in">
+          <select data-g="kind" aria-label="Reward">${GIFT_KINDS.map((k) => `<option value="${k}">${k === "Restore" ? "Restore HP & Exertion" : k}</option>`).join("")}</select>
+          <label class="pg-num">Amount<input data-g="amount" type="number" min="1" max="999999" value="1"></label>
+          <input class="wide" data-g="text" maxlength="80" placeholder="Item name or note" aria-label="Item name or note"></div>
+        <button class="menu-btn primary small" type="button" data-give ${off}>Give</button></div>
+      <div class="pg-line"><h2>Message</h2><div class="in"><input class="wide" data-m="text" maxlength="400" placeholder="Pops up on their screen" aria-label="Message"></div>
+        <button class="menu-btn primary small" type="button" data-message ${all || who.length ? "" : "disabled"}>Send</button></div>
     </section>
-    <section class="tool-card pass-time-card"><h2>Pass time <span class="count">play time ${formatPlayTime(clockMs(h.clock))}</span></h2>
-      <p class="fine">Skip ahead (travel, sleep, a quiet afternoon). It adds to the play clock, so Cart Mart drones arrive sooner, and every player is told.</p>
-      <div class="pass-row">
-        <input data-pass="amount" type="number" min="1" max="9999" value="1" aria-label="How much time">
-        <select data-pass="unit" aria-label="Unit"><option value="60000">minutes</option><option value="3600000" selected>hours</option><option value="86400000">days</option></select>
-        <button class="menu-btn primary small" type="button" data-pass-time>Pass time</button>
-      </div>
-      <div class="pass-quick">${[["+15 min", 15 * 60000], ["+1 hour", 3600000], ["+8 hours", 8 * 3600000], ["+1 day", 86400000]].map(([l, ms]) => `<button class="mini-btn" type="button" data-pass-quick="${ms}" data-label="${l.slice(1)}">${l}</button>`).join("")}</div>
-    </section>
-    <section class="tool-card"><h2>Prompt a check</h2>
-      <div class="form-grid">
-        <label class="field">Who<select data-p="to">${recipientOptions(ui)}</select></label>
-        <label class="field">Attribute<select data-p="attr">${[...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}">${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("")}</select></label>
-        <label class="field">Skill<select data-p="skill"><option value="">None</option>${pickableSkills(EVERY_SKILL, Object.values(SECRET_SKILLS), Object.values(h.characters || {})).map((s) => `<option>${escapeHtml(s)}</option>`).join("")}</select></label>
-        <label class="field">Difficulty <small>0 = open roll · default ${defaultDifficulty(h.milestones)}</small><input data-p="dc" type="number" min="0" max="9999" value="${defaultDifficulty(h.milestones)}"></label>
-        <button type="button" class="mini-btn ${h.secretDc ? "go" : ""}" data-secret-dc aria-pressed="${h.secretDc}" title="Players and the stream see the roll and SUCCESS! or FAILURE, never the number">Secret Difficulty: ${h.secretDc ? "on" : "off"}</button>
-      </div>
-      <label class="field">What are they trying? <input data-p="text" maxlength="200" placeholder="e.g. Spot the drone tailing you"></label>
-      <small class="fine">A hidden Attribute is revealed (Rating 1) when you ask for it, and the player sees it unlock.</small>
-      <button class="menu-btn primary small" type="button" data-send-check ${noParty ? "disabled" : ""}>Send check</button>
-      ${checks ? `<div class="check-list">${checks}</div>` : ""}
-    </section>
-    <section class="tool-card"><h2>Give</h2>
-      <div class="form-grid">
-        <label class="field">Who<select data-g="to">${recipientOptions(ui)}</select></label>
-        <label class="field">Reward<select data-g="kind">${GIFT_KINDS.map((k) => `<option value="${k}">${k === "Restore" ? "Restore HP & Exertion" : k}</option>`).join("")}</select></label>
-        <label class="field">Amount<input data-g="amount" type="number" min="1" max="999999" value="1"></label>
-        <label class="field">Item name or note<input data-g="text" maxlength="80" placeholder="e.g. Burner phone, Key to the City"></label>
-      </div>
-      <button class="menu-btn primary small" type="button" data-give ${noParty ? "disabled" : ""}>Give</button>
-    </section>
-    ${(() => {
-      // Black Market (Jason, 2026-12-01): (PCs × 25) points, each PC worth Computers × Milestones.
-      const pool = h.bmPool;
-      if (noParty) return "";
-      return `<section class="tool-card"><h2>Black Market <span class="count">${h.bmUnlocked ? "open for every player" : `${pool.points} / ${pool.target} points`}</span></h2>
-        <p class="fine">${h.bmUnlocked ? "Players shop it from their Equipment tab with Yomi (give Yomi above)." : `Opens for everyone at ${pool.target} points (${Object.keys(h.characters).length} PC${Object.keys(h.characters).length === 1 ? "" : "s"} × ${BM_RULES.pointsPerPc}). Each PC is worth Computers × Milestones completed (${pool.milestones}).`}</p>
-        ${h.bmUnlocked ? "" : `<div class="check-list">${pool.perPc.map((p) => `<div class="check-row"><span><b>${escapeHtml(p.name)}</b> · Computers ${p.computers}</span><span>${p.points}</span></div>`).join("")}</div>`}
-      </section>`;
-    })()}
-    <section class="tool-card"><h2>Message</h2>
-      <label class="field">Who<select data-m="to"><option value="all">Everyone in the room</option>${partyEntries(ui).map(({ pid, c }) => `<option value="${pid}">${escapeHtml(c.name)}</option>`).join("")}</select></label>
-      <label class="field">Message<input data-m="text" maxlength="400" placeholder="Pops up on their screen"></label>
-      <button class="menu-btn primary small" type="button" data-message>Send</button>
-    </section>
+    <span class="side-label">For the whole table</span>
+    <div class="pg-duo">
+      <section class="tool-card pass-time-card"><div class="gm-head"><h2>Pass time <span class="count">play time ${formatPlayTime(clockMs(h.clock))}</span></h2>${helpButton(g, "time")}</div>
+        <div class="pass-quick">${[["+15 min", 15 * 60000], ["+1 hour", 3600000], ["+8 hours", 8 * 3600000], ["+1 day", 86400000]].map(([l, ms]) => `<button class="mini-btn" type="button" data-pass-quick="${ms}" data-label="${l.slice(1)}">${l}</button>`).join("")}</div>
+        <div class="pass-row">
+          <input data-pass="amount" type="number" min="1" max="9999" value="1" aria-label="How much time">
+          <select data-pass="unit" aria-label="Unit"><option value="60000">minutes</option><option value="3600000" selected>hours</option><option value="86400000">days</option></select>
+          <button class="menu-btn primary small" type="button" data-pass-time>Pass time</button>
+        </div>
+        ${helpText(g, "time", "Skip ahead (travel, sleep, a quiet afternoon). It adds to the play clock, so Cart Mart drones arrive sooner, and every player is told.")}
+      </section>
+      <section class="tool-card milestone-card"><div class="gm-head"><h2>Milestone <span class="count">${h.milestones ? `${h.milestones} completed` : "none yet"}</span></h2>${helpButton(g, "mile")}</div>
+        <button class="menu-btn primary milestone-btn" type="button" data-milestone ${noParty ? "disabled" : ""}>🏆 Milestone Complete!<small>milestone ${nextN} · every player chooses a reward</small></button>
+        ${helpText(g, "mile", `At the end of a session: every player chooses one of up to three Abilities drawn at random from their own lottery (weighted by their Attributes) or <b>${milestoneXp(nextN)} XP</b> (4 XP at Milestone 1, then 1 more each Milestone).`)}
+        ${waiting.length ? `<div class="check-list">${waiting.map(({ c }) => `<div class="check-row"><span><b>${escapeHtml(c.name)}</b></span><span class="waiting">choosing a reward (${c.pendingMilestones.map((m) => `milestone ${m.xp ?? m.n}`).join(", ")})…</span></div>`).join("")}</div>` : ""}
+        ${noParty ? "" : `<div class="gm-head pg-bm"><h2>Black Market <span class="count">${h.bmUnlocked ? "open for every player" : `${pool.points} / ${pool.target} points`}</span></h2>${helpButton(g, "bm")}</div>
+        ${h.bmUnlocked ? "" : `<div class="bm-meter" aria-hidden="true"><i style="width:${Math.min(100, (pool.points / Math.max(1, pool.target)) * 100)}%"></i></div>`}
+        ${helpText(g, "bm", h.bmUnlocked ? "Players shop it from their Equipment tab with Yomi (give Yomi above)." : `Opens for everyone at ${pool.target} points (${Object.keys(h.characters).length} PC${Object.keys(h.characters).length === 1 ? "" : "s"} × ${BM_RULES.pointsPerPc}). Each PC is worth Computers × Milestones completed (${pool.milestones}).`)}
+        ${h.bmUnlocked || !g.help.bm ? "" : `<div class="check-list">${pool.perPc.map((p) => `<div class="check-row"><span><b>${escapeHtml(p.name)}</b> · Computers ${p.computers}</span><span>${p.points}</span></div>`).join("")}</div>`}`}
+      </section>
+    </div>
   </div>`;
 }
 
@@ -1261,10 +1262,13 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   });
 
   // Prompt & Give & Message
+  root.querySelectorAll("[data-who]").forEach((b) => b.addEventListener("click", () => { g.who = tapWho(g.who, b.dataset.who, h.characters); keepScroll(); }));
+  root.querySelector("[data-who-all]")?.addEventListener("click", () => { g.who = g.who === null ? [] : null; keepScroll(); });
+  root.querySelectorAll("[data-gm-help]").forEach((b) => b.addEventListener("click", () => { g.help[b.dataset.gmHelp] = !g.help[b.dataset.gmHelp]; keepScroll(); }));
   const val = (sel) => root.querySelector(sel)?.value;
   root.querySelector("[data-send-check]")?.addEventListener("click", () => {
     if (doubleTap("send-check")) return;
-    const n = h.sendCheck(val('[data-p="to"]'), { attr: val('[data-p="attr"]'), skill: val('[data-p="skill"]'), dc: Number(val('[data-p="dc"]')), text: val('[data-p="text"]') });
+    const n = h.sendCheck(pickedWho(g, h.characters), { attr: val('[data-p="attr"]'), skill: val('[data-p="skill"]'), dc: Number(val('[data-p="dc"]')), text: val('[data-p="text"]') });
     if (n) clearDrafts('[data-p]');
     say(n ? `Check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
   });
@@ -1292,14 +1296,14 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     }
     if (doubleTap("give")) return;
     const kind = val('[data-g="kind"]');
-    const n = h.give(val('[data-g="to"]'), kind, Number(val('[data-g="amount"]')), val('[data-g="text"]'));
-    const full = !n && kind === "Reverence" && h.targets(val('[data-g="to"]')).length;
+    const n = h.give(pickedWho(g, h.characters), kind, Number(val('[data-g="amount"]')), val('[data-g="text"]'));
+    const full = !n && kind === "Reverence" && h.targets(pickedWho(g, h.characters)).length;
     if (n) clearDrafts('[data-g]');
     say(n ? `${kind} given to ${n} character${n === 1 ? "" : "s"}.` : full ? "Already at 10 Reverence." : "Nobody to give it to.");
   });
   root.querySelector("[data-message]")?.addEventListener("click", () => {
     if (doubleTap("message")) return;
-    const n = h.message(val('[data-m="to"]'), val('[data-m="text"]'));
+    const n = h.message(pickedWho(g, h.characters), val('[data-m="text"]'));
     if (n) clearDrafts('[data-m]');
     say(n ? "Message sent." : "Type a message first.");
   });

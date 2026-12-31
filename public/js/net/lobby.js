@@ -279,6 +279,7 @@ export class LobbyHost {
     if (to === now) return now;
     this.clock.session = to;
     this.clock.ended = Math.min(this.clock.ended || 0, to);
+    delete this.clock.over;
     if (!to && isRunning(this.clock)) pauseClock(this.clock);
     this.saveClock();
     return to;
@@ -301,6 +302,7 @@ export class LobbyHost {
   endSession() {
     if (isRunning(this.clock)) pauseClock(this.clock);
     this.clock.ended = this.clock.session || 0;
+    this.clock.over = true;
     this.releaseLore("end");
     const auto = this.inbox.filter((e) => e.file?.keep === "auto");
     if (auto.length) {
@@ -1940,8 +1942,9 @@ export class LobbyHost {
   }
 
   // ---- GM tools: Prompt / Give / Message ----
-  // `to` is a player id or "all" (every player with a character).
+  // `to` is a player id, a list of them, or "all" (every player with a character).
   targets(to) {
+    if (Array.isArray(to)) return [...new Set(to)].filter((pid) => this.characters[pid]);
     // The dead are left out of "All" (Jason, 2026-12-23); picked by name they still get it.
     return to === "all" ? Object.keys(this.characters).filter((pid) => !this.characters[pid].deceased) : this.characters[to] ? [to] : [];
   }
@@ -2192,9 +2195,11 @@ export class LobbyHost {
   message(to, text, file = null) {
     const clean = String(text || "").trim().slice(0, 400);
     if (!clean && !file) return 0;
-    const ids = to === "all" ? this.players.map((p) => p.id) : [to];
+    const ids = to === "all" ? this.players.map((p) => p.id) : [].concat(to);
+    if (!ids.length) return 0;
     for (const pid of ids) this.send({ type: "message", text: clean, from: "gm", ...(file ? { file } : {}) }, pid);
-    if (ids.length) this.toInbox({ from: "gm", fromName: "GM", to, toName: to === "all" ? "Everyone" : this.nameOf(to), text: clean, file });
+    const names = ids.map((pid) => this.nameOf(pid)).join(", ");
+    this.toInbox({ from: "gm", fromName: "GM", to: to === "all" ? "all" : ids.length > 1 ? "several" : ids[0], toName: to === "all" ? "Everyone" : names.length > 60 ? `${ids.length} players` : names, text: clean, file });
     return ids.length;
   }
 

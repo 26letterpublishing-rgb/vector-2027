@@ -27,7 +27,7 @@ import { creationPanelHTML, PANEL_COLORS } from "./ui/creationpanel.js";
 import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML, gmState, offerBackup, showItemUse, canStartEncounter } from "./gmtools.js";
 import { takeSnapshot, SNAP_EVERY_MS, BACKUP_EVERY_MS, lastBackup } from "./ui/snapshots.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
-import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } from "./engine/playclock.js";
+import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS, clockNudge } from "./engine/playclock.js";
 import { buildEncounter, loadNpcs } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { ID_FIELDS, silhouetteChoices, silhouetteFor, randomProfile, randomIdValue } from "./engine/network.js";
@@ -564,14 +564,15 @@ function fightBannerHTML() {
 function playClockBarHTML(h) {
   const k = h.clock;
   const running = isRunning(k);
-  const status = !k.session ? "not started" : running ? "running" : "paused";
+  const nudge = clockNudge(k); // the button that glows while the clock is stopped
+  const status = !k.session ? "not started" : running ? "running" : nudge === "begin" ? "session ended" : "paused";
   return `<div class="play-clock-bar ${running ? "running" : ""}">
     <span class="pc-label">${k.session ? `Session ${k.session}` : "Play time"}</span>
     <b class="pc-time" data-play-clock>${formatPlayTime(clockMs(k))}</b>
     <span class="pc-date" data-game-date>${formatGameDate(gameDate(k.startDate, clockMs(k)))}</span>
     <span class="pc-status">${status}</span>
-    ${k.session ? `<button class="mini-btn" type="button" data-clock-toggle>${running ? "⏸ Pause" : "▶ Resume"}</button>` : ""}
-    <button class="mini-btn go" type="button" data-clock-begin>Begin Session ${k.session + 1}</button>
+    ${k.session ? `<button class="mini-btn ${nudge === "resume" ? "rainbow-glow" : ""}" type="button" data-clock-toggle>${running ? "⏸ Pause" : "▶ Resume"}</button>` : ""}
+    <button class="mini-btn go ${nudge === "begin" ? "rainbow-glow" : ""}" type="button" data-clock-begin>Begin Session ${k.session + 1}</button>
     ${k.session ? `<button class="mini-btn" type="button" data-clock-end>End Session ${k.session}</button>` : ""}
   </div>${k.stoppedAt && !running ? `<p class="fine">Vector was closed, so the play clock stopped on ${new Date(k.stoppedAt).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. Tap Resume or Begin Session when you play again.</p>` : ""}`;
 }

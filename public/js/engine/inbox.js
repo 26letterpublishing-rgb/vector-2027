@@ -6,7 +6,7 @@
 //     request?: { action, label, status: "pending" | "approved" | "denied" },
 //     check?:   { attr, skill, total, results, unchecked } }
 // kind: "message" (either way), "self-check" (a player's own roll), "request".
-// from / to: a playerId or "gm" ("all" for a message to everyone).
+// from / to: a playerId or "gm" ("all" for a message to everyone, "several" for a few).
 export const INBOX_MAX = 200;
 export const INBOX_TEXT_MAX = 400;
 export const INBOX_KINDS = ["message", "self-check", "request", "drop", "network", "item-use", "hallucination", "hack", "unlock"]; // unlock: a player unlocked Null (2026-12-11) // hallucination: Ghost Eyes (2026-12-06); hack: Signal Hunter (2026-12-07)
