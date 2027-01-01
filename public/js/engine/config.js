@@ -143,6 +143,8 @@ export const AMMO = {
   RKT: "Rockets", MRK: "Mech Rockets", FUL: "Fuel Canisters", GL: "40 mm Grenades",
   ...BM_AMMO, // Black Market weapons (bmweapondefs.js)
 };
+// An ammo box shows both: "Pistol Ammo (PST)" (Jason, 2027-01-01).
+export const ammoBoxName = (type) => (AMMO[type] ? `${AMMO[type]} (${String(type).replace(/^AMP-/, "")})` : `${type} rounds`);
 
 export const GUN_RULES = {
   maxAims: 4,

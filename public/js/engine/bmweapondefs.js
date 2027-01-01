@@ -132,8 +132,8 @@ export const BM_WEAPON_IDS = Object.values(BM_WEAPONS).filter((w) => w.yomi).map
 
 export const BM_SHOP_ITEMS = [
   ...BM_WEAPON_IDS.map((id) => { const w = BM_WEAPONS[id]; return { id, name: w.name, price: w.yomi, text: w.special, kind: "weapon", weapon: id }; }),
-  ...BM_AMMO_BOXES.map(([id, ammo, rounds, price]) => ({ id, name: rounds === 1 ? BM_AMMO[ammo].replace(/s$/, "") : `${BM_AMMO[ammo]} ×${rounds}`, price, kind: "ammo", ammo, rounds,
+  ...BM_AMMO_BOXES.map(([id, ammo, rounds, price]) => ({ id, name: rounds === 1 ? `${BM_AMMO[ammo].replace(/s$/, "")} (${ammo})` : `${BM_AMMO[ammo]} (${ammo}) ×${rounds}`, price, kind: "ammo", ammo, rounds,
     text: rounds === 1 ? `One ${BM_AMMO[ammo].replace(/s$/, "").toLowerCase()}.` : `A box of ${rounds} ${BM_AMMO[ammo].toLowerCase()}.` })),
-  ...BM_AMP_BOXES.map(([id, type, rounds, price]) => ({ id, name: `Amp Rounds: ${AMP_OF[type]} ×${rounds}`, price, kind: "ammo", ammo: `AMP-${type}`, rounds,
+  ...BM_AMP_BOXES.map(([id, type, rounds, price]) => ({ id, name: `Amp Rounds: ${AMP_OF[type]} (${type}) ×${rounds}`, price, kind: "ammo", ammo: `AMP-${type}`, rounds,
     text: `${rounds} rounds of ${AMP_OF[type]} that hit ×${BM_AMP_ROUNDS} harder (on top of a weapon's own Amp). A Reload loads them first.` })),
 ];

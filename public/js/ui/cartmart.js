@@ -23,7 +23,7 @@ import { SLOT_NAMES } from "../engine/armor.js";
 import { GEAR_MOVE, gearMoveOf } from "../engine/gearmove.js";
 import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { WEAPONS } from "../engine/config.js";
-import { ammoFit } from "../engine/ammofor.js";
+import { ammoFit, usesAmmo } from "../engine/ammofor.js";
 
 let app = null; // { layer, adapter, cart: Map(id -> qty), view, category, query, timer, placing }
 
@@ -280,7 +280,7 @@ function storeHTML() {
       <div class="cm-stars">★★★★★ <small>${reviews(i.id).toLocaleString()}</small></div>
       <div class="cm-price">${i.price} <small>${escapeHtml(i.currency)}</small></div>
       <div class="cm-eta">Arrives in ${etaHTML(i.deliverySeconds)} by drone</div>
-      <p class="cm-blurb">${escapeHtml(i.blurb)}</p>
+      <p class="cm-blurb">${escapeHtml(i.blurb)}${i.weapon && usesAmmo(i.weapon) ? ` <b>${escapeHtml(usesAmmo(i.weapon))}</b>` : ""}</p>
       ${i.ammo ? fitLine(i.ammo) : ""}
       ${i.stats ? `<dl class="cm-stats">${i.stats.map(([k, v]) => `<div class="${k === "Special" ? "wide" : ""}"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} color">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${swatchPaint(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(colorName(col))}" aria-label="${escapeHtml(colorName(col))}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(colorName(pick))}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(colorName(pick))}</span></div>`}

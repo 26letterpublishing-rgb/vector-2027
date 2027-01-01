@@ -8648,3 +8648,7 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - So the prices above are where a weapon has its full balls, and it can be drawn a few Milestones earlier: every weapon can be drawn from Milestone 25.
 - *After the full Milestone: −1 per Milestone, minimum 1. Before, they started at 1 and grew; with the new unlocks, a weapon of 5,000 Karma or more would have been drawn by Milestone 30 in only about 8% of campaigns (now about 85%, 1,000 test campaigns).
 - Unchanged: weapons up to 200 Karma (25 balls, strange 16, fading), the nine standard weapons, and the forced weapon every other Milestone. Tiers now only decide what can be starting gear.
+
+## Ammo names (2027-01-01)
+- Jason: "Add the "Uses Pistol Ammo" in the description of the gun when it's clicked on in CartMart. Leave the abbreviations for purchased weapons in the tab. Ammo boxes should show both the abbreviation and the full name."
+- Cart Mart: every weapon that takes ammo says so after its description (the Rocket Hammer: "Uses Rockets."). Ammo boxes show both everywhere, Black Market boxes and Amp rounds too. The Equipment tab keeps the abbreviation for guns. Black Market weapon listings are unchanged.

@@ -1,7 +1,7 @@
 // What each ammo is for (Jason, 2026-12-08: "It should be more clear what ammo is used for in their descriptions so
 // players don't accidently purchase the wrong thing"). Cart Mart and the Black Market show a line under every ammo:
 // which guns take it, and whether the shopper owns one*.
-import { WEAPONS } from "./config.js";
+import { WEAPONS, AMMO } from "./config.js";
 
 const base = (type) => String(type || "").replace(/^AMP-/, ""); // Amp rounds load into the same guns
 const gunOf = (w) => (w.parent ? WEAPONS[w.parent] || w : w); // a gun's modes and underbarrels count as the gun
@@ -25,6 +25,12 @@ export function ammoOfGun(id) {
   const under = [].concat(w.underbarrel || []).map((u) => WEAPONS[u]?.ammo);
   const modes = Object.values(WEAPONS).filter((m) => m.parent === id).map((m) => m.ammo);
   return [w.ammo, w.ammoPerSwing, ...under, ...modes].filter(Boolean);
+}
+
+// "Uses Pistol Ammo." under a weapon's description in Cart Mart (Jason, 2027-01-01). "" when it takes none.
+export function usesAmmo(id) {
+  const names = [...new Set(ammoOfGun(id))].filter((t) => t !== "BAT").map((t) => AMMO[t] || t); // a battery is never bought
+  return names.length ? `Uses ${list(names)}.` : "";
 }
 
 // { mine: [names of the shopper's guns that take it], text }

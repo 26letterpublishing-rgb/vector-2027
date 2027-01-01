@@ -142,3 +142,15 @@ test("same hex: −1 To-Hit for firearms, except the Bullpup Rifle", () => {
   assert.equal(profile("bullpup-rifle", { distance: 0 }).mods.SAME, undefined);
   assert.equal(profile("rocket-launcher", { distance: 0 }).mods.SAME, undefined);
 });
+
+// Jason, 2027-01-01: the gun says what it uses in Cart Mart; ammo boxes show the name and the abbreviation.
+test("a weapon says which ammo it uses, and every ammo box shows both names", async () => {
+  const { usesAmmo } = await import("../public/js/engine/ammofor.js");
+  const { CATALOG } = await import("../public/js/engine/shop.js");
+  const { BM_SHOP_ITEMS } = await import("../public/js/engine/bmweapondefs.js");
+  assert.equal(usesAmmo("m2911"), "Uses Pistol Ammo.");
+  assert.equal(usesAmmo("rocket-hammer"), "Uses Rockets.");
+  assert.equal(usesAmmo("standard-issue-knife"), "");
+  for (const i of CATALOG.filter((x) => x.weapon && /Mag/.test(x.tag))) assert.match(usesAmmo(i.weapon), /^Uses [A-Z0-9].+\.$/, i.name);
+  for (const i of [...CATALOG, ...BM_SHOP_ITEMS].filter((x) => x.ammo)) assert.ok(i.name.includes(`(${i.ammo.replace("AMP-", "")})`), i.name);
+});

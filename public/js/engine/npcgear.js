@@ -13,9 +13,9 @@
 // Everything the GM gives is marked npcGear, so a later change swaps only the GM's own pieces.
 import { CATALOG, catalogItem, addCatalogLine, wearItem } from "./shop.js";
 import { ARMOR_SLOTS, parseArmor } from "./armor.js";
-import { WEAPONS, AMMO } from "./config.js";
+import { WEAPONS, ammoBoxName } from "./config.js";
 import { EXTRA_STABILITY_MAX, setExtra } from "./extrastability.js";
-import { BM_SHOP_ITEMS, BM_WEAPONS, BM_AMMO } from "./bmweapondefs.js";
+import { BM_SHOP_ITEMS, BM_WEAPONS } from "./bmweapondefs.js";
 import { BM_WEAR } from "./blackmarket.js";
 
 export const NPC_WEAR_ORDER = ["head", "chest", "arms", "legs", "feet"];
@@ -144,7 +144,7 @@ export function applyNpcGear(c, t) {
     // Spare rounds for a gun*.
     const w = WEAPONS[item.weapon];
     if (w?.ammo && w.magazine) {
-      c.items.push({ kind: "Item", name: AMMO[w.ammo] || BM_AMMO[w.ammo] || `${w.ammo} rounds`, ammo: w.ammo, amount: w.magazine * NPC_SPARE_MAGS, npcGear: true, npcAmmo: true });
+      c.items.push({ kind: "Item", name: ammoBoxName(w.ammo), ammo: w.ammo, amount: w.magazine * NPC_SPARE_MAGS, npcGear: true, npcAmmo: true });
     }
   }
   return { weaponFrom: old?.uid || null, weaponTo: item?.uid || null };

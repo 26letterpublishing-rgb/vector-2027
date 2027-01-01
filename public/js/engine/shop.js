@@ -24,7 +24,7 @@ import { whitePhosFor } from "./whitephos.js"; // Black Courier: White Phosphoru
 import { skinArmor } from "./ninja.js";
 import { sixOver, sixPoints } from "./sixball.js";
 import { ammoOfGun } from "./ammofor.js";
-import { WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
+import { WEAPONS, AMMO, ammoBoxName, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 
 // Jason's starter list (early game), 2026-11-28. armor: Chest/Head as listed,
 // Arms/Legs combine (see armor.js).
@@ -422,7 +422,7 @@ export const CATALOG = [
     category, currency: "Karma", art: id, blackMarket: false,
   })),
   ...AMMO_BOXES.map(([id, type, rounds, price, deliverySeconds]) => ({
-    id, name: `${AMMO[type]} (${type})`, blurb: rounds === 1 ? `One ${AMMO[type].replace(/s$/, "").toLowerCase()}.` : `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
+    id, name: ammoBoxName(type), blurb: rounds === 1 ? `One ${AMMO[type].replace(/s$/, "").toLowerCase()}.` : `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
     ammo: type, rounds, tag: rounds === 1 ? "Single" : `Box of ${rounds}`,
     category: "Ammo", currency: "Karma", art: id, blackMarket: false,
   })),
@@ -872,7 +872,7 @@ export function detachFrom(character, gunUid, id) {
     gun.mag = cap;
     const box = ammoItem(character, WEAPONS[gun.weapon].ammo);
     if (box) box.amount += extra;
-    else character.items.push({ kind: "Item", catalogId: `ammo-${WEAPONS[gun.weapon].ammo.toLowerCase()}`, name: AMMO[WEAPONS[gun.weapon].ammo], ammo: WEAPONS[gun.weapon].ammo, amount: extra });
+    else character.items.push({ kind: "Item", catalogId: `ammo-${WEAPONS[gun.weapon].ammo.toLowerCase()}`, name: ammoBoxName(WEAPONS[gun.weapon].ammo), ammo: WEAPONS[gun.weapon].ammo, amount: extra });
   }
   const stack = character.items.find((i) => i.attachment === id && !i.uid);
   if (stack) stack.amount += 1;
