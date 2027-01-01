@@ -27,7 +27,7 @@ import { slotTaken } from "./ghostslot.js";
 import { impLaugh, loadImpLaugh } from "./hallucinations-extra.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
-import { flipCoin } from "./coinflip.js";
+import { flipCoin, readyCoin } from "./coinflip.js";
 import { escapeHtml } from "./history.js";
 import { openPrompt, openPhysicalDice, openManualTotal, isPromptOpen, promptKey } from "./rollprompt.js";
 import { CHANCES_TIER, insightTier } from "../engine/insight.js";
@@ -990,22 +990,23 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     // Coin Flip (Chaos Engineer): outside a fight, flip a coin instead of rolling (three times a session; II: five).
     const session = c.bmRoom?.session ?? 0;
     const canCoin = check.dc > 0 && !inFight() && coinFlipsLeft(c, session) > 0;
+    if (canCoin) readyCoin();
     const coin = async () => {
       turn.step = "coin";
       let toss = tossCoin(c);
-      await flipCoin({ ...toss, title: toss.gold ? "Coin Flip II" : "Coin Flip" });
+      await flipCoin(toss);
       // Coin Flip II: tails can be flipped again for Reverence.
       const again = coinReflipCost(c);
       if (!toss.heads && ownsAbility(c, "ce:coin-flip-2") && (reverenceOf(getCharacter()) ?? 0) >= again && c.reverenceUnlocked) {
         const yes = await ask({ kicker: "Coin Flip II", title: "Tails. Flip again?", text: `Spend ${again} Reverence to flip once more.`, buttons: [{ label: "Keep tails", value: false }, { label: `Spend ${again}`, value: true, primary: true }] });
-        if (yes) { lobby.spendReverence(again, "Coin Flip II"); toss = tossCoin(c); await flipCoin({ ...toss, title: "Coin Flip II" }); }
+        if (yes) { lobby.spendReverence(again, "Coin Flip II"); toss = tossCoin(c); await flipCoin(toss); }
       }
       const { heads } = toss;
       const t = coinTotal(check.dc, heads);
       turn.done = true;
       useCoinFlip(getCharacter() || c, session); // counted here too: the GM's computer may be a while
       lobby.sendCheckResult(check.id, null, null, t, { coin: heads ? "heads" : "tails" });
-      showNotice(`${title}: ${heads ? "Heads" : "Tails"}`, verdictText(t, check.dc, check.secret, fameOn(c)) || "Sent to the GM", heads ? "#4ade80" : "#ff3fa4", c.name);
+      showNotice(`${title}: ${toss.twoHeaded ? "Heads! It has two" : heads ? "Heads" : "Tails"}`, verdictText(t, check.dc, check.secret, fameOn(c)) || "Sent to the GM", heads ? "#4ade80" : "#ff3fa4", c.name);
     };
     // The page reloaded while this check's dice showed: the same roll again.
     const kept = keptRoll(keepKey);

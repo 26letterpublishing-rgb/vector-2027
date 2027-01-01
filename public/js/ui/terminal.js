@@ -335,7 +335,7 @@ export function logoCanvas(onDone = null, { late, pixel = false } = {}) {
 // The clean vector VECTOR (Jason's "A7", 2026-12-07; drawn on vector-logo-options.html): jagged slanted letters,
 // a big hard-leaning V with a thin line joining its top tips and a thin cut from its centre gap down to its point,
 // E and C without spurs, and a solid, perfectly round O. The title song swaps the pixel logo for it at 1:20.
-const VEC = {
+export const VEC = {
   V: "M-8 -16 L26 2 L44 66 L64 4 L96 -8 L58 102 L48 132 L38 102 Z",
   VLINE: "M-8 -16 L96 -8 L89.6 -5.6 L-3.46 -13.6 Z",
   VCUT: "M43.2 60 L44.9 60 L48.9 133 L47.1 133 Z",

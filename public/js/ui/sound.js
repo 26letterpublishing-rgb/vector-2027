@@ -281,6 +281,14 @@ class SoundBoard {
     return src; // so a long one can be stopped
   }
 
+  // Samples worked out on the spot (the tossed coin: ui/coinsound.js).
+  playSamples(samples, rate, gain = 0.9) {
+    if (!this.ready()) return null;
+    const buffer = this.ctx.createBuffer(1, samples.length, rate);
+    buffer.copyToChannel(samples, 0);
+    return this.playBuffer(buffer, this.ctx.currentTime + 0.01, gain);
+  }
+
   // Whoosh: filtered noise sweeping up then down, with a rising square chirp.
   swoop(when, strength = 1) {
     if (this.custom.swoop) return this.playBuffer(this.custom.swoop, when, strength);
