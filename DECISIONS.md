@@ -8632,3 +8632,8 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 ## Ten Ability descriptions made clearer (2026-12-30)
 - Jason: "Change all ten." Wording only, no rules: The Golden Token, The Existential 6 Ball, Triple Threat, White Phosphorus, Jidōhanbaiki, The Fourth Wall, One Free Reroll, Signal Jam, Shrapnel, Well Rounded Master.
 - The Golden Token's window and example, and Signal Jam's button and history line, now use the same words.
+
+## Coin Flip and Coin Flip II (2026-12-31)
+- Jason: Coin Flip "isn't very good". Now up to 3 times per session (was once). Heads is a critical success (was exactly the Difficulty) and still gives +1 Reverence; tails fails. The player doesn't call it ("no choice").
+- Coin Flip II (Jason: "I like this"): up to 5 times per session, and after tails, 2 Reverence to flip again (1 with Kismet).
+- Jason: II's coin is "very shiney and gold, with a 1 in 10 chance to get a 2 Headed coin". *A new chance on every toss, the paid one too. *The card doesn't mention it: players find it. *The first Coin Flip's coin is now plain steel, so the gold one stands out.

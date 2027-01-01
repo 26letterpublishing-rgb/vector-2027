@@ -66,3 +66,18 @@ test("a typed total pays too; Exertion d12s fuse and explode", () => {
   assert.ok(!b.entry.unchecked);
   assert.equal(b.entry.total, 38); // 12 + 12 fuse into 24; the two d20s' 7s fuse into 14
 });
+
+test("Coin Flip on a GM check: three a session, heads is a critical success and +1 Reverence, tails fails (Jason, 2026-12-31)", () => {
+  const { h, c } = room();
+  c.abilities = [{ id: "ce:coin-flip", name: "Coin Flip" }];
+  const before = c.reverence?.current ?? c.reverence ?? 0;
+  const flips = ["heads", "tails", "heads", "heads"].map((coin) => {
+    h.sendCheck("p1", { attr: "INT", skill: "", dc: 8 });
+    const entry = h.checks.filter((x) => x.status === "waiting").at(-1);
+    h.checkResult("p1", { id: entry.id, coin });
+    return entry;
+  });
+  assert.deepEqual(flips.map((f) => [f.status, f.success, f.critical]).slice(0, 3), [["done", true, "success"], ["done", false, null], ["done", true, "success"]]);
+  assert.equal(flips[3].status, "waiting"); // the fourth isn't taken
+  assert.equal((c.reverence?.current ?? c.reverence ?? 0) - before, 2);
+});

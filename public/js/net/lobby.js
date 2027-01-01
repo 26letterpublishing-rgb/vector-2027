@@ -2016,7 +2016,7 @@ export class LobbyHost {
     // Coin Flip (Chaos Engineer): the GM's computer counts the flip and sets the total itself.
     if (coin === "heads" || coin === "tails") {
       if (!entry.dc || !useCoinFlip(character, this.bmRoom.session)) return;
-      const t = coinTotal(character, entry.dc, coin === "heads");
+      const t = coinTotal(entry.dc, coin === "heads");
       Object.assign(entry, { status: "done", results: [], coin, total: t, ...checkVerdict(t, entry.dc, fameOn(character)), doneAt: Date.now() });
       entry.text = `${entry.text ? `${entry.text} ` : ""}(Coin Flip: ${coin})`;
       // Winning the toss: +1 Reverence (Jason, 2026-12-13)

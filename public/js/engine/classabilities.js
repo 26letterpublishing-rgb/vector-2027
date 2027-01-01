@@ -45,7 +45,7 @@ export const DRONE_SHEPHERD = [
 ];
 
 export const CHAOS_ENGINEER = [
-  { id: "ce:coin-flip", title: "Coin Flip", kind: "roleplay", attr: "CHA", from: sk("Gambling"), text: "Once per session, outside a fight, flip a coin instead of rolling a check. Heads: you succeed as if you rolled exactly the target number, and gain +1 Reverence. Tails: you fail." },
+  { id: "ce:coin-flip", title: "Coin Flip", kind: "roleplay", attr: "CHA", from: sk("Gambling"), text: "Up to 3 times per session, outside a fight, flip a coin instead of rolling a check. Heads: it's a critical success, and you gain +1 Reverence. Tails: you fail." },
   { id: "ce:planted-glitch", title: "Planted Glitch", kind: "roleplay", attr: "INT", from: sk("Creativity"), text: "Once per session, reveal a small disruption you set up earlier: a fire alarm, a burst pipe, a power flicker, a stuck elevator. If it's small and believable, the GM makes it happen now." },
   { id: "ce:lost-in-a-crowd", title: "Lost in a Crowd", kind: "roleplay", attr: "INT", from: sk("Navigate"), text: "Characters can't track your movement or follow you in the City. They always lose track of you." },
   { id: "ce:hard-to-read", title: "Hard to Read", kind: "roleplay", attr: "WIL", from: sk("Self-Control"), text: "Anyone who tries to read you or guess your next move (Psychology, Intuition, the Network's profiling) rolls at −4." },
@@ -63,7 +63,7 @@ export const CHAOS_ENGINEER = [
   { id: "ce:flash-crowd", title: "Flash Crowd", kind: "roleplay", attr: "CHA", from: sk("Intimidate"), text: "Once per session, start a commotion in a crowd (a scuffle, a stampede, a flash mob). For 10 minutes nobody there can be tracked or followed, you included." },
   { id: "ce:change-of-plans", title: "Change of Plans", kind: "combat", attr: "REA", from: sk("Composure"), ownClass: 4, text: "Once per fight, during Preparation, cancel your action and start a different one. The new action has no Preparation time." },
   { id: "ce:kismet", title: "Kismet", kind: "both", attr: "CHA", from: at("CHA", 6), ownClass: 4, text: "Rerolling costs you 1 Reverence instead of 2." },
-  { id: "ce:coin-flip-2", title: "Coin Flip II", kind: "roleplay", attr: "CHA", from: sk("Gambling", 3), needs: ["ce:coin-flip"], text: "Coin Flip works twice per session, and heads counts as a critical success. You can spend 2 Reverence to flip again (1 with Kismet)." },
+  { id: "ce:coin-flip-2", title: "Coin Flip II", kind: "roleplay", attr: "CHA", from: sk("Gambling", 3), needs: ["ce:coin-flip"], text: "You can use Coin Flip up to 5 times per session. After tails, you can spend 2 Reverence to flip again (1 with Kismet)." },
   { id: "ce:blackout", title: "Blackout", kind: "roleplay", attr: "INT", from: sk("Creativity", 3), needs: ["ce:planted-glitch"], text: "Your Planted Glitch can be big: a whole block loses power, every traffic light turns green, every sprinkler on a floor goes off." },
   { id: "ce:agent-of-chaos", title: "Agent of Chaos", kind: "roleplay", attr: "INT", from: sk("Incognito", 4), ownClass: 6, text: "Outside fights, every 20% of your Vector Score adds +1 to your Skill checks (up to +8, at 160%)." },
   { id: "ce:black-swan", title: "Black Swan", kind: "roleplay", attr: "INT", from: at("INT", 8), rating: { INT: 8 }, text: "Once per session, declare one wildly unlikely event that changes the scene (a sinkhole, a district-wide blackout, a freak storm). The GM makes it happen." },

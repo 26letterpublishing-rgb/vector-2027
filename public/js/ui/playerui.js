@@ -11,7 +11,7 @@ import { audioPrefs } from "./audioprefs.js";
 import { showNetResult } from "./netachievement.js";
 import { showGmGift } from "./giftcards.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, coreInfo, exertionMax, rollingDice } from "../engine/rules.js";
-import { milestoneXp, coinFlipsLeft, useCoinFlip, coinTotal, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, usesPracticeRoll, THE_ONE, ownsAbility, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { milestoneXp, coinFlipsLeft, useCoinFlip, coinTotal, tossCoin, coinReflipCost, checkBonus, luckySevens, newDiceRun, checkOwners, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, usesPracticeRoll, THE_ONE, ownsAbility, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { ballColor, ballSkin, bigSkin, kindOf, openVendingMachine } from "./vending.js";
 import { ballFlight } from "./ballflight.js";
 import { eightRoll } from "../engine/magic8.js";
@@ -987,20 +987,21 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
         onSubmit: (results) => take(results, physical), onAuto: rollForMe,
       });
     };
-    // Coin Flip (Chaos Engineer): outside a fight, flip a coin instead of rolling (once a session; II: twice).
+    // Coin Flip (Chaos Engineer): outside a fight, flip a coin instead of rolling (three times a session; II: five).
     const session = c.bmRoom?.session ?? 0;
     const canCoin = check.dc > 0 && !inFight() && coinFlipsLeft(c, session) > 0;
     const coin = async () => {
       turn.step = "coin";
-      let heads = Math.random() < 0.5;
-      await flipCoin({ heads, title: "Coin Flip" });
+      let toss = tossCoin(c);
+      await flipCoin({ ...toss, title: toss.gold ? "Coin Flip II" : "Coin Flip" });
       // Coin Flip II: tails can be flipped again for Reverence.
       const again = coinReflipCost(c);
-      if (!heads && ownsAbility(c, "ce:coin-flip-2") && (reverenceOf(getCharacter()) ?? 0) >= again && c.reverenceUnlocked) {
+      if (!toss.heads && ownsAbility(c, "ce:coin-flip-2") && (reverenceOf(getCharacter()) ?? 0) >= again && c.reverenceUnlocked) {
         const yes = await ask({ kicker: "Coin Flip II", title: "Tails. Flip again?", text: `Spend ${again} Reverence to flip once more.`, buttons: [{ label: "Keep tails", value: false }, { label: `Spend ${again}`, value: true, primary: true }] });
-        if (yes) { lobby.spendReverence(again, "Coin Flip II"); heads = Math.random() < 0.5; await flipCoin({ heads, title: "Coin Flip II" }); }
+        if (yes) { lobby.spendReverence(again, "Coin Flip II"); toss = tossCoin(c); await flipCoin({ ...toss, title: "Coin Flip II" }); }
       }
-      const t = coinTotal(c, check.dc, heads);
+      const { heads } = toss;
+      const t = coinTotal(check.dc, heads);
       turn.done = true;
       useCoinFlip(getCharacter() || c, session); // counted here too: the GM's computer may be a while
       lobby.sendCheckResult(check.id, null, null, t, { coin: heads ? "heads" : "tails" });

@@ -135,18 +135,26 @@ test("Mandela Catalog: 5 a session, equal or lesser value, same source, never Cy
   assert.equal(mandelaSwap(make(), 0).ok, false);
 });
 
-test("Coin Flip: once a session (II: twice); heads = the Difficulty (II: double), tails = one under", async () => {
-  const { coinFlipsLeft, coinTotal, useCoinFlip, coinReflipCost } = await import("../public/js/engine/abilities.js");
+test("Coin Flip: three times a session (II: five); heads = a critical success, tails = a failure", async () => {
+  const { coinFlipsLeft, coinTotal, tossCoin, useCoinFlip, coinReflipCost } = await import("../public/js/engine/abilities.js");
   const one = make("Chaos Engineer", ["ce:coin-flip"]);
-  assert.equal(coinFlipsLeft(one, 3), 1);
-  assert.equal(useCoinFlip(one, 3), true);
+  assert.equal(coinFlipsLeft(one, 3), 3);
+  for (let i = 0; i < 3; i++) assert.equal(useCoinFlip(one, 3), true);
   assert.equal(useCoinFlip(one, 3), false);
-  assert.equal(coinFlipsLeft(one, 4), 1);
-  assert.equal(coinTotal(one, 10, true), 10);
-  assert.equal(coinTotal(one, 10, false), 9);
+  assert.equal(coinFlipsLeft(one, 4), 3);
+  const { checkVerdict } = await import("../public/js/engine/dice.js");
+  for (const dc of [1, 8, 30]) {
+    assert.equal(checkVerdict(coinTotal(dc, true), dc).critical, "success");
+    assert.equal(checkVerdict(coinTotal(dc, false), dc).success, false);
+  }
   const two = make("Chaos Engineer", ["ce:coin-flip", "ce:coin-flip-2", "ce:kismet"]);
-  assert.equal(coinFlipsLeft(two, 1), 2);
-  assert.equal(coinTotal(two, 10, true), 20);
+  assert.equal(coinFlipsLeft(two, 1), 5);
+  // Only II's gold coin can have two heads (1 in 10), and then it can't land on tails.
+  const seq = (...v) => () => v.shift();
+  assert.deepEqual(tossCoin(one, seq(0.05)), { gold: false, twoHeaded: false, heads: true });
+  assert.deepEqual(tossCoin(one, seq(0.9)), { gold: false, twoHeaded: false, heads: false });
+  assert.deepEqual(tossCoin(two, seq(0.05)), { gold: true, twoHeaded: true, heads: true });
+  assert.deepEqual(tossCoin(two, seq(0.1, 0.9)), { gold: true, twoHeaded: false, heads: false });
   assert.equal(coinReflipCost(two), 1);
   assert.equal(coinFlipsLeft(make("Chaos Engineer"), 1), 0);
 });

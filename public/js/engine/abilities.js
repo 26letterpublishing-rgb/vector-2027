@@ -807,14 +807,21 @@ export function superiorMilestoneN(character, partyMilestones) {
   return partyMilestones + k / 100;
 }
 // Coin Flip / Coin Flip II (Chaos Engineer): instead of rolling a GM check outside a fight, flip a coin.
-// Heads: exactly the Difficulty (II: double it, a critical success). Tails: one under it (a failure)*.
-// Once a session (II: twice); II can spend 2 Reverence (1 with Kismet) to flip again.
+// Heads: double the Difficulty, a critical success. Tails: one under it (a failure)*.
+// Three times a session (II: five); II can spend 2 Reverence (1 with Kismet) to flip again (Jason, 2026-12-31).
+export const COIN_FLIPS = 3, COIN_FLIPS_2 = 5, TWO_HEADED = 0.1;
 export function coinFlipsLeft(character, session = 0) {
-  const per = ownsAbility(character, "ce:coin-flip-2") ? 2 : ownsAbility(character, "ce:coin-flip") ? 1 : 0;
+  const per = ownsAbility(character, "ce:coin-flip-2") ? COIN_FLIPS_2 : ownsAbility(character, "ce:coin-flip") ? COIN_FLIPS : 0;
   const used = character?.coinFlips?.session === session ? character.coinFlips.used || 0 : 0;
   return Math.max(0, per - used);
 }
-export const coinTotal = (character, dc, heads) => (heads ? (ownsAbility(character, "ce:coin-flip-2") ? dc * 2 : dc) : Math.max(0, dc - 1));
+export const coinTotal = (dc, heads) => (heads ? dc * 2 : Math.max(0, dc - 1));
+// One toss. II's coin is gold, and 1 in 10 of them have two heads (Jason, 2026-12-31): a new chance on every toss*.
+export function tossCoin(character, random = Math.random) {
+  const gold = ownsAbility(character, "ce:coin-flip-2");
+  const twoHeaded = gold && random() < TWO_HEADED;
+  return { gold, twoHeaded, heads: twoHeaded || random() < 0.5 };
+}
 export const coinReflipCost = (character) => (ownsAbility(character, "ce:kismet") ? 1 : revCost(character, 2));
 export function useCoinFlip(character, session = 0) {
   if (!coinFlipsLeft(character, session)) return false;
