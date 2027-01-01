@@ -24,19 +24,19 @@ test("Up to 200 Karma, balls: 25 (strange 16), −1 per Milestone to 4, then −
   assert.equal(lotteryBalls({ price: 200, strange: true }, 30), 1);
 });
 
-test("weapons unlock by price, and at Milestone 30 any weapon can be drawn", () => {
+test("each weapon's full Milestone comes from its price, and by Milestone 30 any weapon can be drawn", () => {
   assert.deepEqual([40, 200, 220, 600, 2200, 4000, 5000, 6000, 8000, 99999].map(unlocksAt), [1, 1, 2, 10, 20, 25, 27, 28, 30, 30]);
   const real = lotteryWeapons(), top = (m) => Math.max(...real.filter((w) => lotteryBalls(w, m) > 0).map((w) => w.price));
   for (let m = 2; m <= 30; m++) assert.ok(top(m) >= top(m - 1));
-  assert.equal(top(1), 200);
-  assert.ok(real.some((w) => lotteryBalls(w, 29) === 0));
+  assert.equal(top(1), 400);
+  assert.ok(real.some((w) => lotteryBalls(w, 23) === 0));
   assert.ok(real.every((w) => lotteryBalls(w, 30) > 0));
 });
 
-test("a weapon unlocks with 16 balls (strange 8), then −1 per Milestone, minimum 1", () => {
+test("balls double up to 16 (strange 8) after three Milestones with 1, then −1 per Milestone, minimum 1", () => {
   const n = (m, strange = false) => lotteryBalls({ price: 600, strange }, m);
-  assert.deepEqual([9, 10, 11, 24, 25, 26, 40].map((m) => n(m)), [0, 16, 15, 2, 1, 1, 1]);
-  assert.deepEqual([9, 10, 11, 17, 30].map((m) => n(m, true)), [0, 8, 7, 1, 1]);
+  assert.deepEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 24, 25, 26, 40].map((m) => n(m)), [0, 1, 1, 1, 2, 4, 8, 16, 15, 2, 1, 1, 1]);
+  assert.deepEqual([4, 5, 6, 7, 8, 9, 10, 11, 17, 30].map((m) => n(m, true)), [0, 1, 1, 1, 2, 4, 8, 7, 1, 1]);
 });
 
 test("the standard weapons are on sale from the start", () => {
@@ -52,8 +52,8 @@ test("a Milestone draws one weapon; it gets the NEW sticker until the next draw"
   assert.equal(picks[0].forced, false);
   assert.ok(stockIds(stock, weapons).has(picks[0].id));
   assert.deepEqual([...newIds(stock)], [picks[0].id]);
-  // Milestone 1: no weapon over 200 Karma has a ball yet.
-  assert.equal(weapons.find((w) => w.id === picks[0].id).tier, 1);
+  // Milestone 1: nothing expensive has a ball yet.
+  assert.ok(weapons.find((w) => w.id === picks[0].id).price <= 360);
   const later = drawWeapons(stock, 2, { rng: seq(0.5), weapons }).stock;
   assert.ok(!newIds(later).has(picks[0].id));
 });

@@ -5,15 +5,16 @@
 // gap (a type the shop doesn't sell yet, otherwise the type with the fewest).
 // Explore Features sells everything (no stock there).
 //
-// Every weapon unlocks at its own Milestone, by price (Jason, 2027-01-01;
+// Every weapon has its own full Milestone, by price (Jason, 2027-01-01;
 // DECISIONS.md "Cart Mart unlocks by price up to Milestone 30"): up to 200
 // Karma from the start, then higher and higher prices, until at Milestone 30
-// any weapon can be drawn.
+// every weapon has had its full balls.
 // Balls (chances in the draw) at Milestone m:
 //   Up to 200 Karma: 25 (strange 16), −1 per Milestone up to Milestone 4, then
 //     −2 per Milestone, never below 1.
-//   The rest: 16 (strange 8) when it unlocks, then −1 per Milestone, never
-//     below 1.
+//   The rest: 16 (strange 8) at its full Milestone. Before that, half as many
+//     for each Milestone earlier (8, 4, 2, 1), and 1 for two Milestones more.
+//     After it, −1 per Milestone, never below 1.
 //
 // Tier (by price: up to 200 Karma 1, 600 2, 2,000 3, more 4) only decides
 // what can be starting gear now.
@@ -33,13 +34,13 @@ export const LOTTERY = {
   tierPrices: [200, 600, 2000],
   fullAt: 30, topPrice: 8000,
   tier1: { balls: 25, strangeBalls: 16, slowUntil: 4, min: 1 },
-  newBalls: 16, newStrangeBalls: 8,
+  newBalls: 16, newStrangeBalls: 8, earlyOnes: 2,
   forcedEvery: 2,
 };
 
 export const tierOf = (karma) => 1 + LOTTERY.tierPrices.filter((p) => karma > p).length;
 
-// The Milestone a weapon of this price can first be drawn at: each Milestone
+// The Milestone a weapon of this price has its full balls at: each Milestone
 // raises the highest price by the same share (200 at 1, about 600 at 10, 2,200 at 20, 8,000 at 30).
 export function unlocksAt(karma) {
   const low = LOTTERY.tierPrices[0];
@@ -61,9 +62,10 @@ export function lotteryBalls({ price, strange }, m) {
     const lost = m <= t.slowUntil ? m : t.slowUntil + 2 * (m - t.slowUntil);
     return Math.max(t.min, (strange ? t.strangeBalls : t.balls) - lost);
   }
-  const since = m - unlocksAt(price);
-  if (since < 0) return 0;
-  return Math.max(t.min, (strange ? LOTTERY.newStrangeBalls : LOTTERY.newBalls) - since);
+  const since = m - unlocksAt(price), full = strange ? LOTTERY.newStrangeBalls : LOTTERY.newBalls;
+  if (since >= 0) return Math.max(t.min, full - since);
+  if (-since > Math.log2(full) + LOTTERY.earlyOnes) return 0;
+  return Math.max(1, full / 2 ** -since);
 }
 
 export const freshStock = () => ({ milestone: 0, added: [] });
