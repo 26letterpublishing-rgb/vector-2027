@@ -8640,3 +8640,9 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 - Jason (after seeing the first version): "Id rather the effect look much more exciting." A physics-based coin with the Network's eye for tails and the logo's V for heads, heard in the air and landing on a black glossy surface, no text anywhere during the flip, a chance to spin after it lands, a mirror sheen on the silver coin, gold like a polished gold coin and not yellow.
 - *About 3 tosses in 10 land on their edge and spin. *The two-headed coin hops up once more at the end and turns over, so both V's show. *A tap closes it once the coin lies still.
 - How it stays fair: the toss is decided first (50/50); then a real path is worked out and the face that was tossed is put on the side that lands up.
+
+## Cart Mart unlocks by price up to Milestone 30 (2027-01-01)
+- Jason, on Tier 4 opening at Milestone 9: "I think Milestone 30 should open up the full shop, and the weapons should slowly unlock at higher prices up to that Milestone." Then: "When I said "the full shop" I meant that any weapon could be chosen in the lottery." So the number of weapons drawn doesn't change.
+- Replaces Tiers 2/3/4 opening at Milestones 3/6/9. *The highest price that can be drawn grows by the same share each Milestone: 200 Karma at 1, 600 at 10, 2,200 at 20, 4,000 at 25, 8,000 at 30 (shown to Jason, who only corrected the meaning of "full shop").
+- *Balls for weapons over 200 Karma: 16 (strange 8) when they unlock, then −1 per Milestone, minimum 1. Before, they started at 1 and grew; with the new unlocks, a weapon of 5,000 Karma or more would have been drawn by Milestone 30 in only about 8% of campaigns (now about 75%, 1,000 test campaigns).
+- Unchanged: weapons up to 200 Karma (25 balls, strange 16, fading), the nine standard weapons, and the forced weapon every other Milestone. Tiers now only decide what can be starting gear.

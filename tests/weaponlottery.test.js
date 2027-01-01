@@ -1,7 +1,7 @@
 // Cart Mart's weapon lottery (Jason, 2026-11-29).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tierOf, lotteryBalls, lotteryWeapons, freshStock, stockIds, newIds, drawWeapons, cleanStock } from "../public/js/engine/weaponlottery.js";
+import { tierOf, lotteryBalls, unlocksAt, lotteryWeapons, freshStock, stockIds, newIds, drawWeapons, cleanStock } from "../public/js/engine/weaponlottery.js";
 import { placeOrder } from "../public/js/engine/shop.js";
 
 const seq = (...xs) => { let i = 0; return () => xs[i++ % xs.length]; };
@@ -17,21 +17,26 @@ test("tiers come from the Karma price", () => {
   assert.deepEqual([50, 200, 201, 600, 601, 2000, 2001, 9000].map(tierOf), [1, 1, 2, 2, 3, 3, 4, 4]);
 });
 
-test("Tier 1 balls: 25 (strange 16), −1 per Milestone to 4, then −2, minimum 1", () => {
-  const n = (m) => lotteryBalls({ tier: 1, strange: false }, m);
+test("Up to 200 Karma, balls: 25 (strange 16), −1 per Milestone to 4, then −2, minimum 1", () => {
+  const n = (m) => lotteryBalls({ price: 200, strange: false }, m);
   assert.deepEqual([1, 2, 3, 4, 5, 6, 10, 14].map(n), [24, 23, 22, 21, 19, 17, 9, 1]);
-  assert.equal(lotteryBalls({ tier: 1, strange: true }, 1), 15);
-  assert.equal(lotteryBalls({ tier: 1, strange: true }, 30), 1);
+  assert.equal(lotteryBalls({ price: 200, strange: true }, 1), 15);
+  assert.equal(lotteryBalls({ price: 200, strange: true }, 30), 1);
 });
 
-test("Tier 2/3/4 open at Milestones 3/6/9; strange ones a Milestone later and slower", () => {
-  const n = (tier, m, strange = false) => lotteryBalls({ tier, strange }, m);
-  assert.deepEqual([2, 3, 4, 5].map((m) => n(2, m)), [0, 1, 2, 3]);
-  assert.equal(n(2, 40), 16);
-  assert.deepEqual([3, 4, 5, 6, 7].map((m) => n(2, m, true)), [0, 1, 1, 2, 2]);
-  assert.equal(n(2, 40, true), 8);
-  assert.equal(n(3, 5), 0); assert.equal(n(3, 6), 1);
-  assert.equal(n(4, 8), 0); assert.equal(n(4, 9), 1);
+test("weapons unlock by price, and at Milestone 30 any weapon can be drawn", () => {
+  assert.deepEqual([40, 200, 220, 600, 2200, 4000, 5000, 6000, 8000, 99999].map(unlocksAt), [1, 1, 2, 10, 20, 25, 27, 28, 30, 30]);
+  const real = lotteryWeapons(), top = (m) => Math.max(...real.filter((w) => lotteryBalls(w, m) > 0).map((w) => w.price));
+  for (let m = 2; m <= 30; m++) assert.ok(top(m) >= top(m - 1));
+  assert.equal(top(1), 200);
+  assert.ok(real.some((w) => lotteryBalls(w, 29) === 0));
+  assert.ok(real.every((w) => lotteryBalls(w, 30) > 0));
+});
+
+test("a weapon unlocks with 16 balls (strange 8), then −1 per Milestone, minimum 1", () => {
+  const n = (m, strange = false) => lotteryBalls({ price: 600, strange }, m);
+  assert.deepEqual([9, 10, 11, 24, 25, 26, 40].map((m) => n(m)), [0, 16, 15, 2, 1, 1, 1]);
+  assert.deepEqual([9, 10, 11, 17, 30].map((m) => n(m, true)), [0, 8, 7, 1, 1]);
 });
 
 test("the standard weapons are on sale from the start", () => {
@@ -47,7 +52,7 @@ test("a Milestone draws one weapon; it gets the NEW sticker until the next draw"
   assert.equal(picks[0].forced, false);
   assert.ok(stockIds(stock, weapons).has(picks[0].id));
   assert.deepEqual([...newIds(stock)], [picks[0].id]);
-  // Milestone 1: no Tier 2+ weapon has a ball yet.
+  // Milestone 1: no weapon over 200 Karma has a ball yet.
   assert.equal(weapons.find((w) => w.id === picks[0].id).tier, 1);
   const later = drawWeapons(stock, 2, { rng: seq(0.5), weapons }).stock;
   assert.ok(!newIds(later).has(picks[0].id));

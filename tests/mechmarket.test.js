@@ -104,7 +104,7 @@ test("Bought, delivered, put on in the lobby, and the player starts the fight in
 });
 
 test("Everything for sale can show up: every weapon gets balls, every gun's ammo is sold, every Black Market item is listed", () => {
-  for (const w of lotteryWeapons()) assert.ok(w.starter || lotteryBalls(w, 15) > 0, w.name);
+  for (const w of lotteryWeapons()) assert.ok(w.starter || lotteryBalls(w, 30) > 0, w.name);
   const drawn = new Set(lotteryWeapons().map((w) => w.id));
   const bmAmmo = new Set(BM_ITEMS.map((i) => i.ammo).filter(Boolean));
   const sub = new Set(Object.values(WEAPONS).flatMap((w) => [].concat(w.underbarrel || [])));

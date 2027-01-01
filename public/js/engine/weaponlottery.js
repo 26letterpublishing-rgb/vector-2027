@@ -5,13 +5,18 @@
 // gap (a type the shop doesn't sell yet, otherwise the type with the fewest).
 // Explore Features sells everything (no stock there).
 //
-// Tier (by Cart Mart price): up to 200 Karma 1, 600 2, 2,000 3, more 4.
+// Every weapon unlocks at its own Milestone, by price (Jason, 2027-01-01;
+// DECISIONS.md "Cart Mart unlocks by price up to Milestone 30"): up to 200
+// Karma from the start, then higher and higher prices, until at Milestone 30
+// any weapon can be drawn.
 // Balls (chances in the draw) at Milestone m:
-//   Tier 1: 25 (strange 16), −1 per Milestone up to Milestone 4, then −2 per
-//     Milestone, never below 1.
-//   Tier 2/3/4 open at Milestone 3/6/9: a normal weapon gets 1 ball, then
-//     +1 per Milestone (max 16); a strange one gets its first ball one
-//     Milestone later, then +1 every other Milestone (max 8).
+//   Up to 200 Karma: 25 (strange 16), −1 per Milestone up to Milestone 4, then
+//     −2 per Milestone, never below 1.
+//   The rest: 16 (strange 8) when it unlocks, then −1 per Milestone, never
+//     below 1.
+//
+// Tier (by price: up to 200 Karma 1, 600 2, 2,000 3, more 4) only decides
+// what can be starting gear now.
 //
 // Only weapons that exist in the game are in the draw, so weapons built
 // later join the pool as they're finished.
@@ -26,13 +31,21 @@ export const WEAPON_TYPES = ["Pistol", "Revolver", "SMG", "Shotgun", "Rifle", "H
 export const UNFORCED_TYPES = ["Grenade", "Rocket Launcher"];
 export const LOTTERY = {
   tierPrices: [200, 600, 2000],
-  tierOpens: { 2: 3, 3: 6, 4: 9 },
+  fullAt: 30, topPrice: 8000,
   tier1: { balls: 25, strangeBalls: 16, slowUntil: 4, min: 1 },
-  maxBalls: 16, maxStrangeBalls: 8,
+  newBalls: 16, newStrangeBalls: 8,
   forcedEvery: 2,
 };
 
 export const tierOf = (karma) => 1 + LOTTERY.tierPrices.filter((p) => karma > p).length;
+
+// The Milestone a weapon of this price can first be drawn at: each Milestone
+// raises the highest price by the same share (200 at 1, about 600 at 10, 2,200 at 20, 8,000 at 30).
+export function unlocksAt(karma) {
+  const low = LOTTERY.tierPrices[0];
+  if (karma <= low) return 1;
+  return Math.min(LOTTERY.fullAt, Math.ceil(1 + (LOTTERY.fullAt - 1) * Math.log(karma / low) / Math.log(LOTTERY.topPrice / low)));
+}
 
 // Every Cart Mart weapon with what the lottery needs to know.
 export function lotteryWeapons(catalog = CATALOG) {
@@ -42,16 +55,15 @@ export function lotteryWeapons(catalog = CATALOG) {
   });
 }
 
-export function lotteryBalls({ tier, strange }, m) {
-  if (tier === 1) {
-    const t = LOTTERY.tier1;
+export function lotteryBalls({ price, strange }, m) {
+  const t = LOTTERY.tier1;
+  if (price <= LOTTERY.tierPrices[0]) {
     const lost = m <= t.slowUntil ? m : t.slowUntil + 2 * (m - t.slowUntil);
     return Math.max(t.min, (strange ? t.strangeBalls : t.balls) - lost);
   }
-  const open = LOTTERY.tierOpens[tier];
-  if (m < open) return 0;
-  if (strange) return m < open + 1 ? 0 : Math.min(LOTTERY.maxStrangeBalls, Math.floor((m - open - 1) / 2) + 1);
-  return Math.min(LOTTERY.maxBalls, m - open + 1);
+  const since = m - unlocksAt(price);
+  if (since < 0) return 0;
+  return Math.max(t.min, (strange ? LOTTERY.newStrangeBalls : LOTTERY.newBalls) - since);
 }
 
 export const freshStock = () => ({ milestone: 0, added: [] });
