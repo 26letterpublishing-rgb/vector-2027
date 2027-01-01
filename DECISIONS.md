@@ -8652,3 +8652,9 @@ Jason: "In a test game, I couldn't figure out why this gun was grayed out, or wh
 ## Ammo names (2027-01-01)
 - Jason: "Add the "Uses Pistol Ammo" in the description of the gun when it's clicked on in CartMart. Leave the abbreviations for purchased weapons in the tab. Ammo boxes should show both the abbreviation and the full name."
 - Cart Mart: every weapon that takes ammo says so after its description (the Rocket Hammer: "Uses Rockets."). Ammo boxes show both everywhere, Black Market boxes and Amp rounds too. The Equipment tab keeps the abbreviation for guns. Black Market weapon listings are unchanged.
+
+## Delivery times by weight (2027-01-01)
+- Jason: "For the most part, I'd like delivery speeds to be left alone, but I'd also like a "weight" factor. Heavy items in Cart Mart would take longer to deliver and lighter ones would take less time (if they aren't guns)." Most already did; Jason agreed to the exceptions:
+- 30 Minutes: Standard-Issue Knife, Twin Daggers, Third-Eye Knuckles, Bullwhip, Pistol, Revolver, and SMG Ammo (were 1 Hour), Motorcycle Gloves, Leather Bracers (were 2 Hours).
+- 5 Hours: Sledgehammer (was 1 Hour). 2 Hours: Heavy Ammo (was 1 Hour). 1 Hour: Track Spikes (was 5 Hours). 20 Minutes: Construction Helmet (was 5 Minutes).
+- New non-gun items: set the time by weight. Keep weapons and ammo above 1 Minute (Hot Delivery and Care Package bring anything of 1 Minute or less into a fight).

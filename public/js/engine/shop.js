@@ -34,7 +34,7 @@ const WEAR = [
   ["knee-pads", "Knee Pads", "Basic knee protection for cyclists.", ["Black", "White", "Orange", "Grey"], "legs", "3S 3S", 4, 37],
   ["elbow-pads", "Elbow Pads", "Basic elbow protection for cyclists.", ["Black", "White", "Orange", "Grey"], "arms", "4S 4S", 6, 40],
   ["leather-jacket", "Leather Jacket", "Not actual leather.", ["Black"], "chest", "10S 8S 5S 5S", 35, 12 * MIN],
-  ["construction-helmet", "Construction Helmet", "OSHA approved.", ["Bright Orange", "Yellow", "White"], "head", "12S", 20, 10 * MIN], // was 20T (Jason, 2026-11-30: too good)
+  ["construction-helmet", "Construction Helmet", "OSHA approved.", ["Bright Orange", "Yellow", "White"], "head", "12S", 20, 20 * MIN], // was 20T (Jason, 2026-11-30: too good)
   ["kevlar-vest", "Kevlar Vest", "Official Vest of HOT Agents.", ["Black", "Grey", "Camo", "Grey Camo"], "chest", "3T 25S 15S 10S 1T", 53, DAY],
   ["fingerless-gloves", "Fingerless Gloves", "Everyone's wearing them!", ["Black", "Grey", "Red", "Blue", "White", "Camo"], "arms", "2S 2S", 5, 12],
   ["combat-boots", "Combat Boots", "Steel toe for the working man.", ["Black", "Forest Green", "Brown", "Tan"], "feet", "8S 6S", 15, 5 * HOUR], // was 10T 20S (Jason, 2026-11-30: too good). Feet and Move Speed −2 (Jason, 2026-12-08; gearmove.js)
@@ -55,8 +55,8 @@ const WEAR = [
   ["security-vest", "Security Vest", "Mall-cop standard issue.", ["Black", "Navy", "Grey"], "chest", "12S 8S", 32, 6 * HOUR],
   ["wrist-guards", "Wrist Guards", "Skateboard approved.", ["Black", "White", "Red", "Blue"], "arms", "3S 3S", 5, MIN],
   ["tattoo-sleeves", "Tattoo Sleeves", "Instant ink. Washes off. Mostly.", ["Black", "Grey"], "arms", "", 3, 30],
-  ["motorcycle-gloves", "Motorcycle Gloves", "Armored knuckles, grippy palms.", ["Black", "Brown", "Red"], "arms", "4S 4S", 12, 2 * HOUR],
-  ["leather-bracers", "Leather Bracers", "Hand-stitched. Probably.", ["Brown", "Black", "Tan"], "arms", "5S 5S", 14, 3 * HOUR],
+  ["motorcycle-gloves", "Motorcycle Gloves", "Armored knuckles, grippy palms.", ["Black", "Brown", "Red"], "arms", "4S 4S", 12, 30 * MIN],
+  ["leather-bracers", "Leather Bracers", "Hand-stitched. Probably.", ["Brown", "Black", "Tan"], "arms", "5S 5S", 14, 30 * MIN],
   ["track-pants", "Track Pants", "Three stripes of pure confidence.", ["Black", "Navy", "Red", "Forest Green", "Grey", "Purple"], "legs", "", 4, MIN],
   ["denim-jeans", "Denim Jeans", "Pre-ripped for your convenience.", ["Blue", "Black", "Grey", "White"], "legs", "2S 2S", 6, 10 * MIN],
   ["cargo-pants", "Cargo Pants", "Pockets for days.", ["Tan", "Black", "Forest Green", "Camo", "Grey Camo"], "legs", "3S 3S", 8, 20 * MIN],
@@ -65,7 +65,7 @@ const WEAR = [
   ["sandals", "Sandals", "Socks optional. Please, no socks.", ["Black", "Brown", "Tan", "Blue"], "feet", "", 3, 30],
   ["running-shoes", "Running Shoes", "Light, springy and built to go.", ["White", "Black", "Red", "Blue", "Pink", "Mustard"], "feet", "", 12, HOUR],
   ["skate-shoes", "Skate Shoes", "Flat soles, quick feet, scuffed toes.", ["Black", "White", "Red", "Navy"], "feet", "2S", 14, HOUR],
-  ["track-spikes", "Track Spikes", "Made for the 100-meter dash, not the sidewalk.", ["White", "Red", "Blue", "Mustard"], "feet", "", 30, 6 * HOUR],
+  ["track-spikes", "Track Spikes", "Made for the 100-meter dash, not the sidewalk.", ["White", "Red", "Blue", "Mustard"], "feet", "", 30, HOUR],
   ["motorcycle-boots", "Motorcycle Boots", "Built for asphalt.", ["Black", "Brown"], "feet", "7S 5S", 20, 4 * HOUR],
   ["steel-toe-work-boots", "Steel-Toe Work Boots", "Heavy, safe and in no hurry.", ["Tan", "Brown", "Black"], "feet", "10S 8S", 22, 4 * HOUR],
 ];
@@ -140,7 +140,7 @@ const GUNS = [
   ["rocket-launcher", "Rocket Launcher", "Obliterate your enemy!", ["Green", "Camo"], 5000, 7 * DAY],
   // Phase 1 of the weapon sheet (2026-11-29): prices from Jason's sheet;
   // blurbs, colours and delivery times are Claude Code's.
-  ["standard-knife", "Standard-Issue Knife", "Cheap, quick, always there.", ["Black", "Tan", "Forest Green"], 40, HOUR],
+  ["standard-knife", "Standard-Issue Knife", "Cheap, quick, always there.", ["Black", "Tan", "Forest Green"], 40, 30 * MIN],
   ["compact-pdw", "Compact PDW", "The all-round SMG.", ["Black", "Tan", "Grey"], 300, 48 * HOUR],
   ["varmint-rifle", "Varmint Rifle", "Reliable long shots.", ["Brown", "Black"], 250, 48 * HOUR],
   ["combat-shotgun", "Combat Shotgun", "Standard issue. Just reliable.", ["Black", "Tan", "Camo"], 250, 48 * HOUR],
@@ -206,11 +206,11 @@ const GUNS = [
   ["lock-step-smartgun", "Lock-Step Smartgun", "The best aimer for low DEX.", ["White", "Grey"], 400, 48 * HOUR],
   ["featherweight-magnum", "Featherweight Magnum", "The best pistol at its price, until it breaks.", ["Silver", "Black"], 320, 48 * HOUR],
   ["family-heirloom", "Family Heirloom", "Sentimental and cheap.", ["Brown"], 150, 48 * HOUR],
-  ["sledgehammer", "Sledgehammer", "Huge damage for strong characters.", ["Grey", "Orange"], 220, HOUR],
+  ["sledgehammer", "Sledgehammer", "Huge damage for strong characters.", ["Grey", "Orange"], 220, 5 * HOUR],
   ["spear", "Spear", "Keeps people away from you.", ["Brown", "Black"], 160, HOUR],
   ["chainsaw", "Chainsaw", "Shreds anyone it catches.", ["Orange", "Yellow", "Red"], 600, 48 * HOUR],
-  ["bullwhip", "Bullwhip", "Damage from 3 hexes away.", ["Brown", "Black"], 150, HOUR],
-  ["twin-daggers", "Twin Daggers", "Two chances to land a big hit.", ["Black", "Silver"], 180, HOUR],
+  ["bullwhip", "Bullwhip", "Damage from 3 hexes away.", ["Brown", "Black"], 150, 30 * MIN],
+  ["twin-daggers", "Twin Daggers", "Two chances to land a big hit.", ["Black", "Silver"], 180, 30 * MIN],
   ["riot-shield", "Riot Shield & Baton", "The tank's choice.", ["Black", "Navy"], 250, 48 * HOUR],
   ["electro-staff", "Electro-Staff", "Locks people down.", ["Blue", "Black"], 700, 48 * HOUR],
   ["rocket-hammer", "Rocket Hammer", "The most damage of any melee weapon.", ["Red", "Grey"], 1500, 72 * HOUR],
@@ -297,15 +297,15 @@ const GRENADE_ITEMS = [
 ];
 // Ammo boxes: [id, ammo type, rounds per box, price, deliverySeconds]
 const AMMO_BOXES = [
-  ["ammo-pst", "PST", 20, 5, HOUR],
+  ["ammo-pst", "PST", 20, 5, 30 * MIN],
   ["ammo-rfl", "RFL", 30, 10, HOUR],
   // New ammo (Jason's sheet, Ammo tab).
-  ["ammo-rev", "REV", 12, 6, HOUR],
-  ["ammo-smg", "SMG", 50, 10, HOUR],
+  ["ammo-rev", "REV", 12, 6, 30 * MIN],
+  ["ammo-smg", "SMG", 50, 10, 30 * MIN],
   ["ammo-shl", "SHL", 12, 8, HOUR],
   ["ammo-hnt", "HNT", 10, 12, HOUR],
   ["ammo-snp", "SNP", 5, 20, HOUR],
-  ["ammo-hvy", "HVY", 30, 25, HOUR],
+  ["ammo-hvy", "HVY", 30, 25, 2 * HOUR],
   ["ammo-ful", "FUL", 20, 15, HOUR],
   // 40 mm grenades for the Two-Way Grenade Rifle (Claude Code's price: 50 each).
   ["ammo-gl", "GL", 3, 150, HOUR],
@@ -400,7 +400,7 @@ export const CATALOG = [
     category: "Grenades", currency: "Karma", art: id, blackMarket: false,
   })),
   ...POCKET_WEAPONS.map((w) => ({
-    id: w.id, name: w.name, blurb: w.blurb, colors: ["Gold", "Silver", "Black"], armor: [], price: w.price, deliverySeconds: HOUR, knuckles: true, lottery: w.lottery,
+    id: w.id, name: w.name, blurb: w.blurb, colors: ["Gold", "Silver", "Black"], armor: [], price: w.price, deliverySeconds: 30 * MIN, knuckles: true, lottery: w.lottery,
     tag: "Melee · in your pocket · you still punch unarmed",
     stats: [["Damage", "Your Punch dice, each one size bigger (d4 → d6 …)"], ["Hands", "no hand used: Custom Strikes and Momentum still work"], ["Awareness", "+1 to Awareness rolls while you carry them"]],
     category: "Weapons", currency: "Karma", art: w.id, blackMarket: false,

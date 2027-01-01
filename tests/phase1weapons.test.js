@@ -150,7 +150,16 @@ test("a weapon says which ammo it uses, and every ammo box shows both names", as
   const { BM_SHOP_ITEMS } = await import("../public/js/engine/bmweapondefs.js");
   assert.equal(usesAmmo("m2911"), "Uses Pistol Ammo.");
   assert.equal(usesAmmo("rocket-hammer"), "Uses Rockets.");
-  assert.equal(usesAmmo("standard-issue-knife"), "");
+  assert.equal(usesAmmo("standard-knife"), "");
   for (const i of CATALOG.filter((x) => x.weapon && /Mag/.test(x.tag))) assert.match(usesAmmo(i.weapon), /^Uses [A-Z0-9].+\.$/, i.name);
   for (const i of [...CATALOG, ...BM_SHOP_ITEMS].filter((x) => x.ammo)) assert.ok(i.name.includes(`(${i.ammo.replace("AMP-", "")})`), i.name);
+});
+
+// Jason, 2027-01-01: lighter things (not guns) arrive sooner than heavier ones.
+test("delivery times follow weight, and no weapon or ammo is quick enough for Hot Delivery", async () => {
+  const { CATALOG, deliveryLabel } = await import("../public/js/engine/shop.js");
+  const t = (name) => deliveryLabel(CATALOG.find((i) => i.name === name).deliverySeconds);
+  for (const n of ["Standard-Issue Knife", "Twin Daggers", "Third-Eye Knuckles", "Bullwhip", "Pistol Ammo (PST)", "Revolver Ammo (REV)", "SMG Ammo (SMG)", "Motorcycle Gloves", "Leather Bracers"]) assert.equal(t(n), "30 Minutes", n);
+  assert.deepEqual(["Sledgehammer", "Heavy Ammo (HVY)", "Track Spikes", "Construction Helmet"].map(t), ["5 Hours", "2 Hours", "1 Hour", "20 Minutes"]);
+  assert.ok(CATALOG.filter((i) => i.weapon || i.ammo || i.grenade || i.knuckles).every((i) => i.deliverySeconds > 60));
 });
